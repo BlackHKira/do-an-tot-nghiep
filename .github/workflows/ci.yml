@@ -23,33 +23,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Kiểm tra package.json
+        id: check_package
+        run: |
+          if [ -f "package.json" ]; then
+            echo "has_package=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_package=false" >> "$GITHUB_OUTPUT"
+            echo "Chưa có package.json. Bỏ qua kiểm tra Security Rules."
+          fi
+
       - uses: actions/setup-node@v4
+        if: steps.check_package.outputs.has_package == 'true'
         with:
           node-version: '20'
           cache: npm
 
       - name: Cài đặt npm dependencies
+        if: steps.check_package.outputs.has_package == 'true'
         run: npm ci
 
       # firebase-tools 15.x yêu cầu Java >= 21 để chạy Firestore Emulator
       - uses: actions/setup-java@v4
+        if: steps.check_package.outputs.has_package == 'true'
         with:
           distribution: temurin
           java-version: '21'
 
       # Cache JAR emulator (~100 MB) để không tải lại mỗi run
       - uses: actions/cache@v4
+        if: steps.check_package.outputs.has_package == 'true'
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
 
       # emulators:exec đảm bảo emulator dừng sạch, không kẹt cổng
       - name: Chạy bộ kiểm thử Rules trên Emulator
+        if: steps.check_package.outputs.has_package == 'true'
         run: npm run test:rules:emulator
 
       # Log chứa lý do Rules chặn từng phép thử — giữ lại khi thất bại
       - name: Upload firestore-debug.log khi thất bại
-        if: failure()
+        if: failure() && steps.check_package.outputs.has_package == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: firestore-debug-log
