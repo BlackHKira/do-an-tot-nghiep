@@ -1,0 +1,56 @@
+name: CD
+
+# Chỉ deploy khi có commit mới trên main — sau khi PR đã được merge.
+# CI chạy trước để đảm bảo build xanh, CD chỉ lo phần đẩy lên hosting.
+on:
+  push:
+    branches: [main]
+
+# Không hủy deploy đang chạy — để tránh để production ở trạng thái nửa vời.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  # ─── Deploy lên Firebase Hosting ─────────────────────────────────────────
+  deploy:
+    name: Deploy → Firebase Hosting (production)
+    runs-on: ubuntu-latest
+    # Cần quyền write để dùng Workload Identity (không cần service account key)
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Flutter build ──────────────────────────────────────────────────────
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      # Build ra web/; firebase.json trỏ "public": "build/web" nên khớp
+      - name: flutter build web --release
+        run: flutter build web --release
+
+      # ── Deploy lên Firebase Hosting ────────────────────────────────────────
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cài firebase-tools
+        run: npm install -g firebase-tools
+
+      # FIREBASE_TOKEN lưu trong GitHub Secrets:
+      # Settings → Secrets → Actions → New repository secret
+      # Tên: FIREBASE_TOKEN
+      # Giá trị: chạy `firebase login:ci` để lấy
+      - name: Deploy lên Firebase Hosting
+        run: firebase deploy --only hosting --project hddshop-bea07
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}

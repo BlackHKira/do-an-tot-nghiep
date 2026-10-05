@@ -1,0 +1,83 @@
+name: CI
+
+# Chạy khi push lên BẤT KỲ branch, không chỉ main.
+# push: chắc chắn chạy ngay khi đẩy code lên.
+# pull_request: chạy thêm khi mở PR vào main mà không push commit mới.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+# Đẩy lại trên cùng một ref thì hủy run cũ cho khỏi tốn phút máy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─── Job 1: Kiểm tra Firestore Security Rules ─────────────────────────────
+  rules:
+    name: Security Rules (Firestore Emulator)
+    runs-on: ubuntu-latest
+    # Bỏ qua job này nếu chưa có package.json (chưa setup test suite)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Cài đặt npm dependencies
+        run: npm ci
+
+      # firebase-tools 15.x yêu cầu Java >= 21 để chạy Firestore Emulator
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Cache JAR emulator (~100 MB) để không tải lại mỗi run
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
+      # emulators:exec đảm bảo emulator dừng sạch, không kẹt cổng
+      - name: Chạy bộ kiểm thử Rules trên Emulator
+        run: npm run test:rules:emulator
+
+      # Log chứa lý do Rules chặn từng phép thử — giữ lại khi thất bại
+      - name: Upload firestore-debug.log khi thất bại
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-debug-log
+          path: firestore-debug.log
+
+  # ─── Job 2: Flutter — analyze / test / build web ─────────────────────────
+  client:
+    name: Flutter — analyze / test / build web
+    runs-on: ubuntu-latest
+    # Flutter project nằm ở root repo (không có thư mục con client/)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
+
+      # Chỉ verify build được — deploy do job CD làm
+      - name: flutter build web
+        run: flutter build web --release
