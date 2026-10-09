@@ -2,7 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth_screen.dart';
+import 'features/auth/auth_screen.dart';
 import 'firebase_options.dart';
 
 void main() async {

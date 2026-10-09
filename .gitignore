@@ -49,3 +49,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Scratch / tài liệu tham khảo — không thuộc mã nguồn app
+/flutter_demo/
+/prototype.html
+/index.html

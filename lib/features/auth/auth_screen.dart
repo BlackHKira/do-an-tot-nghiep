@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/auth_providers.dart';
+import '../../core/auth_providers.dart';
 import 'login_form.dart';
 import 'register_form.dart';
 

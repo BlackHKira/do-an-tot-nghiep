@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/auth_providers.dart';
-import 'core/auth_service.dart';
+import '../../core/auth_providers.dart';
+import '../../core/auth_service.dart';
 
 class LoginForm extends ConsumerStatefulWidget {
   const LoginForm({super.key});
