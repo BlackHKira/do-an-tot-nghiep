@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 
-class DoAnTotNghiepApp extends ConsumerWidget {
-  const DoAnTotNghiepApp({super.key});
+class DHHShopApp extends ConsumerWidget {
+  const DHHShopApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
