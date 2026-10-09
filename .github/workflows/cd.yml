@@ -1,45 +1,48 @@
 name: CD
 
-# Chỉ deploy khi có commit mới trên main — sau khi PR đã được merge.
-# CI chạy trước để đảm bảo build xanh, CD chỉ lo phần đẩy lên hosting.
+# CD không tự chạy khi có commit nữa.
+# Nó chờ workflow CI kết thúc, rồi mới chạy nếu CI xanh — đúng pattern
+# "CI chạy xong hết rồi CD mới chạy" (needs / when: on_success của ví dụ
+# f2c-ecommerce → k8s-cicd).
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: ["CI"]   # phải khớp `name: CI` trong ci.yml
+    types: [completed]
+    branches: [main]    # CI trên branch phụ không kích hoạt CD
 
-# Không hủy deploy đang chạy — để tránh để production ở trạng thái nửa vời.
+# Không hủy deploy đang chạy — tránh production nửa vời.
 concurrency:
   group: cd-production
   cancel-in-progress: false
 
 jobs:
-  # ─── Deploy lên Firebase Hosting ─────────────────────────────────────────
+  # ─── Deploy lên Firebase Hosting + Rules + Indexes ─────────────────────────
   deploy:
-    name: Deploy → Firebase Hosting (production)
+    name: Deploy lên Firebase Hosting (production)
     runs-on: ubuntu-latest
-    # Cần quyền write để dùng Workload Identity (không cần service account key)
+    # Chỉ chạy khi CI thành công. CI đỏ hoặc bị huỷ thì CD bỏ qua.
+    if: github.event.workflow_run.conclusion == 'success'
     permissions:
       contents: read
+      actions: read   # bắt buộc: tải artifact của workflow run khác
       id-token: write
     environment: env
 
     steps:
+      # Checkout đúng commit CI đã test. Không dùng github.sha ở đây vì
+      # CD do workflow khác kích hoạt — github.sha sẽ trỏ commit mới nhất.
       - uses: actions/checkout@v4
-
-      # ── Flutter build ──────────────────────────────────────────────────────
-      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.5'
-          channel: stable
-          cache: true
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: flutter pub get
-        run: flutter pub get
+      # Deploy đúng bản CI vừa build và test, khỏi build lại lần nữa.
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Build ra web/; firebase.json trỏ "public": "build/web" nên khớp
-      - name: flutter build web --release
-        run: flutter build web --release --no-tree-shake-icons
-
-      # ── Deploy lên Firebase Hosting ────────────────────────────────────────
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -47,10 +50,15 @@ jobs:
       - name: Cài firebase-tools
         run: npm install -g firebase-tools
 
-      - name: Deploy lên Firebase Hosting
+      # Hosting + Rules + Indexes phải đi cùng nhau, thiếu 2 cái sau thì
+      # production chạy khác Emulator (phase.md §5.4).
+      - name: Deploy
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/service-account.json"
-          firebase deploy --only hosting --project hddshop-bea07
+          set -euo pipefail
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          firebase deploy \
+            --only hosting,firestore:rules,firestore:indexes \
+            --project hddshop-bea07

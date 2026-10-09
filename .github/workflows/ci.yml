@@ -93,6 +93,15 @@ jobs:
       - name: flutter test
         run: flutter test
 
-      # Chỉ verify build được — deploy do job CD làm
+      # Chỉ verify build được — bản deploy do job CD làm.
       - name: flutter build web
         run: flutter build web --release
+
+      # Đẩy bản build lên artifact để CD lấy đúng thứ CI vừa test,
+      # khỏi build lại lần nữa (pattern IMAGE_TAG của ví dụ f2c).
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          retention-days: 3
