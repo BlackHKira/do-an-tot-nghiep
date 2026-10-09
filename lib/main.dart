@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'firebase_options.dart';
 
@@ -19,14 +20,9 @@ class DhhShopApp extends StatelessWidget {
     return MaterialApp(
       title: 'DHHShop',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-        ),
-      ),
+      theme: AppTokens.light(),
+      darkTheme: AppTokens.dark(),
+      themeMode: ThemeMode.system,
       home: const AuthScreen(),
     );
   }
