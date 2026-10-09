@@ -15,18 +15,32 @@ String formatPrice(num value) {
   return '${isNegative ? '-' : ''}${buffer.toString()}₫';
 }
 
+/// Bảng thay dấu tiếng Việt — hạ chữ thường trước rồi tra bảng này,
+/// chỉ cần khai báo chữ thường ('Đ'.toLowerCase() ra 'đ' nên không cần hàng hoa).
+const _vietnameseChars = <String, String>{
+  'à': 'a', 'á': 'a', 'ả': 'a', 'ã': 'a', 'ạ': 'a',
+  'ă': 'a', 'ằ': 'a', 'ắ': 'a', 'ẳ': 'a', 'ẵ': 'a', 'ặ': 'a',
+  'â': 'a', 'ầ': 'a', 'ấ': 'a', 'ẩ': 'a', 'ẫ': 'a', 'ậ': 'a',
+  'è': 'e', 'é': 'e', 'ẻ': 'e', 'ẽ': 'e', 'ẹ': 'e',
+  'ê': 'e', 'ề': 'e', 'ế': 'e', 'ể': 'e', 'ễ': 'e', 'ệ': 'e',
+  'ì': 'i', 'í': 'i', 'ỉ': 'i', 'ĩ': 'i', 'ị': 'i',
+  'ò': 'o', 'ó': 'o', 'ỏ': 'o', 'õ': 'o', 'ọ': 'o',
+  'ô': 'o', 'ồ': 'o', 'ố': 'o', 'ổ': 'o', 'ỗ': 'o', 'ộ': 'o',
+  'ơ': 'o', 'ờ': 'o', 'ớ': 'o', 'ở': 'o', 'ỡ': 'o', 'ợ': 'o',
+  'ù': 'u', 'ú': 'u', 'ủ': 'u', 'ũ': 'u', 'ụ': 'u',
+  'ư': 'u', 'ừ': 'u', 'ứ': 'u', 'ử': 'u', 'ữ': 'u', 'ự': 'u',
+  'ỳ': 'y', 'ý': 'y', 'ỷ': 'y', 'ỹ': 'y', 'ỵ': 'y',
+  'đ': 'd',
+};
+
 /// Bỏ dấu tiếng Việt + hạ chữ thường — dùng cho tìm kiếm kiểu prefix match
 /// (không đánh index Firestore, lọc phía client như đặc tả tìm kiếm catalog).
 String normalizeSearch(String input) {
-  const withDia = 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ'
-      'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ';
-  const noDia = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuuuyyyyyd'
-      'AAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUUUYYYYYD';
   final lower = input.toLowerCase();
   final buffer = StringBuffer();
   for (int i = 0; i < lower.length; i++) {
-    final idx = withDia.indexOf(lower[i]);
-    buffer.write(idx >= 0 ? noDia[idx] : lower[i]);
+    final ch = lower[i];
+    buffer.write(_vietnameseChars[ch] ?? ch);
   }
   return buffer.toString().trim();
 }
