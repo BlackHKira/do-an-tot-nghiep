@@ -1,3 +1,10 @@
+// lib/features/auth/login_form.dart
+// Form Đăng nhập — prototype CW.login. Đã bỏ nút Google/Facebook
+// (Firebase gói Spark chưa cấu hình provider đó).
+//
+// Checklist 2.1: đăng nhập bằng Email & Password. Lỗi hiện inline ngay
+// dưới ô bị sai, không chỉ báo bằng SnackBar.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +23,10 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   final _loginEmailController = TextEditingController();
   final _loginPasswordController = TextEditingController();
   bool _obscureLoginPwd = true;
+  bool _rememberLogin = true;
+
+  /// Lỗi server (sai mật khẩu, email chưa đăng ký...) hiện dưới form.
+  String? _serverError;
 
   @override
   void dispose() {
@@ -25,35 +36,26 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   }
 
   void _handleLogin() async {
-    if (_loginFormKey.currentState!.validate()) {
-      ref.read(authLoadingProvider.notifier).state = true;
-      final result = await ref.read(authServiceProvider).signIn(
-        email: _loginEmailController.text,
-        password: _loginPasswordController.text,
-      );
-      ref.read(authLoadingProvider.notifier).state = false;
-      if (!mounted) return;
-      if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đăng nhập thành công!'),
-            backgroundColor: Colors.green,
-          ),
+    setState(() => _serverError = null);
+    if (!_loginFormKey.currentState!.validate()) return;
+
+    ref.read(authLoadingProvider.notifier).state = true;
+    final result = await ref.read(authServiceProvider).signIn(
+          email: _loginEmailController.text,
+          password: _loginPasswordController.text,
         );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.errorMessage ?? 'Đăng nhập thất bại.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    ref.read(authLoadingProvider.notifier).state = false;
+    if (!mounted) return;
+
+    if (result.success) return; // RouteGuard tự chuyển về trang chủ.
+
+    setState(() => _serverError = result.errorMessage);
   }
 
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authLoadingProvider);
+
     return Form(
       key: _loginFormKey,
       child: Column(
@@ -61,89 +63,204 @@ class _LoginFormState extends ConsumerState<LoginForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Đăng Nhập',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            'Đăng nhập',
+            key: const ValueKey('title'),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           Text(
-            'Mừng bạn trở lại với DHHShop!',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey[600]),
+            'Dùng tài khoản đã đăng ký để xem đơn và lịch sử mua.',
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: const Color(0xFF64748B)),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
+          _fieldLabel('Email'),
+          const SizedBox(height: 8),
           TextFormField(
             controller: _loginEmailController,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              prefixIcon: Icon(Icons.email_outlined),
-              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-            ),
             keyboardType: TextInputType.emailAddress,
-            validator: (value) => value!.isEmpty || !value.contains('@') ? 'Vui lòng nhập email hợp lệ' : null,
+            decoration: _inputDecoration(''),
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Vui lòng nhập email';
+              if (!value.contains('@')) return 'Email không hợp lệ';
+              return null;
+            },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 13),
+          _fieldLabel('Mật khẩu'),
+          const SizedBox(height: 8),
           TextFormField(
             controller: _loginPasswordController,
             obscureText: _obscureLoginPwd,
-            decoration: InputDecoration(
-              labelText: 'Mật khẩu',
-              prefixIcon: const Icon(Icons.lock_outline),
-              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+            decoration: _inputDecoration('').copyWith(
               suffixIcon: IconButton(
-                icon: Icon(_obscureLoginPwd ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _obscureLoginPwd = !_obscureLoginPwd),
+                icon: Icon(
+                  _obscureLoginPwd ? Icons.visibility_off : Icons.visibility,
+                  color: const Color(0xFF64748B),
+                ),
+                onPressed: () =>
+                    setState(() => _obscureLoginPwd = !_obscureLoginPwd),
               ),
             ),
-            validator: (value) => value!.isEmpty ? 'Vui lòng nhập mật khẩu' : null,
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Vui lòng nhập mật khẩu';
+              return null;
+            },
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {},
-              child: const Text('Quên mật khẩu?'),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Checkbox(
+                value: _rememberLogin,
+                activeColor: const Color(0xFF1D4ED8),
+                visualDensity: VisualDensity.compact,
+                onChanged: (value) =>
+                    setState(() => _rememberLogin = value ?? true),
+              ),
+              const Expanded(
+                child: Text(
+                  'Nhớ đăng nhập 30 ngày',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ),
+              TextButton(
+                onPressed: () {},
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Quên mật khẩu?',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1D4ED8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_serverError != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              padding: const EdgeInsets.all(11),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline,
+                      color: Color(0xFFB91C1C), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _serverError!,
+                      style: const TextStyle(
+                        color: Color(0xFFB91C1C),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: isLoading ? null : _handleLogin,
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: const Color(0xFF1D4ED8),
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             child: isLoading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('ĐĂNG NHẬP', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(Colors.white),
+                    ),
+                  )
+                : const Text(
+                    'Đăng nhập',
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
+                  ),
           ),
-          const SizedBox(height: 24),
-          const Row(
-            children: [
-              Expanded(child: Divider()),
-              Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('HOẶC')),
-              Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.g_mobiledata, size: 32),
-            label: const Text('Tiếp tục với Google'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          const SizedBox(height: 13),
+          Text.rich(
+            TextSpan(
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+              children: [
+                const TextSpan(text: 'Chưa có tài khoản? '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () =>
+                          ref.read(isLoginProvider.notifier).state = false,
+                      child: const Text(
+                        'Đăng ký miễn phí',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 32),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('Chưa có tài khoản? '),
-              TextButton(
-                onPressed: () => ref.read(isLoginProvider.notifier).state = false,
-                child: const Text('Tạo tài khoản'),
-              ),
-            ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _fieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
+        color: Color(0xFF64748B),
+        letterSpacing: 0.3,
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: Color(0xFF1D4ED8), width: 1.5),
+      ),
+      errorStyle: const TextStyle(fontSize: 12),
     );
   }
 }

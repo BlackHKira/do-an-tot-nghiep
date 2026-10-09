@@ -1,8 +1,18 @@
+// lib/features/auth/register_form.dart
+// Form Đăng ký — prototype CW.reg. Đã bỏ nút Google/Facebook
+// (Firebase gói Spark chưa cấu hình provider đó).
+//
+// Checklist 2.1: đăng ký bằng Email & Password, tạo users/{uid} với
+// role='customer' (auth_service.register lo phần ghi Firestore).
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_providers.dart';
 import '../../core/auth_service.dart';
+
+const _brandBlue = Color(0xFF1D4ED8);
+const _inkMuted = Color(0xFF64748B);
 
 class RegisterForm extends ConsumerStatefulWidget {
   const RegisterForm({super.key});
@@ -17,9 +27,12 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
   final _regPhoneController = TextEditingController();
   final _regEmailController = TextEditingController();
   final _regPasswordController = TextEditingController();
-  final _regConfirmPwdController = TextEditingController();
   bool _obscureRegPwd = true;
-  bool _obscureRegConfirmPwd = true;
+  String _gender = 'Nam';
+  bool _agreedTerms = true;
+
+  /// Lỗi server (email đã dùng, mật khẩu yếu...) hiện dưới form.
+  String? _serverError;
 
   @override
   void dispose() {
@@ -27,153 +40,369 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
     _regPhoneController.dispose();
     _regEmailController.dispose();
     _regPasswordController.dispose();
-    _regConfirmPwdController.dispose();
     super.dispose();
   }
 
   void _handleRegister() async {
-    if (_registerFormKey.currentState!.validate()) {
-      ref.read(authLoadingProvider.notifier).state = true;
-      final result = await ref.read(authServiceProvider).register(
-        displayName: _regNameController.text,
-        phone: _regPhoneController.text,
-        email: _regEmailController.text,
-        password: _regPasswordController.text,
-      );
-      ref.read(authLoadingProvider.notifier).state = false;
-      if (!mounted) return;
-      if (result.success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đăng ký thành công! Vui lòng đăng nhập.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        ref.read(isLoginProvider.notifier).state = true; // Chuyển về form Login
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.errorMessage ?? 'Đăng ký thất bại.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    setState(() => _serverError = null);
+    if (!_registerFormKey.currentState!.validate()) return;
+    if (!_agreedTerms) {
+      setState(() => _serverError = 'Bạn cần đồng ý với điều khoản dịch vụ.');
+      return;
     }
+
+    ref.read(authLoadingProvider.notifier).state = true;
+    final result = await ref.read(authServiceProvider).register(
+          displayName: _regNameController.text,
+          phone: _regPhoneController.text,
+          email: _regEmailController.text,
+          password: _regPasswordController.text,
+        );
+    ref.read(authLoadingProvider.notifier).state = false;
+    if (!mounted) return;
+
+    if (result.success) {
+      // Đăng ký xong quay về form đăng nhập, báo cho khách.
+      ref.read(isLoginProvider.notifier).state = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đăng ký thành công! Vui lòng đăng nhập.'),
+          backgroundColor: Color(0xFF15803D),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _serverError = result.errorMessage);
   }
 
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authLoadingProvider);
+
     return Form(
       key: _registerFormKey,
       child: Column(
         key: const ValueKey('RegisterForm'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Hai nút điều hướng phía trên (prototype CW.reg).
+          Row(
+            children: [
+              Expanded(
+                child: _outlineButton(
+                  label: '← Quay lại đăng nhập',
+                  onPressed: () =>
+                      ref.read(isLoginProvider.notifier).state = true,
+                ),
+              ),
+              const SizedBox(width: 7),
+              const Expanded(child: TalkToAssistantButton()),
+            ],
+          ),
+          const SizedBox(height: 13),
           Text(
-            'Đăng Ký',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            'Tạo tài khoản',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Miễn phí · 30 giây · không cần CCCD',
+            style: TextStyle(color: _inkMuted, fontSize: 14),
+          ),
+          const SizedBox(height: 20),
+          // Họ và tên + Giới tính, 2 cột song song.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel('Họ và tên'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _regNameController,
+                      decoration: _inputDecoration(''),
+                      validator: (value) => (value == null || value.isEmpty)
+                          ? 'Vui lòng nhập họ tên'
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fieldLabel('Giới tính'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _gender,
+                      isDense: true,
+                      decoration: _inputDecoration(''),
+                      items: const ['Nam', 'Nữ', 'Khác']
+                          .map((value) => DropdownMenuItem(
+                                value: value,
+                                child: Text(value),
+                              ))
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _gender = value ?? 'Nam'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _fieldLabel('Email'),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Tham gia cộng đồng mua sắm của chúng tôi',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 32),
-          TextFormField(
-            controller: _regNameController,
-            decoration: const InputDecoration(
-              labelText: 'Họ và tên',
-              prefixIcon: Icon(Icons.person_outline),
-              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-            ),
-            validator: (value) => value!.isEmpty ? 'Vui lòng nhập họ tên' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _regPhoneController,
-            decoration: const InputDecoration(
-              labelText: 'Số điện thoại',
-              prefixIcon: Icon(Icons.phone_outlined),
-              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-            ),
-            keyboardType: TextInputType.phone,
-            validator: (value) => value!.isEmpty ? 'Vui lòng nhập số điện thoại' : null,
-          ),
-          const SizedBox(height: 16),
           TextFormField(
             controller: _regEmailController,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              prefixIcon: Icon(Icons.email_outlined),
-              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-            ),
             keyboardType: TextInputType.emailAddress,
-            validator: (value) => value!.isEmpty || !value.contains('@') ? 'Vui lòng nhập email hợp lệ' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _regPasswordController,
-            obscureText: _obscureRegPwd,
-            decoration: InputDecoration(
-              labelText: 'Mật khẩu',
-              prefixIcon: const Icon(Icons.lock_outline),
-              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-              suffixIcon: IconButton(
-                icon: Icon(_obscureRegPwd ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _obscureRegPwd = !_obscureRegPwd),
-              ),
-            ),
-            validator: (value) => value != null && value.length < 8 ? 'Mật khẩu tối thiểu 8 ký tự' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _regConfirmPwdController,
-            obscureText: _obscureRegConfirmPwd,
-            decoration: InputDecoration(
-              labelText: 'Xác nhận mật khẩu',
-              prefixIcon: const Icon(Icons.lock_outline),
-              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-              suffixIcon: IconButton(
-                icon: Icon(_obscureRegConfirmPwd ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _obscureRegConfirmPwd = !_obscureRegConfirmPwd),
-              ),
-            ),
+            decoration: _inputDecoration(''),
             validator: (value) {
-              if (value != _regPasswordController.text) {
-                return 'Mật khẩu không khớp';
+              if (value == null || value.isEmpty) {
+                return 'Vui lòng nhập email';
               }
+              if (!value.contains('@')) return 'Email không hợp lệ';
               return null;
             },
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _fieldLabel('Số điện thoại'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _regPhoneController,
+            keyboardType: TextInputType.phone,
+            decoration: _inputDecoration(''),
+            validator: (value) => (value == null || value.isEmpty)
+                ? 'Vui lòng nhập số điện thoại'
+                : null,
+          ),
+          const SizedBox(height: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _fieldLabel('Mật khẩu'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _regPasswordController,
+            obscureText: _obscureRegPwd,
+            decoration: _inputDecoration('').copyWith(
+              hintText: 'Tối thiểu 8 ký tự',
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureRegPwd ? Icons.visibility_off : Icons.visibility,
+                  color: _inkMuted,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureRegPwd = !_obscureRegPwd),
+              ),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Vui lòng nhập mật khẩu';
+              }
+              if (value.length < 8) return 'Mật khẩu tối thiểu 8 ký tự';
+              return null;
+            },
+          ),
+          const SizedBox(height: 13),
+          // Checkbox đồng ý điều khoản.
+          InkWell(
+            onTap: () => setState(() => _agreedTerms = !_agreedTerms),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Checkbox(
+                    value: _agreedTerms,
+                    activeColor: _brandBlue,
+                    visualDensity: VisualDensity.compact,
+                    onChanged: (value) =>
+                        setState(() => _agreedTerms = value ?? false),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Tôi đồng ý với Điều khoản dịch vụ và cho phép '
+                      'DHHShop liên hệ qua email',
+                      style: TextStyle(fontSize: 12.5, height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_serverError != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              padding: const EdgeInsets.all(11),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline,
+                      color: Color(0xFFB91C1C), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _serverError!,
+                      style: const TextStyle(
+                        color: Color(0xFFB91C1C),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: isLoading ? null : _handleRegister,
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: _brandBlue,
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             child: isLoading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('ĐĂNG KÝ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(Colors.white),
+                    ),
+                  )
+                : const Text(
+                    'Tạo tài khoản',
+                    style:
+                        TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
+                  ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('Đã có tài khoản? '),
-              TextButton(
-                onPressed: () => ref.read(isLoginProvider.notifier).state = true,
-                child: const Text('Đăng nhập'),
-              ),
-            ],
+          const SizedBox(height: 13),
+          Text.rich(
+            TextSpan(
+              style: const TextStyle(fontSize: 12.5, color: _inkMuted),
+              children: [
+                const TextSpan(text: 'Đã có tài khoản? '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () =>
+                          ref.read(isLoginProvider.notifier).state = true,
+                      child: const Text(
+                        'Đăng nhập',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _brandBlue,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _fieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
+        color: _inkMuted,
+        letterSpacing: 0.3,
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(11),
+        borderSide: const BorderSide(color: _brandBlue, width: 1.5),
+      ),
+      errorStyle: const TextStyle(fontSize: 12),
+    );
+  }
+}
+
+/// Nút "Trợ lý mua sắm" — điều hướng sang màn chatbot.
+class TalkToAssistantButton extends ConsumerWidget {
+  const TalkToAssistantButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return OutlinedButton(
+      onPressed: () {}, // /chat dựng ở branch chatbot, tạm để trống
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFF0F172A),
+        minimumSize: const Size.fromHeight(44),
+        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+        ),
+      ),
+      child: const Text('💬 Trợ lý mua sắm',
+          style: TextStyle(fontSize: 14.5)),
+    );
+  }
+}
+
+Widget _outlineButton({
+  required String label,
+  required VoidCallback onPressed,
+}) {
+  return OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: const Color(0xFF0F172A),
+      minimumSize: const Size.fromHeight(44),
+      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(11),
+      ),
+    ),
+    child: Text(label, style: const TextStyle(fontSize: 14.5)),
+  );
 }
