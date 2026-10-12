@@ -126,7 +126,11 @@ class _ProductBody extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.only(top: 14, bottom: 40),
       children: [
-        _Breadcrumb(categoryName: categoryName, productName: product.name),
+        _Breadcrumb(
+          categoryId: product.categoryId,
+          categoryName: categoryName,
+          productName: product.name,
+        ),
         if (isDesktop)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -195,9 +199,15 @@ class _ProductBody extends ConsumerWidget {
 }
 
 /// Breadcrumb: Trang chủ › Danh mục › Tên sản phẩm (prototype CW.pd).
+/// `?cat=` nhận **categoryId** — khớp `home_screen.dart` và `CategoryScreen`.
 class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.categoryName, required this.productName});
+  const _Breadcrumb({
+    required this.categoryId,
+    required this.categoryName,
+    required this.productName,
+  });
 
+  final String categoryId;
   final String? categoryName;
   final String productName;
 
@@ -213,9 +223,9 @@ class _Breadcrumb extends StatelessWidget {
           const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
           InkWell(
             onTap: () => context.go(
-              categoryName == null
+              categoryId.isEmpty
                   ? '/category'
-                  : '/category?cat=${Uri.encodeQueryComponent(categoryName!)}',
+                  : '/category?cat=${Uri.encodeQueryComponent(categoryId)}',
             ),
             child: Text(
               categoryName ?? 'Danh mục',
@@ -681,8 +691,16 @@ class _BuyPanel extends ConsumerWidget {
   }
 
   /// Thêm vào giỏ rồi báo bằng SnackBar — giỏ hiện nằm trong bộ nhớ (UC-05).
+  ///
+  /// Số lượng bị chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt
+  /// sau lúc khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
+  /// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
+  /// lượng vượt tồn — vi phạm NFR-04.
   void _addToCart(BuildContext context, WidgetRef ref) {
-    final quantity = ref.read(quantityProvider(product.id));
+    final requested = ref.read(quantityProvider(product.id));
+    final quantity = stockAvailable > 0 && requested > stockAvailable
+        ? stockAvailable
+        : requested;
     final cart = ref.read(cartProvider.notifier);
     cart.setQuantity(product.id, quantity);
     ScaffoldMessenger.of(context)
