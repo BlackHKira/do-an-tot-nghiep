@@ -1,0 +1,166 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:do_an_tot_nghiem/features/cart/cart_controller.dart';
+import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
+import 'package:do_an_tot_nghiem/features/catalog/product_detail_screen.dart';
+import 'package:do_an_tot_nghiem/models/catalog_item.dart';
+import 'package:do_an_tot_nghiem/models/category.dart';
+import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
+import 'package:do_an_tot_nghiem/models/product.dart';
+import 'package:do_an_tot_nghiem/models/product_spec.dart';
+
+const _productId = 'p1';
+
+final _product = Product(
+  id: _productId,
+  name: 'iPhone 15 Pro Max',
+  sku: 'IP15PM-256',
+  price: 29990000,
+  categoryId: 'dien-thoai',
+  isAvailable: true,
+);
+
+final _category = Category(id: 'dien-thoai', name: 'Điện thoại', sortOrder: 1);
+
+/// Bọc màn chi tiết trong ProviderScope + GoRouter, ghi lại URI mỗi lần
+/// điều hướng để kiểm tra breadcrumb gửi đúng tham số.
+Future<List<Uri>> pumpScreen(
+  WidgetTester tester, {
+  required int stockAvailable,
+  List<ProductSpec> specs = const [],
+  List<CatalogItem> related = const [],
+}) async {
+  final navigations = <Uri>[];
+  final router = GoRouter(
+    initialLocation: '/product/$_productId',
+    routes: [
+      GoRoute(
+        path: '/product/:productId',
+        builder: (context, state) => const ProductDetailScreen(productId: _productId),
+      ),
+      GoRoute(
+        path: '/category',
+        builder: (context, state) {
+          navigations.add(state.uri);
+          return const Scaffold(body: Text('Danh mục'));
+        },
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+
+  // Mặc định surface của test là 800px — dưới ngưỡng 900 nên chỉ dựng bố cục
+  // mobile, thiếu panel phải. Ép khung desktop để thấy đủ các khối.
+  tester.view.physicalSize = const Size(1400, 1000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        productProvider.overrideWith((ref, id) async => _product),
+        productSpecsProvider.overrideWith((ref, id) async => specs),
+        productStockProvider.overrideWith(
+          (ref, id) => Stream.value(
+            InventoryStock(
+              productId: id,
+              stockOnHand: stockAvailable,
+              stockAvailable: stockAvailable,
+            ),
+          ),
+        ),
+        categoriesProvider.overrideWith(
+          (ref) => Stream.value([_category]),
+        ),
+        catalogItemsProvider.overrideWith(
+          (ref) => AsyncValue.data(related),
+        ),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return navigations;
+}
+
+void main() {
+  group('ProductDetailScreen', () {
+    testWidgets('hiện tên, giá định dạng và bảng thông số', (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        specs: const [
+          ProductSpec(key: 'ram', value: '8 GB'),
+          ProductSpec(key: 'rom', value: '256 GB'),
+        ],
+      );
+
+      // Tên sản phẩm có ở breadcrumb, tiêu đề và bảng so sánh.
+      expect(find.text('iPhone 15 Pro Max'), findsWidgets);
+      // Giá ở cả tiêu đề lẫn cột Giá của bảng so sánh nhanh.
+      expect(find.text('29.990.000₫'), findsWidgets);
+      // Nhãn tiếng Việt lấy từ specKeyLabels, không phải khoá Firestore.
+      expect(find.text('RAM'), findsWidgets);
+      expect(find.text('Bộ nhớ trong'), findsOneWidget);
+      expect(find.text('8 GB'), findsWidgets);
+    });
+
+    testWidgets('breadcrumb gửi categoryId chứ không phải tên danh mục',
+        (tester) async {
+      final navigations = await pumpScreen(tester, stockAvailable: 4);
+
+      // Chỉ breadcrumb bọc tên danh mục trong InkWell — panel phải hiện nó ở
+      // dạng dòng nhãn/giá trị nên `find.text` sẽ khớp 2 chỗ.
+      await tester.tap(find.widgetWithText(InkWell, 'Điện thoại'));
+      await tester.pumpAndSettle();
+
+      expect(navigations, hasLength(1));
+      expect(
+        navigations.single.queryParameters['cat'],
+        'dien-thoai',
+        reason: '?cat= phải là categoryId — CategoryScreen lọc theo id',
+      );
+    });
+
+    testWidgets('thêm giỏ chặn số lượng vượt tồn kho', (tester) async {
+      await pumpScreen(tester, stockAvailable: 2);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      // Tồn realtime tụt sau lúc khách chọn — giá trị chọn còn lớn hơn tồn.
+      container.read(quantityProvider(_productId).notifier).set(9);
+
+      final addButton = find.widgetWithText(OutlinedButton, '🛒 Thêm giỏ');
+      await tester.ensureVisible(addButton);
+      await tester.pumpAndSettle();
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        2,
+        reason: 'NFR-04: không được thêm vượt số lượng tồn kho',
+      );
+    });
+
+    testWidgets('hết hàng thì nút mua bị khoá', (tester) async {
+      await pumpScreen(tester, stockAvailable: 0);
+
+      final button = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, '🛒 Thêm giỏ'),
+      );
+      expect(button.onPressed, isNull);
+      expect(find.text('Hết hàng'), findsWidgets);
+    });
+
+    testWidgets('không có sản phẩm cùng nhóm thì ẩn khối gợi ý', (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(find.text('Sản phẩm cùng nhóm'), findsNothing);
+    });
+  });
+}
