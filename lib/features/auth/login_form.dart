@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_providers.dart';
 import '../../core/auth_service.dart';
+import 'forgot_password_dialog.dart';
 
 class LoginForm extends ConsumerStatefulWidget {
   const LoginForm({super.key});
@@ -129,7 +130,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () => showForgotPasswordDialog(context),
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,

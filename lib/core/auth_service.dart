@@ -88,6 +88,31 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  // ─── Quên mật khẩu ───────────────────────────────────────────────────────
+
+  /// Gửi link đặt lại mật khẩu về email.
+  ///
+  /// **Mở rộng so với đặc tả:** `FR-01` ghi "đăng ký / đăng nhập bằng email +
+  /// mật khẩu", không có yêu cầu khôi phục mật khẩu. Phần này làm vì prototype
+  /// đã có (`60-boot.js` — `data-act="fgt"`) và vì Firebase SDK có sẵn, không
+  /// phát sinh bảng dữ liệu hay rule nào.
+  ///
+  /// Trả về `AuthResult.ok()` **cả khi email không tồn tại** — Firebase cũng vậy,
+  /// và nói ra điểm này thì lộ danh sách email đã đăng ký. Lỗi thật chỉ là
+  /// email sai định dạng hoặc bị chặn.
+  Future<AuthResult> sendPasswordResetEmail({required String email}) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+      return const AuthResult.ok();
+    } on FirebaseAuthException catch (e) {
+      return AuthResult.err(_authErrorMessage(e.code));
+    } catch (e) {
+      return const AuthResult.err(
+        'Không gửi được. Kiểm tra kết nối mạng rồi thử lại.',
+      );
+    }
+  }
+
   // ─── Ánh xạ mã lỗi Firebase sang tiếng Việt ─────────────────────────────
 
   String _authErrorMessage(String code) {
@@ -107,6 +132,10 @@ class AuthService {
         return 'Quá nhiều lần thử. Vui lòng thử lại sau.';
       case 'network-request-failed':
         return 'Không có kết nối mạng.';
+      case 'operation-not-allowed':
+        return 'Chưa bật gửi email đặt lại mật khẩu trên Firebase Console.';
+      case 'missing-android-pkg-name':
+        return 'Cấu hình Android package name trên Firebase Console.';
       default:
         return 'Lỗi xác thực ($code). Vui lòng thử lại.';
     }
