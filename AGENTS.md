@@ -7,6 +7,7 @@
   - Đúng: `feat(catalog): màn chi tiết sản phẩm`
   - Sai: `feat(catalog): màn chi tiết sản phẩm UC-03 theo prototype 5.4 / CW.pd`
 - Chi tiết (mã UC, tham chiếu prototype, phạm vi) để ở **commit body và PR body**.
+- **Body cũng viết ngắn gọn** — vài dòng, không liệt kê từng chi tiết.
 - Tên branch giữ ASCII không dấu (platform + URL routing của go_router/Firestore không chịu ký tự Unicode).
 - Lịch sử cũ đã có hậu tố kiểu `(checklist 2.2)` — không viết lại lịch sử đã merge.
 - Nhắc lại luật này nếu thấy commit/PR mới viết sai.
