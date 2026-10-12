@@ -40,3 +40,23 @@ final cartProvider =
 final cartCountProvider = Provider<int>((ref) {
   return ref.watch(cartProvider.notifier).itemCount;
 });
+
+/// Số lượng đang chọn ở màn chi tiết sản phẩm — tách khỏi giỏ để khách tăng
+/// giảm chưa ghi thẳng vào giỏ; giỏ chỉ nhận giá trị khi bấm "Thêm giỏ".
+class QuantityNotifier extends Notifier<int> {
+  QuantityNotifier(this.productId);
+
+  /// Chỉ giữ để Riverpod family truyền khoá xuống; bản thân state là int.
+  final String productId;
+
+  @override
+  int build() => 1;
+
+  /// Giá trị dưới 1 bị kéo về 1 — bộ chọn số lượng không cho nhập 0.
+  void set(int value) => state = value < 1 ? 1 : value;
+}
+
+final quantityProvider =
+    NotifierProvider.family<QuantityNotifier, int, String>(
+  QuantityNotifier.new,
+);

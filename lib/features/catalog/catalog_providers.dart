@@ -10,6 +10,7 @@ import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
+import '../../models/product_spec.dart';
 import '../../models/user_profile.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../core/firebase_providers.dart';
@@ -58,4 +59,50 @@ final catalogItemsProvider = Provider<AsyncValue<List<CatalogItem>>>((ref) {
 final userProfileProvider =
     StreamProvider.family<UserProfile?, String>((ref, uid) {
   return ref.watch(catalogRepositoryProvider).userProfileStream(uid);
+});
+
+/// Chi tiết một sản phẩm — Future vì mỗi lần mở màn chỉ đọc đúng 1 doc, không
+/// cần listener realtime cho thông tin tĩnh (tên/SKU/giá/ảnh).
+final productProvider = FutureProvider.family<Product?, String>((ref, productId) {
+  return ref.watch(catalogRepositoryProvider).fetchProduct(productId);
+});
+
+/// Thông số kỹ thuật của một sản phẩm — subcollection `products/{id}/specs`.
+/// Cũng dùng để dựng cột RAM/Bộ nhớ của bảng so sánh nhanh.
+final productSpecsProvider =
+    FutureProvider.family<List<ProductSpec>, String>((ref, productId) {
+  return ref.watch(catalogRepositoryProvider).fetchSpecs(productId);
+});
+
+/// Tồn kho realtime của một sản phẩm — 1 listener/doc cho màn chi tiết, để
+/// số tồn và chip "Còn hàng/Sắp hết/Hết hàng" cập nhật ngay khi kho thay đổi.
+final productStockProvider =
+    StreamProvider.family<InventoryStock?, String>((ref, productId) {
+  return ref.watch(catalogRepositoryProvider).stockStream(productId);
+});
+
+/// Nhãn tiếng Việt cho khoá thông số — Firestore lưu khoá tiếng Anh
+/// (`ram`, `rom`, `screen`…) như prototype hiển thị nhãn tiếng Việt.
+const specKeyLabels = <String, String>{
+  'ram': 'RAM',
+  'rom': 'Bộ nhớ trong',
+  'screen': 'Màn hình',
+  'battery': 'Pin',
+  'os': 'Hệ điều hành',
+  'chip': 'Vi xử lý',
+};
+
+/// Sản phẩm cùng danh mục — dùng cho ảnh nhỏ và lưới "Sản phẩm cùng nhóm".
+/// [limit] giữ số thẻ render vì mỗi thẻ giữ ảnh base64 trong bộ nhớ.
+final relatedProductsProvider =
+    Provider.family<List<CatalogItem>, ({String categoryId, String excludeId,
+        int limit})>((ref, args) {
+  final items = ref.watch(catalogItemsProvider).value ?? const <CatalogItem>[];
+  final result = items
+      .where((i) =>
+          i.product.categoryId == args.categoryId &&
+          i.product.id != args.excludeId)
+      .take(args.limit)
+      .toList();
+  return result;
 });
