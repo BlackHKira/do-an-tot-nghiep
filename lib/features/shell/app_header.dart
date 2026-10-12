@@ -82,23 +82,29 @@ class WebHeader extends ConsumerWidget {
 }
 
 /// Ô tìm kiếm gồm 3 khối nối liền: dropdown danh mục + input + nút kính lúp.
-class _SearchBar extends StatefulWidget {
+///
+/// Dropdown lấy danh sách thật từ `categoriesProvider` — trước đó chỉ có một
+/// item "Tất cả danh mục" nên không lọc được. Chọn xong bấm kính lúp thì
+/// `_submit()` ghép `cat` vào URL của `/category`.
+class _SearchBar extends ConsumerStatefulWidget {
   const _SearchBar();
 
   @override
-  State<_SearchBar> createState() => _SearchBarState();
+  ConsumerState<_SearchBar> createState() => _SearchBarState();
 }
 
-class _SearchBarState extends State<_SearchBar> {
+class _SearchBarState extends ConsumerState<_SearchBar> {
   final _controller = TextEditingController();
+
+  /// `null` = chưa chọn (xem tất cả). Rỗng = chọn "Tất cả danh mục".
   String? _categoryId;
 
-  void _submit() {
+  void _submit(String? categoryId) {
     final query = _controller.text.trim();
     final params = <String, String>{};
     if (query.isNotEmpty) params['q'] = query;
-    if (_categoryId != null && _categoryId!.isNotEmpty) {
-      params['cat'] = _categoryId!;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      params['cat'] = categoryId;
     }
     context.go('/category?${Uri(queryParameters: params).query}');
   }
@@ -111,6 +117,16 @@ class _SearchBarState extends State<_SearchBar> {
 
   @override
   Widget build(BuildContext context) {
+    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+
+    // Danh mục đang chọn có thể không còn trong kho mới (đổi danh mục chẳng
+    // hạn) — lỡ thì `value` không khớp item nào và DropdownButton ném assert.
+    // Rút về `null` nghĩa là xem tất cả, cũng khớp với dữ liệu đang có.
+    final selected = _categoryId != null &&
+            categories.any((c) => c.id == _categoryId)
+        ? _categoryId
+        : null;
+
     return SizedBox(
       width: 560,
       child: Row(
@@ -133,17 +149,26 @@ class _SearchBarState extends State<_SearchBar> {
               child: DropdownButton<String>(
                 isExpanded: true,
                 isDense: true,
-                value: _categoryId,
+                value: selected,
                 hint: const Text('Tất cả danh mục',
                     style: TextStyle(fontSize: 14)),
-                items: const [
+                items: [
                   DropdownMenuItem(
-                    value: '',
-                    child: Text('Tất cả danh mục',
+                    value: selected ?? '',
+                    child: const Text('Tất cả danh mục',
                         style: TextStyle(fontSize: 14)),
                   ),
+                  for (final category in categories)
+                    DropdownMenuItem(
+                      value: category.id,
+                      child: Text(
+                        category.name,
+                        style: const TextStyle(fontSize: 14),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                 ],
-                onChanged: (_) {},
+                onChanged: (value) => setState(() => _categoryId = value),
               ),
             ),
           ),
@@ -154,7 +179,7 @@ class _SearchBarState extends State<_SearchBar> {
               child: TextField(
                 controller: _controller,
                 textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _submit(),
+                onSubmitted: (_) => _submit(selected),
                 style: const TextStyle(fontSize: 14),
                 decoration: const InputDecoration(
                   hintText: 'Tìm kiếm sản phẩm...',
@@ -179,7 +204,7 @@ class _SearchBarState extends State<_SearchBar> {
             borderRadius:
                 const BorderRadius.horizontal(right: Radius.circular(9)),
             child: InkWell(
-              onTap: _submit,
+              onTap: () => _submit(selected),
               child: const SizedBox(
                 width: 60,
                 height: 44,
