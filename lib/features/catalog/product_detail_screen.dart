@@ -828,7 +828,12 @@ class _MobileBuyBar extends ConsumerWidget {
             Expanded(
               flex: 7,
               child: FilledButton(
-                onPressed: inStock ? () => context.push('/checkout') : null,
+                onPressed: inStock
+                    ? () {
+                        ref.read(cartProvider.notifier).add(productId);
+                        context.push('/checkout');
+                      }
+                    : null,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 44),
                 ),
