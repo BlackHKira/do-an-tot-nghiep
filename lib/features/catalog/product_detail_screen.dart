@@ -117,6 +117,12 @@ class _ProductBody extends ConsumerWidget {
       ...related.take(4).map((i) => _GalleryImage(product: i.product)),
     ];
 
+    final galleryWidget = _Gallery(
+      gallery: gallery,
+      onAddToCart: () => _quickAddToCart(context, ref),
+      inStock: stockAvailable > 0,
+    );
+
     final info = _ProductInfo(
       product: product,
       specs: specs.value ?? const <ProductSpec>[],
@@ -143,7 +149,7 @@ class _ProductBody extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Gallery(gallery: gallery),
+                      galleryWidget,
                       const SizedBox(height: 13),
                       _QuickCompare(
                         current: product,
@@ -164,7 +170,7 @@ class _ProductBody extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Gallery(gallery: gallery),
+                galleryWidget,
                 const SizedBox(height: 4),
                 info,
               ],
@@ -195,6 +201,39 @@ class _ProductBody extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// Nút tròn 🛒 trên ảnh — thêm nhanh **1 đơn vị**, không qua bộ chọn số
+  /// lượng như nút "Thêm giỏ" trong panel.
+  ///
+  /// Không đọc `quantityProvider`: đó là lựa chọn của khách ở panel, còn ở đây
+  /// một cú bấm phải ra một sản phẩm. Vẫn chặn theo tồn (NFR-04) vì giỏ có
+  /// thể đã chứa sản phẩm này từ lần thêm trước, và tồn realtime có thể tụt
+  /// sau lúc khách đang xem.
+  void _quickAddToCart(BuildContext context, WidgetRef ref) {
+    final cart = ref.read(cartProvider);
+    final inCart = cart[product.id] ?? 0;
+    if (stockAvailable > 0 && inCart >= stockAvailable) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Trong giỏ đã đủ số lượng tồn của sản phẩm này.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      return;
+    }
+
+    ref.read(cartProvider.notifier).add(product.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm ${product.name} vào giỏ'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 }
 
@@ -251,11 +290,22 @@ class _Breadcrumb extends StatelessWidget {
   }
 }
 
-/// Ảnh vuông 1:1 + chip "Chính hãng" + nút yêu thích / thêm giỏ.
+/// Ảnh vuông 1:1 + chip "Chính hãng" + nút thêm giỏ.
+///
+/// Nút ♡ yêu thích đã bỏ: không có mục nào trong FR-01…FR-20 đòi tính năng
+/// lưu sản phẩm yêu thích, nên dựng thêm sẽ là nút giả trong báo cáo.
 class _Gallery extends StatelessWidget {
-  const _Gallery({required this.gallery});
+  const _Gallery({
+    required this.gallery,
+    required this.onAddToCart,
+    required this.inStock,
+  });
 
   final List<Widget> gallery;
+  final VoidCallback onAddToCart;
+
+  /// Hết hàng thì nút tròn xám và không bấm được.
+  final bool inStock;
 
   @override
   Widget build(BuildContext context) {
@@ -284,13 +334,10 @@ class _Gallery extends StatelessWidget {
                 Positioned(
                   bottom: 11,
                   right: 11,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      _RoundIconButton(icon: '♡', tooltip: 'Yêu thích'),
-                      SizedBox(width: 7),
-                      _RoundIconButton(icon: '🛒', tooltip: 'Thêm vào giỏ'),
-                    ],
+                  child: _RoundIconButton(
+                    icon: '🛒',
+                    tooltip: 'Thêm vào giỏ',
+                    onTap: inStock ? onAddToCart : null,
                   ),
                 ),
               ],
@@ -665,26 +712,6 @@ class _BuyPanel extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Text('♡'),
-                  label: const Text('Yêu thích'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push('/chat'),
-                  icon: const Text('💬'),
-                  label: const Text('Hỏi'),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -985,26 +1012,42 @@ class _Chip extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({required this.icon, required this.tooltip});
+  const _RoundIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   final String icon;
   final String tooltip;
 
+  /// Null thì nút xám và không bấm được — dùng khi hết hàng.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(
-          side: BorderSide(color: AppColors.line),
+        color: enabled ? Colors.white : const Color(0xFFE2E8F0),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: enabled ? AppColors.line : AppColors.line2,
+          ),
         ),
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () {},
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(9),
-            child: Text(icon, style: const TextStyle(fontSize: 16)),
+            child: Text(
+              icon,
+              style: TextStyle(
+                fontSize: 16,
+                color: enabled ? null : AppColors.ink4,
+              ),
+            ),
           ),
         ),
       ),

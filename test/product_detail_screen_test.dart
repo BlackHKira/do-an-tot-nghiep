@@ -162,5 +162,77 @@ void main() {
 
       expect(find.text('Sản phẩm cùng nhóm'), findsNothing);
     });
+
+    // ─── Nút tròn trên ảnh ──────────────────────────────────────────────────
+
+    testWidgets('nút tròn trên ảnh thêm 1 đơn vị vào giỏ', (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      // Giỏ có sẵn 2 đơn vị từ lần thêm trước — bấm thêm một lần nữa.
+      container.read(cartProvider.notifier).setQuantity(_productId, 2);
+
+      final roundButton = find.byTooltip('Thêm vào giỏ');
+      await tester.ensureVisible(roundButton);
+      await tester.pumpAndSettle();
+      await tester.tap(roundButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        3,
+        reason: 'Nút tròn trên ảnh thêm nhanh 1 đơn vị, không qua bộ chọn SL',
+      );
+    });
+
+    testWidgets('nút tròn trên ảnh không vượt quá tồn kho', (tester) async {
+      await pumpScreen(tester, stockAvailable: 3);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      container.read(cartProvider.notifier).setQuantity(_productId, 3);
+
+      final roundButton = find.byTooltip('Thêm vào giỏ');
+      await tester.ensureVisible(roundButton);
+      await tester.pumpAndSettle();
+      await tester.tap(roundButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        3,
+        reason: 'NFR-04: giỏ không được vượt số lượng tồn',
+      );
+    });
+
+    testWidgets('hết hàng thì nút tròn trên ảnh bị khoá', (tester) async {
+      await pumpScreen(tester, stockAvailable: 0);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+
+      await tester.tap(find.byTooltip('Thêm vào giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider), isEmpty);
+    });
+
+    // ─── Nút đã bỏ khỏi phạm vi đặc tả ─────────────────────────────────────
+
+    testWidgets('không còn nút yêu thích và nút hỏi chatbot',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      // FR-01…FR-20 không có yêu cầu lưu sản phẩm yêu thích; FR-09 (chatbot)
+      // thuộc GĐ4 nên chưa mở. Cả hai đã bỏ khỏi màn chi tiết.
+      expect(find.text('♡'), findsNothing);
+      expect(find.text('Yêu thích'), findsNothing);
+      expect(find.text('Hỏi'), findsNothing);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+    });
   });
 }

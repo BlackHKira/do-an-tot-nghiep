@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../features/cart/cart_controller.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import 'catalog_providers.dart';
@@ -304,14 +305,30 @@ class _AccountCallToAction extends ConsumerWidget {
 }
 
 /// Một hàng carousel của 1 danh mục — tối đa 10 sản phẩm, 5 thẻ/vuông nhìn.
-class _CategoryRow extends StatelessWidget {
+class _CategoryRow extends ConsumerWidget {
   const _CategoryRow({required this.category, required this.items});
 
   final Category category;
   final List<CatalogItem> items;
 
+  /// Thêm 1 đơn vị vào giỏ rồi báo bằng SnackBar — cùng cách báo với màn chi
+  /// tiết sản phẩm. Không cần chặn vượt tồn: `ProductCard` đã khoá nút khi
+  /// `!item.inStock` (product_card.dart), mà sản phẩm có tồn thì cộng 1 vẫn
+  /// nằm trong số đang bán.
+  void _addToCart(BuildContext context, WidgetRef ref, CatalogItem item) {
+    ref.read(cartProvider.notifier).add(item.product.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm ${item.product.name} vào giỏ'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final products = items
         .where((item) => item.product.categoryId == category.id)
         .take(10)
@@ -382,7 +399,7 @@ class _CategoryRow extends StatelessWidget {
                       onTap: () => context.push(
                         '/product/${Uri.encodeComponent(item.product.id)}',
                       ),
-                      onAddToCart: () {},
+                      onAddToCart: () => _addToCart(context, ref, item),
                     );
                   },
                 ),
