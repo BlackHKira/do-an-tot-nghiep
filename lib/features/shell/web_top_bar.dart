@@ -1,9 +1,9 @@
-﻿// lib/features/shell/web_top_bar.dart
-// Dáº£i trÃªn cÃ¹ng cá»§a storefront web â€” prototype Â§3.1 / webHead.
-// Ná»n #0f172a, 6 link chÃ­nh sÃ¡ch, bÃªn pháº£i lÃ  TÃ i khoáº£n / ÄÄƒng nháº­p.
+// lib/features/shell/web_top_bar.dart
+// Dải trên cùng của storefront web — prototype §3.1 / webHead.
+// Nền #0f172a, 6 link chính sách, bên phải là Tài khoản / Đăng nhập.
 //
-// LÆ°u Ã½: KHÃ”NG in sá»‘ tÃ i khoáº£n ngÃ¢n hÃ ng á»Ÿ Ä‘Ã¢y â€” chá»‰ mÃ n QR, chá»©ng tá»«
-// thanh toÃ¡n vÃ  trang cáº¥u hÃ¬nh cá»­a hÃ ng (nguyÃªn táº¯c 3 Ä‘iá»ƒm, prototype Â§10).
+// Lưu ý: KHÔNG in số tài khoản ngân hàng ở đây — chỉ màn QR, chứng từ
+// thanh toán và trang cấu hình cửa hàng (nguyên tắc 3 điểm, prototype §10).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,26 +26,26 @@ class WebTopBar extends ConsumerWidget {
         spacing: 17,
         runSpacing: 4,
         children: [
-          _TopLink(label: 'BÃ¡n hÃ ng trá»±c tuyáº¿n', onTap: () => context.go('/category')),
-          _TopLink(label: 'ChÃ­nh sÃ¡ch báº£o hÃ nh', onTap: () {}),
-          _TopLink(label: 'Äá»•i tráº£ 7 ngÃ y', onTap: () {}),
-          _TopLink(label: 'HÆ°á»›ng dáº«n thanh toÃ¡n', onTap: () {}),
-          _TopLink(label: 'Tra cá»©u Ä‘Æ¡n hÃ ng', onTap: () => context.go('/orders')),
-          _TopLink(label: 'LiÃªn há»‡', onTap: () {}),
-          // NhÃ³m tÃ i khoáº£n, Ä‘áº©y sang pháº£i.
+          _TopLink(label: 'Bán hàng trực tuyến', onTap: () => context.go('/category')),
+          _TopLink(label: 'Chính sách bảo hành', onTap: () {}),
+          _TopLink(label: 'Đổi trả 7 ngày', onTap: () {}),
+          _TopLink(label: 'Hướng dẫn thanh toán', onTap: () {}),
+          _TopLink(label: 'Tra cứu đơn hàng', onTap: () => context.go('/orders')),
+          _TopLink(label: 'Liên hệ', onTap: () {}),
+          // Nhóm tài khoản, đẩy sang phải.
           _TopLink(
-            label: 'TÃ i khoáº£n',
+            label: 'Tài khoản',
             emphasize: true,
             onTap: () => context.push('/account'),
           ),
           if (isLoggedIn)
             _TopLink(
-              label: 'ÄÄƒng xuáº¥t',
+              label: 'Đăng xuất',
               onTap: () => ref.read(firebaseAuthProvider).signOut(),
             )
           else
             _TopLink(
-              label: 'ÄÄƒng nháº­p',
+              label: 'Đăng nhập',
               emphasize: true,
               onTap: () => context.push('/login'),
             ),
@@ -85,6 +85,6 @@ class _TopLink extends StatelessWidget {
   }
 }
 
-/// MÃ u ná»n dáº£i trÃªn â€” dÃ¹ng láº¡i khi cáº§n trong test hoáº·c mÃ n khÃ¡c.
+/// Màu nền dải trên — dùng lại khi cần trong test hoặc màn khác.
 const webTopBarColor = Color(0xFF0F172A);
 

@@ -1,10 +1,10 @@
-﻿// lib/features/shell/app_header.dart
-// Header storefront â€” prototype Â§3.1 / Â§12.5.
-// Web: topbar (web_top_bar.dart) + header tráº¯ng (logo Â· dropdown danh má»¥c Â·
-// Ã´ tÃ¬m kiáº¿m + nÃºt kÃ­nh lÃºp Â· hotline Â· giá» kÃ¨m badge) + hÃ ng 11 danh má»¥c.
-// Mobile: header ná»n xanh Ä‘áº­m cÃ³ 3 gáº¡ch Â· logo Â· Ä‘Äƒng nháº­p Â· giá».
+// lib/features/shell/app_header.dart
+// Header storefront — prototype §3.1 / §12.5.
+// Web: topbar (web_top_bar.dart) + header trắng (logo · dropdown danh mục ·
+// ô tìm kiếm + nút kính lúp · hotline · giỏ kèm badge) + hàng 11 danh mục.
+// Mobile: header nền xanh đậm có 3 gạch · logo · đăng nhập · giỏ.
 //
-// Sá»‘ tÃ i khoáº£n ngÃ¢n hÃ ng khÃ´ng hiá»‡n á»Ÿ Ä‘Ã¢y (xem web_top_bar.dart).
+// Số tài khoản ngân hàng không hiện ở đây (xem web_top_bar.dart).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +22,7 @@ const _ink1 = Color(0xFF0F172A);
 const _line = Color(0xFFE2E8F0);
 const _line2 = Color(0xFFCBD5E1);
 
-/// Sá»‘ Ä‘iá»‡n thoáº¡i hotline (prototype Â§3.1: 088.697.6868 á»Ÿ header).
+/// Số điện thoại hotline (prototype §3.1: 088.697.6868 ở header).
 const storeHotline = '088.697.6868';
 
 class WebHeader extends ConsumerWidget {
@@ -38,7 +38,7 @@ class WebHeader extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Logo Â· tÃ¬m kiáº¿m Â· hotline Â· giá».
+          // Logo · tìm kiếm · hotline · giỏ.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -81,7 +81,7 @@ class WebHeader extends ConsumerWidget {
   }
 }
 
-/// Ã” tÃ¬m kiáº¿m gá»“m 3 khá»‘i ná»‘i liá»n: dropdown danh má»¥c + input + nÃºt kÃ­nh lÃºp.
+/// Ô tìm kiếm gồm 3 khối nối liền: dropdown danh mục + input + nút kính lúp.
 class _SearchBar extends StatefulWidget {
   const _SearchBar();
 
@@ -115,7 +115,7 @@ class _SearchBarState extends State<_SearchBar> {
       width: 560,
       child: Row(
         children: [
-          // Dropdown "Táº¥t cáº£ danh má»¥c"
+          // Dropdown "Tất cả danh mục"
           Container(
             width: 168,
             height: 44,
@@ -134,12 +134,12 @@ class _SearchBarState extends State<_SearchBar> {
                 isExpanded: true,
                 isDense: true,
                 value: _categoryId,
-                hint: const Text('Táº¥t cáº£ danh má»¥c',
+                hint: const Text('Tất cả danh mục',
                     style: TextStyle(fontSize: 14)),
                 items: const [
                   DropdownMenuItem(
                     value: '',
-                    child: Text('Táº¥t cáº£ danh má»¥c',
+                    child: Text('Tất cả danh mục',
                         style: TextStyle(fontSize: 14)),
                   ),
                 ],
@@ -147,7 +147,7 @@ class _SearchBarState extends State<_SearchBar> {
               ),
             ),
           ),
-          // Ã” nháº­p tá»« khoÃ¡
+          // Ô nhập từ khoá
           Expanded(
             child: SizedBox(
               height: 44,
@@ -157,7 +157,7 @@ class _SearchBarState extends State<_SearchBar> {
                 onSubmitted: (_) => _submit(),
                 style: const TextStyle(fontSize: 14),
                 decoration: const InputDecoration(
-                  hintText: 'TÃ¬m kiáº¿m sáº£n pháº©m...',
+                  hintText: 'Tìm kiếm sản phẩm...',
                   hintStyle: TextStyle(fontSize: 14),
                   filled: true,
                   fillColor: Colors.white,
@@ -173,7 +173,7 @@ class _SearchBarState extends State<_SearchBar> {
               ),
             ),
           ),
-          // NÃºt kÃ­nh lÃºp â€” mÃ u #1e40af theo prototype
+          // Nút kính lúp — màu #1e40af theo prototype
           Material(
             color: _brand700,
             borderRadius:
@@ -184,7 +184,7 @@ class _SearchBarState extends State<_SearchBar> {
                 width: 60,
                 height: 44,
                 child: Center(
-                  child: Text('ðŸ”', style: TextStyle(fontSize: 17)),
+                  child: Text('🔍', style: TextStyle(fontSize: 17)),
                 ),
               ),
             ),
@@ -211,7 +211,7 @@ class _HotlineBlock extends StatelessWidget {
             border: Border.all(color: _line2, width: 1.5),
           ),
           child: const Center(
-            child: Text('ðŸ“ž', style: TextStyle(fontSize: 15)),
+            child: Text('📞', style: TextStyle(fontSize: 15)),
           ),
         ),
         const SizedBox(width: 9),
@@ -219,7 +219,7 @@ class _HotlineBlock extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Hotline mua hÃ ng',
+            Text('Hotline mua hàng',
                 style: TextStyle(fontSize: 13, color: _ink1)),
             Text(
               storeHotline,
@@ -236,8 +236,8 @@ class _HotlineBlock extends StatelessWidget {
   }
 }
 
-/// HÃ ng 11 danh má»¥c â€” prototype: ná»n tráº¯ng, nÃºt â˜° ná»n #0f172a,
-/// 11 nÃºt cÃ²n láº¡i chá»¯ hoa trong suá»‘t (KHÃ”NG pháº£i ná»n Ä‘en).
+/// Hàng 11 danh mục — prototype: nền trắng, nút ☰ nền #0f172a,
+/// 11 nút còn lại chữ hoa trong suốt (KHÔNG phải nền đen).
 class WebCategoryNav extends StatelessWidget {
   const WebCategoryNav({required this.categories, super.key});
 
@@ -256,7 +256,7 @@ class WebCategoryNav extends StatelessWidget {
         runSpacing: 7,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // NÃºt má»Ÿ menu bay (mega menu) â€” táº¡m má»Ÿ mÃ n danh má»¥c.
+          // Nút mở menu bay (mega menu) — tạm mở màn danh mục.
           Material(
             color: _ink1,
             borderRadius: BorderRadius.circular(8),
@@ -270,12 +270,12 @@ class WebCategoryNav extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('â˜°',
+                      Text('☰',
                           style: TextStyle(
                               color: Colors.white, fontSize: 12.5)),
                       SizedBox(width: 7),
                       Text(
-                        'DANH Má»¤C Sáº¢N PHáº¨M',
+                        'DANH MỤC SẢN PHẨM',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 12.5,
@@ -314,7 +314,7 @@ class _CategoryNavButton extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Text(
-          // NhÃ£n nav viáº¿t hoa â€” schema chÆ°a cÃ³ nhÃ£n riÃªng nÃªn dÃ¹ng name.
+          // Nhãn nav viết hoa — schema chưa có nhãn riêng nên dùng name.
           category.name.toUpperCase(),
           style: const TextStyle(
             color: _ink1,
@@ -328,7 +328,7 @@ class _CategoryNavButton extends StatelessWidget {
   }
 }
 
-/// NÃºt giá» hÃ ng kÃ¨m badge â€” dÃ¹ng chung cho header web vÃ  mobile.
+/// Nút giỏ hàng kèm badge — dùng chung cho header web và mobile.
 class _CartButton extends ConsumerWidget {
   const _CartButton();
 
@@ -350,7 +350,7 @@ class _CartButton extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('ðŸ›’ Giá» hÃ ng', style: TextStyle(fontSize: 14)),
+          const Text('🛒 Giỏ hàng', style: TextStyle(fontSize: 14)),
           if (count > 0) ...[
             const SizedBox(width: 7),
             Container(
@@ -378,9 +378,9 @@ class _CartButton extends ConsumerWidget {
   }
 }
 
-// â”€â”€â”€ Mobile â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Mobile ───────────────────────────────────────────────────────────────
 
-/// Header mobile â€” ná»n brand Ä‘áº­m, 3 gáº¡ch má»Ÿ drawer Â· logo Â· Ä‘Äƒng nháº­p Â· giá».
+/// Header mobile — nền brand đậm, 3 gạch mở drawer · logo · đăng nhập · giỏ.
 class MobileAppHeader extends ConsumerWidget {
   const MobileAppHeader({super.key});
 
@@ -399,7 +399,7 @@ class MobileAppHeader extends ConsumerWidget {
               Builder(
                 builder: (context) => IconButton(
                   icon: const Icon(Icons.menu, color: Colors.white),
-                  tooltip: 'Danh má»¥c sáº£n pháº©m',
+                  tooltip: 'Danh mục sản phẩm',
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
@@ -418,14 +418,14 @@ class MobileAppHeader extends ConsumerWidget {
                 TextButton(
                   onPressed: () => context.push('/login'),
                   child: const Text(
-                    'ÄÄƒng nháº­p / ÄÄƒng kÃ½',
+                    'Đăng nhập / Đăng ký',
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 )
               else
                 IconButton(
                   icon: const Icon(Icons.person_outline, color: Colors.white),
-                  tooltip: 'TÃ i khoáº£n',
+                  tooltip: 'Tài khoản',
                   onPressed: () => context.push('/account'),
                 ),
               IconButton(

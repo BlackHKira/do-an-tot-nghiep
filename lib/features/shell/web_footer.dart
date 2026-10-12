@@ -1,8 +1,8 @@
-﻿// lib/features/shell/web_footer.dart
-// Footer storefront web â€” prototype Â§3.1 / Â§12.15.
-// 4 cá»™t trÃªn ná»n #0f172a, mini-map vuÃ´ng, dÃ²ng copyright.
+// lib/features/shell/web_footer.dart
+// Footer storefront web — prototype §3.1 / §12.15.
+// 4 cột trên nền #0f172a, mini-map vuông, dòng copyright.
 //
-// Cá»‘ Ã½ KHÃ”NG in sá»‘ tÃ i khoáº£n ngÃ¢n hÃ ng á»Ÿ Ä‘Ã¢y (xem web_top_bar.dart).
+// Cố ý KHÔNG in số tài khoản ngân hàng ở đây (xem web_top_bar.dart).
 
 import 'package:flutter/material.dart';
 
@@ -24,7 +24,7 @@ class WebFooter extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // 1.4fr / 1fr / 1fr / 1.2fr; mÃ n <1000px xuá»‘ng 2 cá»™t.
+                // 1.4fr / 1fr / 1fr / 1.2fr; màn <1000px xuống 2 cột.
                 final columns = twoCol
                     ? const [1.0, 1.0, 1.0, 1.0]
                     : const [1.4, 1.0, 1.0, 1.2];
@@ -40,23 +40,23 @@ class WebFooter extends StatelessWidget {
                   children: [
                     _AboutColumn(flex: columns[0].toInt()),
                     _LinkColumn(
-                      title: 'Vá» DHHShop',
+                      title: 'Về DHHShop',
                       flex: columns[1].toInt(),
                       links: const [
-                        'Giá»›i thiá»‡u',
-                        'Lá»‹ch sá»­ phÃ¡t triá»ƒn',
-                        'Tuyá»ƒn dá»¥ng',
-                        'LiÃªn há»‡',
+                        'Giới thiệu',
+                        'Lịch sử phát triển',
+                        'Tuyển dụng',
+                        'Liên hệ',
                       ],
                     ),
                     _LinkColumn(
-                      title: 'Há»— trá»£ khÃ¡ch hÃ ng',
+                      title: 'Hỗ trợ khách hàng',
                       flex: columns[2].toInt(),
                       links: const [
-                        'ChÃ­nh sÃ¡ch báº£o hÃ nh',
-                        'Äá»•i tráº£ 7 ngÃ y',
-                        'HÆ°á»›ng dáº«n thanh toÃ¡n',
-                        'Tra cá»©u Ä‘Æ¡n hÃ ng',
+                        'Chính sách bảo hành',
+                        'Đổi trả 7 ngày',
+                        'Hướng dẫn thanh toán',
+                        'Tra cứu đơn hàng',
                       ],
                     ),
                     _StoreInfoColumn(flex: columns[3].toInt()),
@@ -76,8 +76,8 @@ class WebFooter extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Â© 2026 DHHShop Â· Äá»“ Ã¡n chuyÃªn ngÃ nh Â· Prototype giao '
-                    'diá»‡n, dá»¯ liá»‡u sáº£n pháº©m láº¥y tá»« kho tháº­t',
+                    '© 2026 DHHShop · Đồ án chuyên ngành · Prototype giao '
+                    'diện, dữ liệu sản phẩm lấy từ kho thật',
                     style: TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                   ),
                 ),
@@ -90,7 +90,7 @@ class WebFooter extends StatelessWidget {
   }
 }
 
-/// Cá»™t 1: logo + mÃ´ táº£ ngáº¯n (khÃ´ng cÃ³ tiÃªu Ä‘á» h4).
+/// Cột 1: logo + mô tả ngắn (không có tiêu đề h4).
 class _AboutColumn extends StatelessWidget {
   const _AboutColumn({required this.flex});
 
@@ -120,8 +120,8 @@ class _AboutColumn extends StatelessWidget {
         ),
         const SizedBox(height: 9),
         const Text(
-          'Cá»­a hÃ ng Ä‘iá»‡n tá»­ gia Ä‘Ã¬nh, 100 sáº£n pháº©m tháº­t vá»›i giÃ¡ vÃ  tá»“n kho '
-          'cáº­p nháº­t tá»« kho.',
+          'Cửa hàng điện tử gia đình, 100 sản phẩm thật với giá và tồn kho '
+          'cập nhật từ kho.',
           style: TextStyle(
             fontSize: 14,
             height: 1.6,
@@ -133,7 +133,7 @@ class _AboutColumn extends StatelessWidget {
   }
 }
 
-/// Cá»™t 2/3: tiÃªu Ä‘á» + danh sÃ¡ch link.
+/// Cột 2/3: tiêu đề + danh sách link.
 class _LinkColumn extends StatelessWidget {
   const _LinkColumn({
     required this.title,
@@ -182,13 +182,13 @@ class _LinkColumn extends StatelessWidget {
   }
 }
 
-/// Cá»™t 4: thÃ´ng tin cá»­a hÃ ng + mini-map vuÃ´ng + link Google Maps.
+/// Cột 4: thông tin cửa hàng + mini-map vuông + link Google Maps.
 class _StoreInfoColumn extends StatelessWidget {
   const _StoreInfoColumn({required this.flex});
 
   final int flex;
 
-  static const _address = '83â€“85 ThÃ¡i HÃ , Äá»‘ng Äa, HÃ  Ná»™i';
+  static const _address = '83–85 Thái Hà, Đống Đa, Hà Nội';
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +196,7 @@ class _StoreInfoColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'ThÃ´ng tin cá»­a hÃ ng',
+          'Thông tin cửa hàng',
           style: TextStyle(
             color: Colors.white,
             fontSize: 14.5,
@@ -206,11 +206,11 @@ class _StoreInfoColumn extends StatelessWidget {
         const SizedBox(height: 9),
         const _StoreLine(text: _address),
         const _StoreLine(text: '088 697 6868'),
-        const _StoreLine(text: '08:00 â€“ 20:00 Â· Cáº£ 7 ngÃ y'),
+        const _StoreLine(text: '08:00 – 20:00 · Cả 7 ngày'),
         const Padding(
           padding: EdgeInsets.only(top: 7),
           child: Text(
-            'ðŸ›¡ HÃ ng chÃ­nh hÃ£ng Â· tem báº£o hÃ nh',
+            '🛡 Hàng chính hãng · tem bảo hành',
             style: TextStyle(fontSize: 14, color: Color(0xFFCBD5E1)),
           ),
         ),
@@ -238,8 +238,8 @@ class _StoreLine extends StatelessWidget {
   }
 }
 
-/// Mini-map vuÃ´ng váº½ tÄ©nh báº±ng CustomPainter â€” khÃ´ng gá»i Google Maps API
-/// (prototype ghi rÃµ Ä‘Ã¢y lÃ  sÆ¡ Ä‘á»“ minh hoáº¡, sáº£n pháº©m tháº­t má»›i nhÃºng API).
+/// Mini-map vuông vẽ tĩnh bằng CustomPainter — không gọi Google Maps API
+/// (prototype ghi rõ đây là sơ đồ minh hoạ, sản phẩm thật mới nhúng API).
 class _StoreMap extends StatelessWidget {
   const _StoreMap();
 
@@ -249,7 +249,7 @@ class _StoreMap extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'ðŸ“ Vá»‹ trÃ­ cá»­a hÃ ng',
+          '📍 Vị trí cửa hàng',
           style: TextStyle(
             color: Colors.white,
             fontSize: 13.5,
@@ -272,7 +272,7 @@ class _StoreMap extends StatelessWidget {
           child: GestureDetector(
             onTap: () {},
             child: const Text(
-              'Xem trÃªn Google Maps â†—',
+              'Xem trên Google Maps ↗',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -283,8 +283,8 @@ class _StoreMap extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         const Text(
-          'SÆ¡ Ä‘á»“ vá»‹ trÃ­ trong prototype (váº½ tÄ©nh, khÃ´ng gá»i máº¡ng). '
-          'Sáº£n pháº©m tháº­t nhÃºng Google Maps API.',
+          'Sơ đồ vị trí trong prototype (vẽ tĩnh, không gọi mạng). '
+          'Sản phẩm thật nhúng Google Maps API.',
           style: TextStyle(fontSize: 11.5, height: 1.5, color: Color(0xFF94A3B8)),
         ),
       ],
@@ -292,11 +292,11 @@ class _StoreMap extends StatelessWidget {
   }
 }
 
-/// CÄƒn lá» cho text váº½ trÃªn canvas.
+/// Căn lề cho text vẽ trên canvas.
 enum _Anchor { start, center, end }
 
-/// Váº½ láº¡i sÆ¡ Ä‘á»“ trong prototype Â§4 (storeMap): ná»n xanh nháº¡t, 8 block nhÃ ,
-/// cÃ´ng viÃªn, Ä‘Æ°á»ng ngang/dá»c, pin Ä‘á» vÃ  nhÃ£n DHHShop.
+/// Vẽ lại sơ đồ trong prototype §4 (storeMap): nền xanh nhạt, 8 block nhà,
+/// công viên, đường ngang/dọc, pin đỏ và nhãn DHHShop.
 class _StoreMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -304,13 +304,13 @@ class _StoreMapPainter extends CustomPainter {
     final px = size.height / 300;
     canvas.scale(scale, px);
 
-    // Ná»n
+    // Nền
     canvas.drawRect(
       const Rect.fromLTWH(0, 0, 300, 300),
       Paint()..color = const Color(0xFFEEF2E1),
     );
 
-    // Block nhÃ  (2 hÃ ng trÃªn/dÆ°á»›i)
+    // Block nhà (2 hàng trên/dưới)
     final block = Paint()..color = const Color(0xFFE6E8EB);
     for (final rect in const [
       Rect.fromLTWH(10, 12, 52, 46),
@@ -328,7 +328,7 @@ class _StoreMapPainter extends CustomPainter {
       );
     }
 
-    // CÃ´ng viÃªn
+    // Công viên
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         const Rect.fromLTWH(160, 170, 72, 46),
@@ -336,10 +336,10 @@ class _StoreMapPainter extends CustomPainter {
       ),
       Paint()..color = const Color(0xFFC9E7C4),
     );
-    _text(canvas, 'CÃ´ng viÃªn', const Offset(196, 197), 8,
+    _text(canvas, 'Công viên', const Offset(196, 197), 8,
         const Color(0xFF5F9C57), anchor: _Anchor.center);
 
-    // ÄÆ°á»ng: viá»n xÃ¡m + ná»n tráº¯ng lá»“p trong
+    // Đường: viền xám + nền trắng lồp trong
     for (final r in const [
       Rect.fromLTWH(0, 140, 300, 20),
       Rect.fromLTWH(140, 0, 20, 300),
@@ -355,17 +355,17 @@ class _StoreMapPainter extends CustomPainter {
       );
     }
 
-    // NhÃ£n Ä‘Æ°á»ng
-    _text(canvas, 'Nguyá»…n ChÃ­ Thanh', const Offset(10, 65), 7,
+    // Nhãn đường
+    _text(canvas, 'Nguyễn Chí Thanh', const Offset(10, 65), 7,
         const Color(0xFF5F6368));
-    _text(canvas, 'TÃ¢y SÆ¡n', const Offset(290, 65), 7,
+    _text(canvas, 'Tây Sơn', const Offset(290, 65), 7,
         const Color(0xFF5F6368), anchor: _Anchor.end);
-    _text(canvas, 'ThÃ¡i HÃ ', const Offset(10, 153), 7,
+    _text(canvas, 'Thái Hà', const Offset(10, 153), 7,
         const Color(0xFF5F6368));
-    _text(canvas, 'Äá»‘ng Äa', const Offset(10, 231), 7,
+    _text(canvas, 'Đống Đa', const Offset(10, 231), 7,
         const Color(0xFF5F6368));
 
-    // Pin Ä‘á»
+    // Pin đỏ
     canvas.save();
     canvas.translate(150, 108);
     canvas.scale(0.62);
@@ -395,7 +395,7 @@ class _StoreMapPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // NhÃ£n cá»­a hÃ ng
+    // Nhãn cửa hàng
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         const Rect.fromLTWH(170, 102, 76, 19),
