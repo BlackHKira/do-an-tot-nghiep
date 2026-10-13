@@ -31,6 +31,7 @@ import '../../models/product.dart';
 import '../../models/product_spec.dart';
 import '../../models/store_settings.dart';
 import '../cart/cart_controller.dart';
+import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
 
@@ -116,13 +117,18 @@ class _ProductBody extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
     final categoryName = _categoryName(categories, product.categoryId);
 
-    final related = ref.watch(
+    // Sản phẩm cùng nhóm đi qua listener riêng giới hạn số doc — không quét
+    // lại toàn catalog, vì mỗi sản phẩm mang ảnh base64 ~54 KB. Lỗi ở đây
+    // chỉ làm mất khối gợi ý, không được làm hỏng cả màn chi tiết nên bỏ
+    // trống thay vì ném ra.
+    final relatedAsync = ref.watch(
       relatedProductsProvider((
         categoryId: product.categoryId,
         excludeId: product.id,
         limit: 5,
       )),
     );
+    final related = relatedAsync.value ?? const <CatalogItem>[];
 
     final gallery = [
       _GalleryImage(product: product),
@@ -142,7 +148,9 @@ class _ProductBody extends ConsumerWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.only(top: 14, bottom: 40),
+      // `bottom: 0` vì `WebFooter` là con cuối cùng — chừa padding sẽ để
+      // lộ nền xám của trang bên dưới nền footer tối.
+      padding: const EdgeInsets.only(top: 14),
       children: [
         _Breadcrumb(
           categoryId: product.categoryId,
@@ -211,6 +219,7 @@ class _ProductBody extends ConsumerWidget {
                 )
               : _RelatedProducts(items: related.take(4).toList()),
         ),
+        if (isDesktop) const WebFooter(),
       ],
     );
   }

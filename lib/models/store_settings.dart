@@ -1,4 +1,4 @@
-// lib/models/store_settings.dart
+ // lib/models/store_settings.dart
 // Cấu hình cửa hàng — map doc cố định `settings/store` (api-spec §12.1).
 //
 // `firestore.rules` cho `match /settings/store` là `allow read: if true` —

@@ -97,8 +97,15 @@ Future<List<Uri>> pumpScreen(
         categoriesProvider.overrideWith(
           (ref) => Stream.value([_category]),
         ),
-        catalogItemsProvider.overrideWith(
-          (ref) => AsyncValue.data(related),
+        categoryShowcaseStreamProvider.overrideWith(
+          (ref, args) => Stream.value(
+            args.categoryId == _product.categoryId
+                ? [
+                    for (final item in related)
+                      if (item.product.id != args.excludeId) item.product,
+                  ]
+                : const <Product>[],
+          ),
         ),
         storeSettingsProvider.overrideWith(
           (ref) => Stream.value(
