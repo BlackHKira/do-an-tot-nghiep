@@ -32,6 +32,7 @@ Future<List<Uri>> pumpScreen(
   required int stockAvailable,
   List<ProductSpec> specs = const [],
   List<CatalogItem> related = const [],
+  bool desktop = true,
 }) async {
   final navigations = <Uri>[];
   final router = GoRouter(
@@ -48,13 +49,20 @@ Future<List<Uri>> pumpScreen(
           return const Scaffold(body: Text('Danh mục'));
         },
       ),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) {
+          navigations.add(state.uri);
+          return const Scaffold(body: Text('Thanh toán'));
+        },
+      ),
     ],
   );
   addTearDown(router.dispose);
 
   // Mặc định surface của test là 800px — dưới ngưỡng 900 nên chỉ dựng bố cục
   // mobile, thiếu panel phải. Ép khung desktop để thấy đủ các khối.
-  tester.view.physicalSize = const Size(1400, 1000);
+  tester.view.physicalSize = Size(desktop ? 1400 : 800, desktop ? 1000 : 1600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -219,6 +227,63 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(cartProvider), isEmpty);
+    });
+
+    // ─── Thanh mua dính đáy (mobile) ───────────────────────────────────────
+
+    testWidgets('thanh mobile thêm đúng số lượng đã chọn, không phải 1',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 9, desktop: false);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      container.read(quantityProvider(_productId).notifier).set(4);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '🛒 Giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        4,
+        reason: 'Khách chọn 4 thì giỏ phải nhận 4 — bấm "Giỏ" không được đọc lại giá trị chọn',
+      );
+    });
+
+    testWidgets('thanh mobile không thêm vượt tồn kho', (tester) async {
+      await pumpScreen(tester, stockAvailable: 2, desktop: false);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      // Tồn realtime tụt sau lúc khách chọn — giá trị chọn còn lớn hơn tồn.
+      container.read(quantityProvider(_productId).notifier).set(7);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '🛒 Giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        2,
+        reason: 'NFR-04: giới hạn này trước đây chỉ có ở bản web',
+      );
+    });
+
+    testWidgets('thanh mobile hết hàng thì cả hai nút bị khoá', (tester) async {
+      await pumpScreen(tester, stockAvailable: 0, desktop: false);
+
+      expect(
+        tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, '🛒 Giỏ'),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Mua ngay'),
+        ).onPressed,
+        isNull,
+      );
     });
 
     // ─── Nút đã bỏ khỏi phạm vi đặc tả ─────────────────────────────────────

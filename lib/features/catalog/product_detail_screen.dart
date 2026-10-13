@@ -50,6 +50,12 @@ class ProductDetailScreen extends ConsumerWidget {
     final stock = ref.watch(productStockProvider(productId));
     final isDesktop = MediaQuery.sizeOf(context).width >= _kDesktopBreakpoint;
 
+    // Thanh mua dựng ngoài `when` để lấy đúng model sản phẩm đang hiện —
+    // biến trong nhánh `data:` chỉ sống trong nhánh đó nên không dùng ở
+    // `bottomNavigationBar:` được.
+    final current = product.value;
+    final stockAvailable = stock.value?.stockAvailable ?? 0;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       body: product.when(
@@ -71,16 +77,16 @@ class ProductDetailScreen extends ConsumerWidget {
           }
           return _ProductBody(
             product: item,
-            stockAvailable: stock.value?.stockAvailable ?? 0,
+            stockAvailable: stockAvailable,
             isDesktop: isDesktop,
           );
         },
       ),
-      bottomNavigationBar: product.value == null
+      bottomNavigationBar: current == null
           ? null
           : _MobileBuyBar(
-              productId: productId,
-              inStock: (stock.value?.stockAvailable ?? 0) > 0,
+              product: current,
+              stockAvailable: stockAvailable,
               isDesktop: isDesktop,
             ),
     );
@@ -646,6 +652,34 @@ class _RelatedProducts extends ConsumerWidget {
   }
 }
 
+/// Thêm số lượng đang chọn ở bộ chọn vào giỏ — dùng chung cho nút trong
+/// panel phải (web) và thanh dính đáy (mobile) để hai bề mặt không lệch.
+///
+/// Chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt sau lúc
+/// khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
+/// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
+/// lượng vượt tồn — vi phạm NFR-04.
+void _addSelectedToCart(
+  BuildContext context,
+  WidgetRef ref, {
+  required Product product,
+  required int stockAvailable,
+}) {
+  final requested = ref.read(quantityProvider(product.id));
+  final quantity = stockAvailable > 0 && requested > stockAvailable
+      ? stockAvailable
+      : requested;
+  ref.read(cartProvider.notifier).setQuantity(product.id, quantity);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+}
+
 /// Panel dính bên phải: SKU, danh mục, chọn số lượng, Thêm giỏ / Mua ngay.
 class _BuyPanel extends ConsumerWidget {
   const _BuyPanel({
@@ -675,7 +709,12 @@ class _BuyPanel extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   onPressed: stockAvailable > 0
-                      ? () => _addToCart(context, ref)
+                      ? () => _addSelectedToCart(
+                            context,
+                            ref,
+                            product: product,
+                            stockAvailable: stockAvailable,
+                          )
                       : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.brand600,
@@ -696,7 +735,12 @@ class _BuyPanel extends ConsumerWidget {
                 child: FilledButton(
                   onPressed: stockAvailable > 0
                       ? () {
-                          _addToCart(context, ref);
+                          _addSelectedToCart(
+                            context,
+                            ref,
+                            product: product,
+                            stockAvailable: stockAvailable,
+                          );
                           context.push('/checkout');
                         }
                       : null,
@@ -715,29 +759,6 @@ class _BuyPanel extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// Thêm vào giỏ rồi báo bằng SnackBar — giỏ hiện nằm trong bộ nhớ (UC-05).
-  ///
-  /// Số lượng bị chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt
-  /// sau lúc khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
-  /// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
-  /// lượng vượt tồn — vi phạm NFR-04.
-  void _addToCart(BuildContext context, WidgetRef ref) {
-    final requested = ref.read(quantityProvider(product.id));
-    final quantity = stockAvailable > 0 && requested > stockAvailable
-        ? stockAvailable
-        : requested;
-    final cart = ref.read(cartProvider.notifier);
-    cart.setQuantity(product.id, quantity);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
   }
 }
 
@@ -834,18 +855,20 @@ class _StepButton extends StatelessWidget {
 /// panel phải nên không hiện.
 class _MobileBuyBar extends ConsumerWidget {
   const _MobileBuyBar({
-    required this.productId,
-    required this.inStock,
+    required this.product,
+    required this.stockAvailable,
     required this.isDesktop,
   });
 
-  final String productId;
-  final bool inStock;
+  final Product product;
+  final int stockAvailable;
   final bool isDesktop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isDesktop) return const SizedBox.shrink();
+
+    final inStock = stockAvailable > 0;
 
     return SafeArea(
       top: false,
@@ -860,7 +883,12 @@ class _MobileBuyBar extends ConsumerWidget {
             Expanded(
               child: OutlinedButton(
                 onPressed: inStock
-                    ? () => ref.read(cartProvider.notifier).add(productId)
+                    ? () => _addSelectedToCart(
+                          context,
+                          ref,
+                          product: product,
+                          stockAvailable: stockAvailable,
+                        )
                     : null,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.brand600,
@@ -875,7 +903,12 @@ class _MobileBuyBar extends ConsumerWidget {
               child: FilledButton(
                 onPressed: inStock
                     ? () {
-                        ref.read(cartProvider.notifier).add(productId);
+                        _addSelectedToCart(
+                          context,
+                          ref,
+                          product: product,
+                          stockAvailable: stockAvailable,
+                        );
                         context.push('/checkout');
                       }
                     : null,
