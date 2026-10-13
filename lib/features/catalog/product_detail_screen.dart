@@ -1,9 +1,43 @@
 // lib/features/catalog/product_detail_screen.dart
-// Chi tiết sản phẩm — ảnh, giá, thông số, tồn kho realtime, thêm vào giỏ.
-// (Nội dung đầy đủ ở bước 4.)
+// Chi tiết sản phẩm — prototype §5.4 / CW.pd (web) và CM.pd (mobile).
+//
+// Bố cục web: breadcrumb → cột ảnh (ảnh vuông 1:1 + chính hãng + 4 ảnh nhỏ +
+// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số) → dưới là
+// lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU, danh mục, nút mua).
+// Mobile: ảnh → breadcrumb → giá → tồn → thông số → sản phẩm cùng loại, và
+// thanh nút "Giỏ / Mua ngay" dính đáy.
+//
+// Còn thiếu vì api-spec chưa có nguồn dữ liệu (không dựng dữ liệu giả):
+// - Mô tả sản phẩm: `products` không có trường mô tả (§3.2).
+// - Giá gốc / khuyến mãi / đánh giá / số lượng đã bán: `products` chỉ có một
+//   trường `price` và Firestore không có collection đánh giá, nên prototype
+//   vẽ sẵn nhưng MVP không có chỗ để lấy.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../models/catalog_item.dart';
+import '../../models/category.dart';
+import '../../models/inventory_stock.dart';
+import '../../models/product.dart';
+import '../../models/product_spec.dart';
+import '../cart/cart_controller.dart';
+import 'catalog_providers.dart';
+import 'widgets/product_card.dart';
+
+/// Ngưỡng bố cục 2 cột — khớp breakpoint web của CustomerShell (900px).
+const _kDesktopBreakpoint = 900.0;
+
+/// Tên danh mục theo id — trả null nếu danh mục chưa tải xong.
+String? _categoryName(List<Category> categories, String categoryId) {
+  for (final category in categories) {
+    if (category.id == categoryId) return category.name;
+  }
+  return null;
+}
 
 class ProductDetailScreen extends ConsumerWidget {
   const ProductDetailScreen({required this.productId, super.key});
@@ -12,8 +46,1021 @@ class ProductDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final product = ref.watch(productProvider(productId));
+    final stock = ref.watch(productStockProvider(productId));
+    final isDesktop = MediaQuery.sizeOf(context).width >= _kDesktopBreakpoint;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F5F9),
+      body: product.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => _MessageState(
+          title: 'Không tải được sản phẩm',
+          detail: '$error',
+          actionLabel: 'Thử lại',
+          onAction: () => ref.invalidate(productProvider(productId)),
+        ),
+        data: (item) {
+          if (item == null) {
+            return _MessageState(
+              title: 'Không tìm thấy sản phẩm',
+              detail: 'Sản phẩm có thể đã bị gỡ khỏi cửa hàng.',
+              actionLabel: 'Về trang chủ',
+              onAction: () => context.go('/'),
+            );
+          }
+          return _ProductBody(
+            product: item,
+            stockAvailable: stock.value?.stockAvailable ?? 0,
+            isDesktop: isDesktop,
+          );
+        },
+      ),
+      bottomNavigationBar: product.value == null
+          ? null
+          : _MobileBuyBar(
+              productId: productId,
+              inStock: (stock.value?.stockAvailable ?? 0) > 0,
+              isDesktop: isDesktop,
+            ),
+    );
+  }
+}
+
+class _ProductBody extends ConsumerWidget {
+  const _ProductBody({
+    required this.product,
+    required this.stockAvailable,
+    required this.isDesktop,
+  });
+
+  final Product product;
+  final int stockAvailable;
+  final bool isDesktop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final specs = ref.watch(productSpecsProvider(product.id));
+    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categoryName = _categoryName(categories, product.categoryId);
+
+    final related = ref.watch(
+      relatedProductsProvider((
+        categoryId: product.categoryId,
+        excludeId: product.id,
+        limit: 5,
+      )),
+    );
+
+    final gallery = [
+      _GalleryImage(product: product),
+      ...related.take(4).map((i) => _GalleryImage(product: i.product)),
+    ];
+
+    final info = _ProductInfo(
+      product: product,
+      specs: specs.value ?? const <ProductSpec>[],
+      stockAvailable: stockAvailable,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.only(top: 14, bottom: 40),
+      children: [
+        _Breadcrumb(
+          categoryId: product.categoryId,
+          categoryName: categoryName,
+          productName: product.name,
+        ),
+        if (isDesktop)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // minmax(0,1fr) của prototype: cột trái co được, không tràn.
+                Expanded(
+                  flex: 100,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Gallery(gallery: gallery),
+                      const SizedBox(height: 13),
+                      _QuickCompare(
+                        current: product,
+                        currentStock: stockAvailable,
+                        others: related.take(3).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 26),
+                Expanded(flex: 115, child: info),
+              ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Gallery(gallery: gallery),
+                const SizedBox(height: 4),
+                info,
+              ],
+            ),
+          ),
+        const SizedBox(height: 22),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 14),
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _RelatedProducts(items: related),
+                    ),
+                    const SizedBox(width: 20),
+                    SizedBox(
+                      width: 296,
+                      child: _BuyPanel(
+                        product: product,
+                        categoryName: categoryName,
+                        stockAvailable: stockAvailable,
+                      ),
+                    ),
+                  ],
+                )
+              : _RelatedProducts(items: related.take(4).toList()),
+        ),
+      ],
+    );
+  }
+}
+
+/// Breadcrumb: Trang chủ › Danh mục › Tên sản phẩm (prototype CW.pd).
+/// `?cat=` nhận **categoryId** — khớp `home_screen.dart` và `CategoryScreen`.
+class _Breadcrumb extends StatelessWidget {
+  const _Breadcrumb({
+    required this.categoryId,
+    required this.categoryName,
+    required this.productName,
+  });
+
+  final String categoryId;
+  final String? categoryName;
+  final String productName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          const Text('🏠 Trang chủ', style: TextStyle(fontSize: 13.5)),
+          const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
+          InkWell(
+            onTap: () => context.go(
+              categoryId.isEmpty
+                  ? '/category'
+                  : '/category?cat=${Uri.encodeQueryComponent(categoryId)}',
+            ),
+            child: Text(
+              categoryName ?? 'Danh mục',
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.brand600,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+          const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
+          Text(
+            productName,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ảnh vuông 1:1 + chip "Chính hãng" + nút yêu thích / thêm giỏ.
+class _Gallery extends StatelessWidget {
+  const _Gallery({required this.gallery});
+
+  final List<Widget> gallery;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            border: Border.all(color: AppColors.line),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (gallery.isNotEmpty) gallery.first,
+                const Positioned(
+                  top: 11,
+                  left: 11,
+                  child: _Chip(text: 'Chính hãng', bg: AppColors.brand100,
+                      fg: AppColors.brand700),
+                ),
+                Positioned(
+                  bottom: 11,
+                  right: 11,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      _RoundIconButton(icon: '♡', tooltip: 'Yêu thích'),
+                      SizedBox(width: 7),
+                      _RoundIconButton(icon: '🛒', tooltip: 'Thêm vào giỏ'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (gallery.length > 1) ...[
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              for (var i = 0; i < gallery.length && i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 9),
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      border: Border.all(
+                        color: i == 0 ? AppColors.brand600 : AppColors.line,
+                        width: i == 0 ? 1.5 : 1,
+                      ),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: AspectRatio(aspectRatio: 1, child: gallery[i]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Một ô ảnh — `products` chỉ có một ảnh base64 nên các ô còn lại lấy ảnh
+/// của sản phẩm cùng nhóm, đúng cách prototype dựng gallery.
+class _GalleryImage extends StatelessWidget {
+  const _GalleryImage({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProductImage(product: product);
+  }
+}
+
+/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật.
+class _ProductInfo extends StatelessWidget {
+  const _ProductInfo({
+    required this.product,
+    required this.specs,
+    required this.stockAvailable,
+  });
+
+  final Product product;
+  final List<ProductSpec> specs;
+  final int stockAvailable;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          formatPrice(product.price),
+          style: const TextStyle(
+            fontSize: 33,
+            fontWeight: FontWeight.w800,
+            color: AppColors.errDark,
+            letterSpacing: -1,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          product.name,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink1,
+            letterSpacing: -0.4,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 11),
+        Row(
+          children: [
+            StockChip(stockAvailable: stockAvailable),
+            const SizedBox(width: 9),
+            Text(
+              '$stockAvailable sản phẩm',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
+            ),
+          ],
+        ),
+        const SizedBox(height: 15),
+        _SpecTable(specs: specs),
+      ],
+    );
+  }
+}
+
+/// Bảng thông số kỹ thuật từ subcollection `products/{id}/specs`.
+/// Web prototype đặt bảng này cạnh ảnh, mobile đặt dưới — cùng một widget.
+class _SpecTable extends StatelessWidget {
+  const _SpecTable({required this.specs});
+
+  final List<ProductSpec> specs;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Thông số kỹ thuật',
+      child: specs.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                'Sản phẩm chưa có thông số.',
+                style: TextStyle(fontSize: 13.5, color: AppColors.ink3),
+              ),
+            )
+          : Column(
+              children: [
+                for (final spec in specs) _KeyValueRow(
+                  label: specKeyLabels[spec.key] ?? spec.key,
+                  value: spec.value,
+                  labelWidth: 0.38,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Bảng so sánh nhanh với 3 sản phẩm cùng nhóm (chỉ có ở bản web).
+/// Cột RAM/Bộ nhớ đọc từ `specs` của từng sản phẩm — tốn 3 read thêm mỗi lần
+/// mở màn, chấp nhận được vì giới hạn cứng 3 sản phẩm.
+class _QuickCompare extends StatelessWidget {
+  const _QuickCompare({
+    required this.current,
+    required this.currentStock,
+    required this.others,
+  });
+
+  final Product current;
+  final int currentStock;
+  final List<CatalogItem> others;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      CatalogItem(
+        product: current,
+        stock: InventoryStock(
+          productId: current.id,
+          stockAvailable: currentStock,
+        ),
+      ),
+      ...others,
+    ];
+
+    return _Section(
+      title: 'So sánh nhanh',
+      child: Column(
+        children: [
+          const _CompareRow(
+            cells: ['Sản phẩm', 'Giá', 'RAM', 'Bộ nhớ', 'Tồn'],
+            isHeader: true,
+          ),
+          for (final item in rows)
+            _CompareRow(cells: [
+              item.product.name,
+              formatPrice(item.product.price),
+              '',
+              '',
+              '',
+            ], item: item),
+        ],
+      ),
+    );
+  }
+}
+
+/// Một dòng của bảng so sánh — ô RAM/Bộ nhớ/Tồn tự điền trong build.
+class _CompareRow extends ConsumerWidget {
+  const _CompareRow({required this.cells, this.item, this.isHeader = false});
+
+  final List<String> cells;
+  final CatalogItem? item;
+  final bool isHeader;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    String ram = '';
+    String rom = '';
+    String stock = '';
+
+    if (!isHeader && item != null) {
+      final specs = ref.watch(productSpecsProvider(item!.product.id)).value;
+      if (specs != null) {
+        for (final spec in specs) {
+          if (spec.key == 'ram') ram = spec.value;
+          if (spec.key == 'rom') rom = spec.value;
+        }
+      }
+      stock = item!.stockAvailable.toString();
+    }
+
+    final style = TextStyle(
+      fontSize: 13,
+      height: 1.45,
+      fontWeight: isHeader ? FontWeight.w700 : FontWeight.w400,
+      color: isHeader ? AppColors.ink1 : AppColors.ink2,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 34,
+            child: Text(
+              cells[0],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(
+                fontWeight:
+                    isHeader ? FontWeight.w700 : FontWeight.w700,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 20,
+            child: Text(
+              cells[1],
+              style: isHeader
+                  ? style
+                  : style.copyWith(
+                      color: AppColors.errDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+            ),
+          ),
+          Expanded(
+            flex: 15,
+            child: Text(ram.isEmpty ? '—' : ram, style: style),
+          ),
+          Expanded(
+            flex: 15,
+            child: Text(rom.isEmpty ? '—' : rom, style: style),
+          ),
+          Expanded(
+            flex: 16,
+            child: Text(
+              stock.isEmpty ? '—' : stock,
+              style: style,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lưới "Sản phẩm cùng nhóm" (prototype CW.pd / CM.pd).
+class _RelatedProducts extends ConsumerWidget {
+  const _RelatedProducts({required this.items});
+
+  final List<CatalogItem> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return _Section(
+      title: 'Sản phẩm cùng nhóm',
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth < 560 ? 2 : 5;
+          final cardWidth = (constraints.maxWidth - 13 * (columns - 1)) / columns;
+          return Wrap(
+            spacing: 13,
+            runSpacing: 13,
+            children: [
+              for (final item in items)
+                ProductCard(
+                  item: item,
+                  width: cardWidth < 160 ? 160 : cardWidth,
+                  onTap: () => context.push(
+                    '/product/${Uri.encodeComponent(item.product.id)}',
+                  ),
+                  onAddToCart: () =>
+                      ref.read(cartProvider.notifier).add(item.product.id),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Panel dính bên phải: SKU, danh mục, chọn số lượng, Thêm giỏ / Mua ngay.
+class _BuyPanel extends ConsumerWidget {
+  const _BuyPanel({
+    required this.product,
+    required this.categoryName,
+    required this.stockAvailable,
+  });
+
+  final Product product;
+  final String? categoryName;
+  final int stockAvailable;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _Section(
+      title: null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _KeyValueRow(label: 'SKU', value: product.sku, mono: true),
+          _KeyValueRow(label: 'Danh mục', value: categoryName ?? '—'),
+          const SizedBox(height: 4),
+          _QuantityPicker(productId: product.id, max: stockAvailable),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: stockAvailable > 0
+                      ? () => _addToCart(context, ref)
+                      : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.brand600,
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(AppTokens.radiusSmall),
+                    ),
+                  ),
+                  child: const Text(
+                    '🛒 Thêm giỏ',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: stockAvailable > 0
+                      ? () {
+                          _addToCart(context, ref);
+                          context.push('/checkout');
+                        }
+                      : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(AppTokens.radiusSmall),
+                    ),
+                  ),
+                  child: const Text('Mua ngay'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {},
+                  icon: const Text('♡'),
+                  label: const Text('Yêu thích'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/chat'),
+                  icon: const Text('💬'),
+                  label: const Text('Hỏi'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Thêm vào giỏ rồi báo bằng SnackBar — giỏ hiện nằm trong bộ nhớ (UC-05).
+  ///
+  /// Số lượng bị chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt
+  /// sau lúc khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
+  /// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
+  /// lượng vượt tồn — vi phạm NFR-04.
+  void _addToCart(BuildContext context, WidgetRef ref) {
+    final requested = ref.read(quantityProvider(product.id));
+    final quantity = stockAvailable > 0 && requested > stockAvailable
+        ? stockAvailable
+        : requested;
+    final cart = ref.read(cartProvider.notifier);
+    cart.setQuantity(product.id, quantity);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+}
+
+/// Bộ chọn số lượng (prototype §5.4 yêu cầu) — trần theo tồn kho đang hiển thị.
+class _QuantityPicker extends ConsumerWidget {
+  const _QuantityPicker({required this.productId, required this.max});
+
+  final String productId;
+  final int max;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quantity = ref.watch(quantityProvider(productId));
+    // Tồn kho realtime có thể giảm dưới số lượng đang chọn — hiển thị lại tồn
+    // thay vì cho thêm vượt.
+    final capped = max > 0 && quantity > max ? max : quantity;
+
+    return Row(
+      children: [
+        const Text(
+          'Số lượng',
+          style: TextStyle(fontSize: 13.5, color: AppColors.ink3),
+        ),
+        const Spacer(),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.line2),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _StepButton(
+                icon: '−',
+                onPressed: max > 0 && capped > 1
+                    ? () => _change(ref, capped - 1)
+                    : null,
+              ),
+              SizedBox(
+                width: 38,
+                child: Text(
+                  '$capped',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              _StepButton(
+                icon: '+',
+                onPressed: max > 0 && capped < max
+                    ? () => _change(ref, capped + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _change(WidgetRef ref, int next) {
+    ref.read(quantityProvider(productId).notifier).set(next);
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({required this.icon, required this.onPressed});
+
+  final String icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        child: Text(
+          icon,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: onPressed == null ? AppColors.ink4 : AppColors.ink1,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Thanh mua dính đáy ở mobile (prototype CM.pd `.pop`) — web đã có nút trong
+/// panel phải nên không hiện.
+class _MobileBuyBar extends ConsumerWidget {
+  const _MobileBuyBar({
+    required this.productId,
+    required this.inStock,
+    required this.isDesktop,
+  });
+
+  final String productId;
+  final bool inStock;
+  final bool isDesktop;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (isDesktop) return const SizedBox.shrink();
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: const BoxDecoration(
+          color: AppColors.card,
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: inStock
+                    ? () => ref.read(cartProvider.notifier).add(productId)
+                    : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brand600,
+                  minimumSize: const Size(0, 44),
+                ),
+                child: const Text('🛒 Giỏ'),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              flex: 7,
+              child: FilledButton(
+                onPressed: inStock
+                    ? () {
+                        ref.read(cartProvider.notifier).add(productId);
+                        context.push('/checkout');
+                      }
+                    : null,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                ),
+                child: const Text('Mua ngay'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Khung tiêu đề + nội dung dùng chung cho các khối của màn chi tiết.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.child,
+    this.title,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  final String? title;
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) ...[
+            Text(
+              title!,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink1,
+              ),
+            ),
+            const SizedBox(height: 11),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Dòng nhãn/giá trị — dùng cho bảng thông số và panel thông tin.
+class _KeyValueRow extends StatelessWidget {
+  const _KeyValueRow({
+    required this.label,
+    required this.value,
+    this.labelWidth = 0.38,
+    this.mono = false,
+  });
+
+  final String label;
+  final String value;
+  final double labelWidth;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: (labelWidth * 100).round(),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13, color: AppColors.ink3),
+            ),
+          ),
+          Expanded(
+            flex: ((1 - labelWidth) * 100).round(),
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink1,
+                fontFamily: mono ? 'monospace' : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.text, required this.bg, required this.fg});
+
+  final String text;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundIconButton extends StatelessWidget {
+  const _RoundIconButton({required this.icon, required this.tooltip});
+
+  final String icon;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(
+          side: BorderSide(color: AppColors.line),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () {},
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Text(icon, style: const TextStyle(fontSize: 16)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Trạng thái rỗng / lỗi — nút quay lại để khách không bị kẹt.
+class _MessageState extends StatelessWidget {
+  const _MessageState({
+    required this.title,
+    required this.detail,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String detail;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
     return Center(
-      child: Text('Chi tiết sản phẩm $productId — chưa dựng (bước 4)'),
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('📦', style: TextStyle(fontSize: 54)),
+            const SizedBox(height: 13),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink1,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13.5, color: AppColors.ink3),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(200, 46),
+              ),
+              child: Text(actionLabel),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
