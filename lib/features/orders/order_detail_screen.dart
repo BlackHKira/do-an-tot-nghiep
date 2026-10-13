@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shell/screen_with_footer.dart';
+
 class OrderDetailScreen extends ConsumerWidget {
   const OrderDetailScreen({required this.orderId, super.key});
 
@@ -12,6 +14,8 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Center(child: Text('Chi tiết đơn $orderId — chưa dựng (bước 4)'));
+    return ScreenWithFooter(
+      child: Text('Chi tiết đơn $orderId — chưa dựng (bước 4)'),
+    );
   }
 }

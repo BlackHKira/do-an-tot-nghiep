@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_header.dart';
 import 'category_drawer.dart';
-import 'web_footer.dart';
 import 'web_top_bar.dart';
 
 class CustomerShell extends ConsumerWidget {
@@ -33,7 +32,9 @@ class CustomerShell extends ConsumerWidget {
             const WebTopBar(),
             const WebHeader(),
             Expanded(child: child),
-            const WebFooter(),
+            // KHÔNG gắn `WebFooter` ở đây. Nó sẽ bị ghim đáy khung nhìn,
+            // chiếm mất phần lớn nội dung, và màn nào đã tự có footer ở cuối
+            // thì hiện hai cái. Footer thuộc từng màn — xem web_footer.dart.
           ],
         ),
       );

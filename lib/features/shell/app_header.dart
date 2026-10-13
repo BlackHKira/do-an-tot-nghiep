@@ -334,9 +334,13 @@ class _CategoryNavButton extends StatelessWidget {
         '/category?cat=${Uri.encodeComponent(category.id)}',
       ),
       borderRadius: BorderRadius.circular(8),
+      // KHÔNG đặt `alignment` ở đây. Container có alignment mà không có
+      // width/height sẽ giãn hết bề rộng cho — trong `Wrap` nghĩa là mỗi
+      // danh mục một dòng, hàng cao lệch ~440px và đẩy hết nội dung màn ra
+      // ngoài khung nhìn. Bỏ alignment thì Container ôm sát chữ, đúng như
+      // nút ☰ ngay bên cạnh (dùng Row + MainAxisSize.min).
       child: Container(
         height: 40,
-        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Text(
           // Nhãn nav viết hoa — schema chưa có nhãn riêng nên dùng name.

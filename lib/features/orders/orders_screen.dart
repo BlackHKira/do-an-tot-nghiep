@@ -5,11 +5,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../shell/screen_with_footer.dart';
+
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const Center(child: Text('Đơn hàng của tôi — chưa dựng (bước 4)'));
+    return const ScreenWithFooter(
+      child: Text('Đơn hàng của tôi — chưa dựng (bước 4)'),
+    );
   }
 }
