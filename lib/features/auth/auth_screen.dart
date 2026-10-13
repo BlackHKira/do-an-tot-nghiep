@@ -1,4 +1,4 @@
-﻿// lib/features/auth/auth_screen.dart
+// lib/features/auth/auth_screen.dart
 // Màn Đăng nhập / Đăng ký — bố cục 2 cột y như prototype web:
 // cột trái nền gradient tím, cột phải form trắng. Không có topbar/header/
 // footer (prototype cố tình, xem prototype.md §5.1 và §10).
@@ -38,10 +38,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return Scaffold(
       body: Row(
         children: [
-          if (twoColumn)
-            Expanded(
-              child: _BrandPanel(isLogin: isLogin),
-            ),
+          if (twoColumn) Expanded(child: _BrandPanel(isLogin: isLogin)),
           Expanded(
             child: SafeArea(
               child: SingleChildScrollView(
@@ -56,9 +53,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       duration: const Duration(milliseconds: 400),
                       switchInCurve: Curves.easeInOut,
                       switchOutCurve: Curves.easeInOut,
-                      child: isLogin
-                          ? const LoginForm()
-                          : const RegisterForm(),
+                      child: isLogin ? const LoginForm() : const RegisterForm(),
                     ),
                   ),
                 ),
@@ -86,9 +81,9 @@ class _BrandPanel extends StatelessWidget {
 
     final description = isLogin
         ? '100 sản phẩm thật · giá và tồn kho cập nhật từ kho · '
-            'bảo hành chính hãng 12 tháng · đổi trả 7 ngày.'
+              'bảo hành chính hãng 12 tháng · đổi trả 7 ngày.'
         : 'Đăng ký xong bạn lưu được địa chỉ, xem mọi đơn hàng và '
-            'tra cứu bảo hành. Không cần CCCD ở bước này.';
+              'tra cứu bảo hành. Không cần CCCD ở bước này.';
 
     final perks = isLogin
         ? const [
@@ -108,104 +103,110 @@ class _BrandPanel extends StatelessWidget {
       decoration: const BoxDecoration(gradient: _brandGradient),
       padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 52),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 31,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                ),
-                children: [
-                  TextSpan(text: 'DHH'),
-                  TextSpan(
-                    text: 'Shop',
-                    style: TextStyle(color: Color(0xFFBFDBFE)),
+        // Cột trái phải cuộn được y như cột phải (dòng 47). Bản đăng ký thêm
+        // khối "Dữ liệu của bạn" nên cột này dài hơn khung nhìn, mà trước đây
+        // là `Column` trần trong `SafeArea` → RenderFlex tràn (72px ở trình
+        // duyệt). Nội dung ngắn thì `mainAxisAlignment: center` vẫn căn giữa.
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 31,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-            for (final line in heading)
-              Text(
-                line,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  height: 1.25,
-                  letterSpacing: -0.6,
-                  fontWeight: FontWeight.w700,
+                  children: [
+                    TextSpan(text: 'DHH'),
+                    TextSpan(
+                      text: 'Shop',
+                      style: TextStyle(color: Color(0xFFBFDBFE)),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 11),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 330),
-              child: Text(
-                description,
-                style: const TextStyle(
-                  color: Color(0xFFE0E7FF),
-                  fontSize: 14,
-                  height: 1.7,
+              const SizedBox(height: 22),
+              for (final line in heading)
+                Text(
+                  line,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 27,
+                    height: 1.25,
+                    letterSpacing: -0.6,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              const SizedBox(height: 11),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 330),
+                child: Text(
+                  description,
+                  style: const TextStyle(
+                    color: Color(0xFFE0E7FF),
+                    fontSize: 14,
+                    height: 1.7,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 26),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 330),
-              child: GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                children: [
-                  for (final perk in perks)
-                    _PerkBox(icon: perk.$1, label: perk.$2),
-                ],
-              ),
-            ),
-            if (!isLogin) ...[
               const SizedBox(height: 26),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 330),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  padding: const EdgeInsets.all(13),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Dữ liệu của bạn',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: 5),
-                      Text(
-                        'Email và số điện thoại chỉ dùng để gửi thông báo đơn '
-                        'hàng và tra cứu bảo hành. DHHShop không bán dữ liệu '
-                        'khách hàng cho bên thứ ba.',
-                        style: TextStyle(
-                          color: Color(0xFFE0E7FF),
-                          fontSize: 12.5,
-                          height: 1.6,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  children: [
+                    for (final perk in perks)
+                      _PerkBox(icon: perk.$1, label: perk.$2),
+                  ],
                 ),
               ),
+              if (!isLogin) ...[
+                const SizedBox(height: 26),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 330),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    padding: const EdgeInsets.all(13),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dữ liệu của bạn',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'Email và số điện thoại chỉ dùng để gửi thông báo đơn '
+                          'hàng và tra cứu bảo hành. DHHShop không bán dữ liệu '
+                          'khách hàng cho bên thứ ba.',
+                          style: TextStyle(
+                            color: Color(0xFFE0E7FF),
+                            fontSize: 12.5,
+                            height: 1.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
