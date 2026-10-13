@@ -2,28 +2,34 @@
 // Chi tiết sản phẩm — prototype §5.4 / CW.pd (web) và CM.pd (mobile).
 //
 // Bố cục web: breadcrumb → cột ảnh (ảnh vuông 1:1 + chính hãng + 4 ảnh nhỏ +
-// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số) → dưới là
-// lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU, danh mục, nút mua).
-// Mobile: ảnh → breadcrumb → giá → tồn → thông số → sản phẩm cùng loại, và
-// thanh nút "Giỏ / Mua ngay" dính đáy.
+// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số, mô tả,
+// chính sách) → dưới là lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU,
+// danh mục, kho, nút mua).
+// Mobile: ảnh → breadcrumb → giá → tồn → thông số → mô tả → chính sách →
+// sản phẩm cùng loại, và thanh nút "Giỏ / Mua ngay" dính đáy.
 //
-// Còn thiếu vì api-spec chưa có nguồn dữ liệu (không dựng dữ liệu giả):
-// - Mô tả sản phẩm: `products` không có trường mô tả (§3.2).
+// Prototype vẽ thêm những gì không có nguồn dữ liệu nên chỗ này KHÔNG dựng,
+// thay vì hiện dòng trống cho giống bản mockup:
 // - Giá gốc / khuyến mãi / đánh giá / số lượng đã bán: `products` chỉ có một
-//   trường `price` và Firestore không có collection đánh giá, nên prototype
-//   vẽ sẵn nhưng MVP không có chỗ để lấy.
+//   trường `price` và Firestore không có collection đánh giá (§3.2).
+// - Bảo hành, đổi mới, đổi trả, xuất xứ: không có trường nào trong
+//   `settings/store` lẫn `products`. Chỉ phí giao (`delivery_fee_flat`) và địa
+//   chỉ kho đọc được.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/markdown.dart';
 import '../../core/theme.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
 import '../../models/product_spec.dart';
+import '../../models/store_settings.dart';
 import '../cart/cart_controller.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
@@ -392,8 +398,9 @@ class _GalleryImage extends StatelessWidget {
   }
 }
 
-/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật.
-class _ProductInfo extends StatelessWidget {
+/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật → mô tả →
+/// chính sách cửa hàng.
+class _ProductInfo extends ConsumerWidget {
   const _ProductInfo({
     required this.product,
     required this.specs,
@@ -405,7 +412,10 @@ class _ProductInfo extends StatelessWidget {
   final int stockAvailable;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(storeSettingsProvider).value;
+    final policy = _StorePolicy.fromSettings(settings);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -442,9 +452,102 @@ class _ProductInfo extends StatelessWidget {
         ),
         const SizedBox(height: 15),
         _SpecTable(specs: specs),
+        // Mô tả và chính sách là hai khối theo prototype, nhưng bỏ trống
+        // hoàn toàn khi không có dữ liệu thật để điền — không dựng dòng trống
+        // chỉ để giống bản mockup.
+        if (product.description != null &&
+            product.description!.trim().isNotEmpty) ...[
+          const SizedBox(height: 11),
+          _Description(markdown: product.description!),
+        ],
+        if (policy.hasAnyRow) ...[
+          const SizedBox(height: 11),
+          _PolicySection(policy: policy),
+        ],
       ],
     );
   }
+}
+
+/// Khối mô tả sản phẩm — Markdown do seller nhập, sanitize trước khi render
+/// (rule nghiệp vụ của chính UC-03, đề tài §8.4.3).
+class _Description extends StatelessWidget {
+  const _Description({required this.markdown});
+
+  final String markdown;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Mô tả',
+      child: MarkdownBody(
+        data: sanitizeMarkdown(markdown),
+        softLineBreak: true,
+        selectable: true,
+        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+          p: const TextStyle(
+            fontSize: 13.5,
+            height: 1.55,
+            color: AppColors.ink2,
+          ),
+          tableBorder: TableBorder.all(color: AppColors.line2),
+        ),
+      ),
+    );
+  }
+}
+
+/// Khối chính sách — chỉ những dòng có dữ liệu thật từ `settings/store`
+/// (CW.pd "Khuyến mãi & bảo hành" / CM.pd "Khuyến mãi" + "Chính sách").
+class _PolicySection extends StatelessWidget {
+  const _PolicySection({required this.policy});
+
+  final _StorePolicy policy;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Chính sách',
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(
+        children: [
+          if (policy.warehouse != null)
+            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+          if (policy.deliveryFee != null)
+            _KeyValueRow(label: 'Phí giao', value: policy.deliveryFee!),
+        ],
+      ),
+    );
+  }
+}
+
+/// Các dòng chính sách đọc được từ `settings/store`. `settings/store` không có
+/// Rules validate nên doc có thể chỉnh tay qua Console — chỉ nhận trường nào
+/// đọc được giá trị thật, còn lại để null và bỏ luôn dòng đó.
+class _StorePolicy {
+  const _StorePolicy({this.warehouse, this.deliveryFee, this.updatedAt});
+
+  factory _StorePolicy.fromSettings(StoreSettings? store) {
+    if (store == null) return const _StorePolicy();
+
+    return _StorePolicy(
+      warehouse: store.hasWarehouse ? store.address : null,
+      deliveryFee: store.deliveryFeeFlat > 0
+          ? formatPrice(store.deliveryFeeFlat)
+          : null,
+      updatedAt: store.updatedAt == null
+          ? null
+          : formatDateTime(store.updatedAt!),
+    );
+  }
+
+  final String? warehouse;
+  final String? deliveryFee;
+  final String? updatedAt;
+
+  /// Còn dòng nào cho khối chính sách không. `updatedAt` hiện ở panel phải
+  /// của bản web nên không tính vào đây.
+  bool get hasAnyRow => warehouse != null || deliveryFee != null;
 }
 
 /// Bảng thông số kỹ thuật từ subcollection `products/{id}/specs`.
@@ -694,6 +797,10 @@ class _BuyPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final policy = _StorePolicy.fromSettings(
+      ref.watch(storeSettingsProvider).value,
+    );
+
     return _Section(
       title: null,
       child: Column(
@@ -701,6 +808,13 @@ class _BuyPanel extends ConsumerWidget {
         children: [
           _KeyValueRow(label: 'SKU', value: product.sku, mono: true),
           _KeyValueRow(label: 'Danh mục', value: categoryName ?? '—'),
+          // CW.pd đặt Kho / Xuất xứ / Cập nhật ở panel phải. "Xuất xứ" không
+          // có trường nào trong `settings/store` lẫn `products` nên bỏ hẳn
+          // dòng đó chứ không hiện ô trống.
+          if (policy.warehouse != null)
+            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+          if (policy.updatedAt != null)
+            _KeyValueRow(label: 'Cập nhật', value: policy.updatedAt!),
           const SizedBox(height: 4),
           _QuantityPicker(productId: product.id, max: stockAvailable),
           const SizedBox(height: 4),

@@ -15,6 +15,16 @@ String formatPrice(num value) {
   return '${isNegative ? '-' : ''}${buffer.toString()}₫';
 }
 
+/// Định dạng ngày giờ kiểu Việt Nam: 2026-09-29 09:12 -> "29/09/2026 09:12".
+/// Viết tay vì `intl` cần thêm dữ liệu locale, đúng như [formatPrice].
+/// Không kèm giây — "…09:12" là mức prototype dùng ở màn chi tiết sản phẩm.
+String formatDateTime(DateTime value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+
+  return '${two(value.day)}/${two(value.month)}/${value.year} '
+      '${two(value.hour)}:${two(value.minute)}';
+}
+
 /// Bảng thay dấu tiếng Việt — hạ chữ thường trước rồi tra bảng này,
 /// chỉ cần khai báo chữ thường ('Đ'.toLowerCase() ra 'đ' nên không cần hàng hoa).
 const _vietnameseChars = <String, String>{

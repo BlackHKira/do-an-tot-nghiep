@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import 'package:do_an_tot_nghiem/models/category.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
 import 'package:do_an_tot_nghiem/models/product_spec.dart';
+import 'package:do_an_tot_nghiem/models/store_settings.dart';
 
 const _productId = 'p1';
 
@@ -32,6 +34,8 @@ Future<List<Uri>> pumpScreen(
   required int stockAvailable,
   List<ProductSpec> specs = const [],
   List<CatalogItem> related = const [],
+  String? description,
+  Map<String, dynamic>? storeData,
   bool desktop = true,
 }) async {
   final navigations = <Uri>[];
@@ -69,7 +73,17 @@ Future<List<Uri>> pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        productProvider.overrideWith((ref, id) async => _product),
+        productProvider.overrideWith(
+          (ref, id) async => Product(
+            id: _product.id,
+            name: _product.name,
+            sku: _product.sku,
+            price: _product.price,
+            categoryId: _product.categoryId,
+            isAvailable: _product.isAvailable,
+            description: description,
+          ),
+        ),
         productSpecsProvider.overrideWith((ref, id) async => specs),
         productStockProvider.overrideWith(
           (ref, id) => Stream.value(
@@ -85,6 +99,13 @@ Future<List<Uri>> pumpScreen(
         ),
         catalogItemsProvider.overrideWith(
           (ref) => AsyncValue.data(related),
+        ),
+        storeSettingsProvider.overrideWith(
+          (ref) => Stream.value(
+            storeData == null
+                ? null
+                : StoreSettings.fromFirestore(storeData),
+          ),
         ),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -284,6 +305,122 @@ void main() {
         ).onPressed,
         isNull,
       );
+    });
+
+    testWidgets('bố cục mobile cũng có khối Mô tả và chính sách',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        desktop: false,
+        description: 'Máy mới 100%, nguyên seal.',
+        storeData: const {
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'delivery_fee_flat': 25000,
+        },
+      );
+
+      // Cùng `_ProductInfo` cho cả hai bố cục, nhưng mobile bọc trong
+      // ListView nên chỉ widget nào nằm trong khung nhìn mới dựng.
+      expect(find.text('Mô tả'), findsOneWidget);
+      expect(find.text('Chính sách'), findsOneWidget);
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsOneWidget);
+    });
+
+    // ─── Mô tả sản phẩm ────────────────────────────────────────────────────
+
+    testWidgets('có mô tả thì hiện khối Mô tả', (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        description: 'Máy mới 100%, nguyên seal.',
+      );
+
+      expect(find.text('Mô tả'), findsOneWidget);
+      expect(
+        find.widgetWithText(MarkdownBody, 'Máy mới 100%, nguyên seal.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('không có mô tả thì ẩn hẳn khối Mô tả', (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(find.text('Mô tả'), findsNothing);
+    });
+
+    testWidgets('mô tả toàn khoảng trắng cũng bị coi là không có',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        description: '   \n  ',
+      );
+
+      expect(find.text('Mô tả'), findsNothing);
+    });
+
+    // ─── Chính sách lấy từ settings/store ───────────────────────────────────
+
+    testWidgets('chính sách hiện đúng trường đọc được từ settings/store',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        storeData: const {
+          'name': 'DHHShop',
+          'phone': '0886976868',
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'opening_hours': '08:00 - 21:00',
+          'delivery_fee_flat': 25000,
+        },
+      );
+
+      expect(find.text('Chính sách'), findsOneWidget);
+      expect(find.text('Kho'), findsWidgets);
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsWidgets);
+      expect(find.text('Phí giao'), findsOneWidget);
+      expect(find.text('25.000₫'), findsWidgets);
+    });
+
+    testWidgets('settings/store thiếu trường thì bỏ dòng chứ không hiện ô trống',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        // Không có address, không có delivery_fee_flat.
+        storeData: const {'name': 'DHHShop', 'phone': '0886976868'},
+      );
+
+      expect(find.text('Chính sách'), findsNothing);
+      expect(find.text('Kho'), findsNothing);
+      expect(find.text('Phí giao'), findsNothing);
+    });
+
+    testWidgets('chưa có doc settings/store thì không hiện khối chính sách',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(find.text('Chính sách'), findsNothing);
+      expect(find.text('Kho'), findsNothing);
+    });
+
+    testWidgets('storeSettings kiểu dữ liệu lạ không làm sập màn',
+        (tester) async {
+      // `settings/store` không có hàm validate trong Rules nên doc chỉnh tay
+      // qua Console có thể để opening_hours dạng map. Ép kiểu trực tiếp sẽ
+      // ném lỗi giữa lúc build.
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        storeData: const {
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'opening_hours': {'open': '08:00', 'close': '21:00'},
+        },
+      );
+
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
 
     // ─── Nút đã bỏ khỏi phạm vi đặc tả ─────────────────────────────────────
