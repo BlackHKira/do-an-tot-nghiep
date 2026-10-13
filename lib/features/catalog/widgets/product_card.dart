@@ -8,11 +8,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format.dart';
 import '../../../models/catalog_item.dart';
 import '../../../models/product.dart';
 import '../../../core/theme.dart';
+import '../catalog_providers.dart';
 
 /// Chip tồn kho: hết hàng đỏ, sắp hết vàng, còn hàng xanh (prototype §12.9).
 class StockChip extends StatelessWidget {
@@ -175,32 +177,71 @@ class _AddToCartButton extends StatelessWidget {
 }
 
 /// Ảnh sản phẩm dạng base64 trong Firestore.
-class ProductImage extends StatelessWidget {
+///
+/// Ảnh nằm ngay trong doc `products` (gói Spark không có Cloud Storage) nhưng
+/// doc đó nặng ~54 KB, nên luồng danh sách cố tình không lấy `image_data`.
+/// Vì vậy chỗ này xử lý hai nguồn:
+///   • [Product.imageData] đã có sẵn — màn chi tiết và dải trang chủ, decode
+///     thẳng, không tốn read nào.
+///   • Chưa có — thẻ trong lưới, đọc riêng field này qua [productImageProvider].
+///     Một thẻ ≈ một listener nhỏ, thay vì một listener 26 MB cho cả catalog.
+class ProductImage extends ConsumerWidget {
   const ProductImage({required this.product, super.key});
 
   final Product product;
 
   @override
-  Widget build(BuildContext context) {
-    final raw = product.imageData;
-    if (raw == null || raw.isEmpty) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final embedded = product.imageData;
+    if (embedded != null) return _decode(embedded);
+
+    // `snapshots()` trên 1 doc nhẹ nên ảnh về rất nhanh; nghe realtime để ảnh của
+    // seller đổi thì thẻ tự vẽ lại.
+    final image = ref.watch(productImageProvider(product.id));
+    final data = image.value;
+    if (data != null) return _decode(data);
+
+    // Phân biệt "đang tải" với "tải xong mà không có ảnh" — gộp hai thứ lại thì
+    // sản phẩm không ảnh quay vòng mãi thay vì hiện ô 📦.
+    if (image.isLoading) {
       return const Center(
-        child: Text('📦', style: TextStyle(fontSize: 44)),
+        child: Padding(
+          padding: EdgeInsets.all(8),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
       );
     }
+
+    // Không ảnh, hoặc đọc lỗi (mất mạng): một ô ảnh hỏng không được phép làm
+    // cả lưới sập.
+    return const _ImagePlaceholder();
+  }
+
+  Widget _decode(String raw) {
+    if (raw.isEmpty) return const _ImagePlaceholder();
 
     ImageProvider provider;
     try {
       provider = MemoryImage(base64Decode(raw));
     } catch (_) {
-      return const Center(child: Text('📦', style: TextStyle(fontSize: 44)));
+      return const _ImagePlaceholder();
     }
 
     return Image(
       image: ResizeImage(provider, width: 400),
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const Center(child: Text('📦', style: TextStyle(fontSize: 44))),
+      errorBuilder: (context, error, stackTrace) => const _ImagePlaceholder(),
+    );
+  }
+}
+
+class _ImagePlaceholder extends StatelessWidget {
+  const _ImagePlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Text('📦', style: TextStyle(fontSize: 44)),
     );
   }
 }

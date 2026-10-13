@@ -5,7 +5,6 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/format.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
@@ -26,34 +25,47 @@ final categoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(catalogRepositoryProvider).categoriesStream();
 });
 
-/// Toàn bộ sản phẩm đang bán — listener realtime.
-final productsStreamProvider = StreamProvider<List<Product>>((ref) {
-  return ref.watch(catalogRepositoryProvider).productsStream();
-});
-
-/// Tồn kho realtime toàn catalog, key theo productId.
+/// Toàn bộ tồn kho realtime — một listener cho mọi sản phẩm đang hiện.
+/// Collection `inventory` không có ảnh nên đọc cùng lúc 500 doc vẫn nhẹ.
 final inventoryStreamProvider = StreamProvider<Map<String, InventoryStock>>(
     (ref) {
   return ref.watch(catalogRepositoryProvider).inventoryStream();
 });
 
-/// Product + stock đã ghép — nguồn duy nhất cho màn Home/Danh mục/Chatbot.
-final catalogItemsProvider = Provider<AsyncValue<List<CatalogItem>>>((ref) {
-  final products = ref.watch(productsStreamProvider);
+/// 10 sản phẩm đầu của một danh mục, **có ảnh** — nguồn cho dải trang chủ và
+/// lưới "sản phẩm cùng nhóm".
+///
+/// Cố ý KHÔNG có provider "toàn bộ catalog": ảnh base64 ~54 KB/doc nên đọc cả
+/// 500 doc trong một listener là 26 MB, vượt trần 10 MiB của Firestore. Mọi màn
+/// đều đi qua đây, mỗi lần một danh mục, tối đa 10 doc.
+final categoryShowcaseStreamProvider =
+    StreamProvider.family<List<Product>, ({String categoryId, String? excludeId})>(
+        (ref, args) {
+  return ref.watch(catalogRepositoryProvider).categoryShowcaseStream(
+        args.categoryId,
+        excludeId: args.excludeId,
+      );
+});
+
+/// [categoryShowcaseStreamProvider] đã ghép tồn kho, dạng `CatalogItem`.
+final categoryShowcaseProvider = Provider.family<AsyncValue<List<CatalogItem>>,
+    ({String categoryId, String? excludeId})>((ref, args) {
+  final products = ref.watch(categoryShowcaseStreamProvider(args));
   final stocks = ref.watch(inventoryStreamProvider);
 
   return products.whenData((list) {
     final stockMap = stocks.value ?? const <String, InventoryStock>{};
-    final items = list
+    return list
         .map((p) => CatalogItem(product: p, stock: stockMap[p.id]))
         .toList();
-    items.sort((a, b) {
-      final byName = normalizeSearch(a.product.name)
-          .compareTo(normalizeSearch(b.product.name));
-      return byName != 0 ? byName : a.product.id.compareTo(b.product.id);
-    });
-    return items;
   });
+});
+
+/// Ảnh của một sản phẩm — đọc riêng field `image_data` cho từng thẻ trong lưới.
+/// Không có ảnh thì trả `null` để widget hiện ô 📦, không phải báo lỗi.
+final productImageProvider =
+    StreamProvider.family<String?, String>((ref, productId) {
+  return ref.watch(catalogRepositoryProvider).productImageStream(productId);
 });
 
 /// Hồ sơ người dùng đang đăng nhập (theo uid) — RouteGuard + màn Cá nhân.
@@ -102,15 +114,10 @@ const specKeyLabels = <String, String>{
 
 /// Sản phẩm cùng danh mục — dùng cho ảnh nhỏ và lưới "Sản phẩm cùng nhóm".
 /// [limit] giữ số thẻ render vì mỗi thẻ giữ ảnh base64 trong bộ nhớ.
-final relatedProductsProvider =
-    Provider.family<List<CatalogItem>, ({String categoryId, String excludeId,
-        int limit})>((ref, args) {
-  final items = ref.watch(catalogItemsProvider).value ?? const <CatalogItem>[];
-  final result = items
-      .where((i) =>
-          i.product.categoryId == args.categoryId &&
-          i.product.id != args.excludeId)
-      .take(args.limit)
-      .toList();
-  return result;
+final relatedProductsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
+    ({String categoryId, String excludeId, int limit})>((ref, args) {
+  return ref.watch(categoryShowcaseProvider((
+    categoryId: args.categoryId,
+    excludeId: args.excludeId,
+  ))).whenData((items) => items.take(args.limit).toList());
 });

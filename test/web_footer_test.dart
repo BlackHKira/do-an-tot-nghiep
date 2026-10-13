@@ -22,7 +22,7 @@ Future<void> pumpStoreColumn(
       ],
       child: const MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: StoreInfoColumn(flex: 1)),
+          body: SingleChildScrollView(child: StoreInfoColumn()),
         ),
       ),
     ),
@@ -77,16 +77,25 @@ void main() {
       expect(find.textContaining('08:00'), findsNothing);
     });
 
-    testWidgets('bản đồ vẽ tĩnh đã bỏ, chỉ còn khung vuông chờ', (tester) async {
+    testWidgets('bản đồ vẽ tĩnh đã bỏ, khung chờ phải gọn', (tester) async {
       await pumpStoreColumn(tester, storeData: const {'address': 'Số 1'});
 
       expect(find.text('📍 Vị trí cửa hàng'), findsOneWidget);
-      // Khung vuông giữ kích thước để sau thay bản đồ thật vào.
-      expect(find.byType(AspectRatio), findsOneWidget);
       expect(find.text('Bản đồ sẽ được cập nhật.'), findsOneWidget);
       // Link chết và dòng giải thích cũ phải đi cùng CustomPainter.
       expect(find.text('Xem trên Google Maps ↗'), findsNothing);
       expect(find.textContaining('Sơ đồ vị trí trong prototype'), findsNothing);
+
+      // Footer được ghim cố định ở đáy khung nhìn, nên mỗi 100px ở đây là
+      // 100px bị cắt khỏi nội dung màn. Khung chờ bản đồ từng là ô vuông 1:1
+      // cao 160px khiến footer chiếm hơn một nửa màn hình — phải giữ nhỏ.
+      final title = tester.getRect(find.text('📍 Vị trí cửa hàng'));
+      final caption = tester.getRect(find.text('Bản đồ sẽ được cập nhật.'));
+      expect(
+        caption.bottom - title.top,
+        lessThan(150),
+        reason: 'khối chờ bản đồ không được cao nuốt màn hình',
+      );
     });
   });
 

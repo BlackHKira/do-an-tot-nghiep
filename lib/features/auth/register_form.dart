@@ -1,6 +1,7 @@
 // lib/features/auth/register_form.dart
 // Form Đăng ký — prototype CW.reg. Đã bỏ nút Google/Facebook
-// (Firebase gói Spark chưa cấu hình provider đó).
+// (Firebase gói Spark chưa cấu hình provider đó), và bỏ nút "Trợ lý mua
+// sắm" vì `/chat` còn stub — chatbot là FR-09 thuộc GĐ4.
 //
 // Checklist 2.1: đăng ký bằng Email & Password, tạo users/{uid} với
 // role='customer' (auth_service.register lo phần ghi Firestore).
@@ -86,19 +87,12 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
         key: const ValueKey('RegisterForm'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Hai nút điều hướng phía trên (prototype CW.reg).
-          Row(
-            children: [
-              Expanded(
-                child: _outlineButton(
-                  label: '← Quay lại đăng nhập',
-                  onPressed: () =>
-                      ref.read(isLoginProvider.notifier).state = true,
-                ),
-              ),
-              const SizedBox(width: 7),
-              const Expanded(child: TalkToAssistantButton()),
-            ],
+          // Nút quay lại đăng nhập (prototype CW.reg). Trước đây Row này có
+          // thêm nút chatbot bên phải.
+          _outlineButton(
+            label: '← Quay lại đăng nhập',
+            onPressed: () =>
+                ref.read(isLoginProvider.notifier).state = true,
           ),
           const SizedBox(height: 13),
           Text(
@@ -363,28 +357,6 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
         borderSide: const BorderSide(color: _brandBlue, width: 1.5),
       ),
       errorStyle: const TextStyle(fontSize: 12),
-    );
-  }
-}
-
-/// Nút "Trợ lý mua sắm" — điều hướng sang màn chatbot.
-class TalkToAssistantButton extends ConsumerWidget {
-  const TalkToAssistantButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return OutlinedButton(
-      onPressed: () {}, // /chat dựng ở branch chatbot, tạm để trống
-      style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF0F172A),
-        minimumSize: const Size.fromHeight(44),
-        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(11),
-        ),
-      ),
-      child: const Text('💬 Trợ lý mua sắm',
-          style: TextStyle(fontSize: 14.5)),
     );
   }
 }

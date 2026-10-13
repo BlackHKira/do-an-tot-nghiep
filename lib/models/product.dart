@@ -12,6 +12,9 @@ class Product {
   final bool isAvailable;
   /// Ảnh base64 (JPEG nén, ≤ 700 KB) — gói Spark không có Cloud Storage.
   final String? imageData;
+  /// Mô tả dạng Markdown, seller nhập (≤ 5000 ký tự, chặn ở Rules).
+  /// Null khi sản phẩm chưa có mô tả — Firestore không tạo field thừa.
+  final String? description;
 
   const Product({
     required this.id,
@@ -21,6 +24,7 @@ class Product {
     required this.categoryId,
     required this.isAvailable,
     this.imageData,
+    this.description,
   });
 
   factory Product.fromFirestore(String id, Map<String, dynamic> data) {
@@ -32,6 +36,7 @@ class Product {
       categoryId: data['category_id'] as String? ?? '',
       isAvailable: data['is_available'] as bool? ?? false,
       imageData: data['image_data'] as String?,
+      description: data['description'] is String ? data['description'] as String : null,
     );
   }
 }

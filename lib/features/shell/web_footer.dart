@@ -1,11 +1,11 @@
 // lib/features/shell/web_footer.dart
 // Footer storefront web — prototype §3.1 / §12.15.
-// 4 cột trên nền #0f172a, dòng copyright.
+// Nền #0f172a, 4 cột trên cùng dòng copyright.
 //
-// Cố ý KHÔNG in số tài khoản ngân hàng ở đây (xem web_top_bar.dart).
-//
-// Khối bản đồ trước đây vẽ tĩnh bằng CustomPainter (toạ độ, tên đường đều là
-// số giả của prototype). Đã bỏ, thay bằng khung vuông chờ nhúng Google Maps thật.
+// Footer **không** thuộc CustomerShell: nó nằm cuối nội dung của từng màn,
+// nên cuộn tới mới thấy — giống web thật. Gắn nó vào shell sẽ khiến nó bị
+// ghim đáy khung nhìn và mỗi màn đã tự có footer lại hiện hai cái.
+// Màn nào quên gắn thì màn đó không có footer — xem `category_screen.dart`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,69 +22,27 @@ class WebFooter extends StatelessWidget {
 
     return Container(
       color: const Color(0xFF0F172A),
-      margin: const EdgeInsets.only(top: 26),
-      padding: const EdgeInsets.only(top: 28),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: 18),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // 1.4fr / 1fr / 1fr / 1.2fr; màn <1000px xuống 2 cột.
-                final columns = twoCol
-                    ? const [1.0, 1.0, 1.0, 1.0]
-                    : const [1.4, 1.0, 1.0, 1.2];
-                final rows = twoCol ? 2 : 1;
-
-                return GridView.count(
-                  crossAxisCount: rows == 2 ? 2 : 4,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 26,
-                  crossAxisSpacing: 26,
-                  childAspectRatio: twoCol ? 2.6 : 1.05,
-                  children: [
-                    _AboutColumn(flex: columns[0].toInt()),
-                    _LinkColumn(
-                      title: 'Về DHHShop',
-                      flex: columns[1].toInt(),
-                      links: const [
-                        'Giới thiệu',
-                        'Lịch sử phát triển',
-                        'Tuyển dụng',
-                        'Liên hệ',
-                      ],
-                    ),
-                    _LinkColumn(
-                      title: 'Hỗ trợ khách hàng',
-                      flex: columns[2].toInt(),
-                      links: const [
-                        'Chính sách bảo hành',
-                        'Đổi trả 7 ngày',
-                        'Hướng dẫn thanh toán',
-                        'Tra cứu đơn hàng',
-                      ],
-                    ),
-                    StoreInfoColumn(flex: columns[3].toInt()),
-                  ],
-                );
-              },
-            ),
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+            child: _columns(twoCol),
           ),
           Container(
             decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Color(0xFF1E293B)),
-              ),
+              border: Border(top: BorderSide(color: Color(0xFF1E293B))),
             ),
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 14),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
             child: const Row(
               children: [
                 Expanded(
                   child: Text(
-                    '© 2026 DHHShop · Đồ án chuyên ngành · Prototype giao '
-                    'diện, dữ liệu sản phẩm lấy từ kho thật',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                    '© 2026 DHHShop · Đồ án chuyên ngành · dữ liệu sản phẩm '
+                    'lấy từ kho thật',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                   ),
                 ),
               ],
@@ -94,13 +52,69 @@ class WebFooter extends StatelessWidget {
       ),
     );
   }
+
+  /// 4 cột — bề rộng giữ tỉ lệ 1.4 / 1 / 1 / 1.2 như prototype.
+  ///
+  /// Trước đây là `GridView.count` + `childAspectRatio`: mỗi cột bị ép cao đúng
+  /// công thức, trong khi cột "Thông tin cửa hàng" có khung chờ bản đồ nên luôn
+  /// cao hơn → RenderFlex tràn, hiện sọc vàng đen giữa trang. `Row` + `Expanded`
+  /// cho phép mỗi cột cao theo nội dung riêng.
+  Widget _columns(bool twoCol) {
+    final weights = twoCol
+        ? const [1.0, 1.0, 1.0, 1.0]
+        : const [1.4, 1.0, 1.0, 1.2];
+
+    final cells = <Widget>[
+      const _AboutColumn(),
+      const _LinkColumn(
+        title: 'Về DHHShop',
+        links: [
+          'Giới thiệu',
+          'Lịch sử phát triển',
+          'Tuyển dụng',
+          'Liên hệ',
+        ],
+      ),
+      const _LinkColumn(
+        title: 'Hỗ trợ khách hàng',
+        links: [
+          'Chính sách bảo hành',
+          'Đổi trả 7 ngày',
+          'Hướng dẫn thanh toán',
+          'Tra cứu đơn hàng',
+        ],
+      ),
+      const StoreInfoColumn(),
+    ];
+
+    Widget row(List<Widget> part, List<double> w) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < part.length; i++) ...[
+            if (i > 0) const SizedBox(width: 20),
+            Expanded(flex: (w[i] * 10).round(), child: part[i]),
+          ],
+        ],
+      );
+    }
+
+    if (!twoCol) return row(cells, weights);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row(cells.sublist(0, 2), weights.sublist(0, 2)),
+        const SizedBox(height: 16),
+        row(cells.sublist(2, 4), weights.sublist(2, 4)),
+      ],
+    );
+  }
 }
 
 /// Cột 1: logo + mô tả ngắn (không có tiêu đề h4).
 class _AboutColumn extends StatelessWidget {
-  const _AboutColumn({required this.flex});
-
-  final int flex;
+  const _AboutColumn();
 
   @override
   Widget build(BuildContext context) {
@@ -110,10 +124,10 @@ class _AboutColumn extends StatelessWidget {
         RichText(
           text: const TextSpan(
             style: TextStyle(
-              fontSize: 21,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
               color: Colors.white,
-              letterSpacing: -0.6,
+              letterSpacing: -0.5,
             ),
             children: [
               TextSpan(text: 'DHH'),
@@ -124,13 +138,13 @@ class _AboutColumn extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 6),
         const Text(
           'Cửa hàng điện tử gia đình, 100 sản phẩm thật với giá và tồn kho '
           'cập nhật từ kho.',
           style: TextStyle(
-            fontSize: 14,
-            height: 1.6,
+            fontSize: 13,
+            height: 1.45,
             color: Color(0xFFCBD5E1),
           ),
         ),
@@ -144,12 +158,10 @@ class _LinkColumn extends StatelessWidget {
   const _LinkColumn({
     required this.title,
     required this.links,
-    required this.flex,
   });
 
   final String title;
   final List<String> links;
-  final int flex;
 
   @override
   Widget build(BuildContext context) {
@@ -160,14 +172,14 @@ class _LinkColumn extends StatelessWidget {
           title,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14.5,
+            fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 6),
         for (final link in links)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(vertical: 2),
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
@@ -175,9 +187,9 @@ class _LinkColumn extends StatelessWidget {
                 child: Text(
                   link,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     color: Color(0xFFCBD5E1),
-                    height: 1.5,
+                    height: 1.4,
                   ),
                 ),
               ),
@@ -189,17 +201,8 @@ class _LinkColumn extends StatelessWidget {
 }
 
 /// Cột 4: thông tin cửa hàng (đọc từ `settings/store`) + khung chờ bản đồ.
-///
-/// Trước đây cả địa chỉ, điện thoại, giờ mở cửa đều ghi cứng trong file. Đặc
-/// tả đã có sẵn các trường này trong `settings/store` (de-tai-tong-the §12.1)
-/// và Rules cho phép đọc công khai, nên lấy từ Firestore thay vì hardcode.
-///
-/// Không có giá trị tải về thì bỏ hẳn dòng đó — không chèn dữ liệu mẫu để
-/// che chỗ trống.
 class StoreInfoColumn extends ConsumerWidget {
-  const StoreInfoColumn({required this.flex, super.key});
-
-  final int flex;
+  const StoreInfoColumn({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -212,11 +215,11 @@ class StoreInfoColumn extends ConsumerWidget {
           'Thông tin cửa hàng',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 14.5,
+            fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 6),
         for (final line in [
           store?.address,
           store?.phone,
@@ -224,13 +227,13 @@ class StoreInfoColumn extends ConsumerWidget {
         ])
           if (line != null && line.isNotEmpty) _StoreLine(text: line),
         const Padding(
-          padding: EdgeInsets.only(top: 7),
+          padding: EdgeInsets.only(top: 4),
           child: Text(
             '🛡 Hàng chính hãng · tem bảo hành',
-            style: TextStyle(fontSize: 14, color: Color(0xFFCBD5E1)),
+            style: TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         const _StoreMapPlaceholder(),
       ],
     );
@@ -245,25 +248,16 @@ class _StoreLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFFCBD5E1)),
+        style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFFCBD5E1)),
       ),
     );
   }
 }
 
 /// Khung vuông chờ bản đồ thật.
-///
-/// Trước đây chỗ này vẽ tĩnh sơ đồ prototype bằng `CustomPainter` — tức là
-/// toạ độ, tên đường và vị trí ghim đều là số giả. Sản phẩm thật sẽ nhúng
-/// Google Maps API (prototype.md:484 ghi rõ prototype cố ý giữ 0 tài nguyên
-/// ngoài nên mới vẽ tay). Giữ nguyên khung vuông để thay bản đồ vào sau mà
-/// không nhảy bố cục footer.
-///
-/// `settings/store` chưa có trường toạ độ trong đặc tả, nên khi nhúng bản đồ
-/// sẽ phải bổ sung `map_lat` / `map_lng`.
 class _StoreMapPlaceholder extends StatelessWidget {
   const _StoreMapPlaceholder();
 
@@ -276,25 +270,26 @@ class _StoreMapPlaceholder extends StatelessWidget {
           '📍 Vị trí cửa hàng',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 13.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 8),
-        AspectRatio(
-          aspectRatio: 1,
+        const SizedBox(height: 5),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 80, maxWidth: 140),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: const Color(0xFF1E293B),
-              border: Border.all(color: Color(0xFF334155)),
-              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF334155)),
+              borderRadius: BorderRadius.circular(8),
             ),
+            child: const SizedBox(height: 80, width: 140),
           ),
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: 4),
         const Text(
           'Bản đồ sẽ được cập nhật.',
-          style: TextStyle(fontSize: 11.5, height: 1.5, color: Color(0xFF94A3B8)),
+          style: TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF94A3B8)),
         ),
       ],
     );

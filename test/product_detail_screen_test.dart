@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import 'package:do_an_tot_nghiem/models/category.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
 import 'package:do_an_tot_nghiem/models/product_spec.dart';
+import 'package:do_an_tot_nghiem/models/store_settings.dart';
 
 const _productId = 'p1';
 
@@ -32,6 +34,9 @@ Future<List<Uri>> pumpScreen(
   required int stockAvailable,
   List<ProductSpec> specs = const [],
   List<CatalogItem> related = const [],
+  String? description,
+  Map<String, dynamic>? storeData,
+  bool desktop = true,
 }) async {
   final navigations = <Uri>[];
   final router = GoRouter(
@@ -48,20 +53,37 @@ Future<List<Uri>> pumpScreen(
           return const Scaffold(body: Text('Danh mục'));
         },
       ),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) {
+          navigations.add(state.uri);
+          return const Scaffold(body: Text('Thanh toán'));
+        },
+      ),
     ],
   );
   addTearDown(router.dispose);
 
   // Mặc định surface của test là 800px — dưới ngưỡng 900 nên chỉ dựng bố cục
   // mobile, thiếu panel phải. Ép khung desktop để thấy đủ các khối.
-  tester.view.physicalSize = const Size(1400, 1000);
+  tester.view.physicalSize = Size(desktop ? 1400 : 800, desktop ? 1000 : 1600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        productProvider.overrideWith((ref, id) async => _product),
+        productProvider.overrideWith(
+          (ref, id) async => Product(
+            id: _product.id,
+            name: _product.name,
+            sku: _product.sku,
+            price: _product.price,
+            categoryId: _product.categoryId,
+            isAvailable: _product.isAvailable,
+            description: description,
+          ),
+        ),
         productSpecsProvider.overrideWith((ref, id) async => specs),
         productStockProvider.overrideWith(
           (ref, id) => Stream.value(
@@ -75,8 +97,22 @@ Future<List<Uri>> pumpScreen(
         categoriesProvider.overrideWith(
           (ref) => Stream.value([_category]),
         ),
-        catalogItemsProvider.overrideWith(
-          (ref) => AsyncValue.data(related),
+        categoryShowcaseStreamProvider.overrideWith(
+          (ref, args) => Stream.value(
+            args.categoryId == _product.categoryId
+                ? [
+                    for (final item in related)
+                      if (item.product.id != args.excludeId) item.product,
+                  ]
+                : const <Product>[],
+          ),
+        ),
+        storeSettingsProvider.overrideWith(
+          (ref) => Stream.value(
+            storeData == null
+                ? null
+                : StoreSettings.fromFirestore(storeData),
+          ),
         ),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -161,6 +197,251 @@ void main() {
       await pumpScreen(tester, stockAvailable: 4);
 
       expect(find.text('Sản phẩm cùng nhóm'), findsNothing);
+    });
+
+    // ─── Nút tròn trên ảnh ──────────────────────────────────────────────────
+
+    testWidgets('nút tròn trên ảnh thêm 1 đơn vị vào giỏ', (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      // Giỏ có sẵn 2 đơn vị từ lần thêm trước — bấm thêm một lần nữa.
+      container.read(cartProvider.notifier).setQuantity(_productId, 2);
+
+      final roundButton = find.byTooltip('Thêm vào giỏ');
+      await tester.ensureVisible(roundButton);
+      await tester.pumpAndSettle();
+      await tester.tap(roundButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        3,
+        reason: 'Nút tròn trên ảnh thêm nhanh 1 đơn vị, không qua bộ chọn SL',
+      );
+    });
+
+    testWidgets('nút tròn trên ảnh không vượt quá tồn kho', (tester) async {
+      await pumpScreen(tester, stockAvailable: 3);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      container.read(cartProvider.notifier).setQuantity(_productId, 3);
+
+      final roundButton = find.byTooltip('Thêm vào giỏ');
+      await tester.ensureVisible(roundButton);
+      await tester.pumpAndSettle();
+      await tester.tap(roundButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        3,
+        reason: 'NFR-04: giỏ không được vượt số lượng tồn',
+      );
+    });
+
+    testWidgets('hết hàng thì nút tròn trên ảnh bị khoá', (tester) async {
+      await pumpScreen(tester, stockAvailable: 0);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+
+      await tester.tap(find.byTooltip('Thêm vào giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(cartProvider), isEmpty);
+    });
+
+    // ─── Thanh mua dính đáy (mobile) ───────────────────────────────────────
+
+    testWidgets('thanh mobile thêm đúng số lượng đã chọn, không phải 1',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 9, desktop: false);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      container.read(quantityProvider(_productId).notifier).set(4);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '🛒 Giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        4,
+        reason: 'Khách chọn 4 thì giỏ phải nhận 4 — bấm "Giỏ" không được đọc lại giá trị chọn',
+      );
+    });
+
+    testWidgets('thanh mobile không thêm vượt tồn kho', (tester) async {
+      await pumpScreen(tester, stockAvailable: 2, desktop: false);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProductDetailScreen)),
+      );
+      // Tồn realtime tụt sau lúc khách chọn — giá trị chọn còn lớn hơn tồn.
+      container.read(quantityProvider(_productId).notifier).set(7);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '🛒 Giỏ'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(cartProvider)[_productId],
+        2,
+        reason: 'NFR-04: giới hạn này trước đây chỉ có ở bản web',
+      );
+    });
+
+    testWidgets('thanh mobile hết hàng thì cả hai nút bị khoá', (tester) async {
+      await pumpScreen(tester, stockAvailable: 0, desktop: false);
+
+      expect(
+        tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, '🛒 Giỏ'),
+        ).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Mua ngay'),
+        ).onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('bố cục mobile cũng có khối Mô tả và chính sách',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        desktop: false,
+        description: 'Máy mới 100%, nguyên seal.',
+        storeData: const {
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'delivery_fee_flat': 25000,
+        },
+      );
+
+      // Cùng `_ProductInfo` cho cả hai bố cục, nhưng mobile bọc trong
+      // ListView nên chỉ widget nào nằm trong khung nhìn mới dựng.
+      expect(find.text('Mô tả'), findsOneWidget);
+      expect(find.text('Chính sách'), findsOneWidget);
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsOneWidget);
+    });
+
+    // ─── Mô tả sản phẩm ────────────────────────────────────────────────────
+
+    testWidgets('có mô tả thì hiện khối Mô tả', (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        description: 'Máy mới 100%, nguyên seal.',
+      );
+
+      expect(find.text('Mô tả'), findsOneWidget);
+      expect(
+        find.widgetWithText(MarkdownBody, 'Máy mới 100%, nguyên seal.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('không có mô tả thì ẩn hẳn khối Mô tả', (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(find.text('Mô tả'), findsNothing);
+    });
+
+    testWidgets('mô tả toàn khoảng trắng cũng bị coi là không có',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        description: '   \n  ',
+      );
+
+      expect(find.text('Mô tả'), findsNothing);
+    });
+
+    // ─── Chính sách lấy từ settings/store ───────────────────────────────────
+
+    testWidgets('chính sách hiện đúng trường đọc được từ settings/store',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        storeData: const {
+          'name': 'DHHShop',
+          'phone': '0886976868',
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'opening_hours': '08:00 - 21:00',
+          'delivery_fee_flat': 25000,
+        },
+      );
+
+      expect(find.text('Chính sách'), findsOneWidget);
+      expect(find.text('Kho'), findsWidgets);
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsWidgets);
+      expect(find.text('Phí giao'), findsOneWidget);
+      expect(find.text('25.000₫'), findsWidgets);
+    });
+
+    testWidgets('settings/store thiếu trường thì bỏ dòng chứ không hiện ô trống',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        // Không có address, không có delivery_fee_flat.
+        storeData: const {'name': 'DHHShop', 'phone': '0886976868'},
+      );
+
+      expect(find.text('Chính sách'), findsNothing);
+      expect(find.text('Kho'), findsNothing);
+      expect(find.text('Phí giao'), findsNothing);
+    });
+
+    testWidgets('chưa có doc settings/store thì không hiện khối chính sách',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(find.text('Chính sách'), findsNothing);
+      expect(find.text('Kho'), findsNothing);
+    });
+
+    testWidgets('storeSettings kiểu dữ liệu lạ không làm sập màn',
+        (tester) async {
+      // `settings/store` không có hàm validate trong Rules nên doc chỉnh tay
+      // qua Console có thể để opening_hours dạng map. Ép kiểu trực tiếp sẽ
+      // ném lỗi giữa lúc build.
+      await pumpScreen(
+        tester,
+        stockAvailable: 4,
+        storeData: const {
+          'address': 'Kho Cầu Giấy · Hà Nội',
+          'opening_hours': {'open': '08:00', 'close': '21:00'},
+        },
+      );
+
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    // ─── Nút đã bỏ khỏi phạm vi đặc tả ─────────────────────────────────────
+
+    testWidgets('không còn nút yêu thích và nút hỏi chatbot',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      // FR-01…FR-20 không có yêu cầu lưu sản phẩm yêu thích; FR-09 (chatbot)
+      // thuộc GĐ4 nên chưa mở. Cả hai đã bỏ khỏi màn chi tiết.
+      expect(find.text('♡'), findsNothing);
+      expect(find.text('Yêu thích'), findsNothing);
+      expect(find.text('Hỏi'), findsNothing);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
     });
   });
 }

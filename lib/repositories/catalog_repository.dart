@@ -1,10 +1,12 @@
 // lib/repositories/catalog_repository.dart
 // Lớp truy cập Firestore cho catalog — chỉ đọc (CRUD thuộc Seller Panel, GĐ2).
 // Tồn kho đọc realtime từ collection `inventory` (public read theo Rules),
-// ghép vào luồng product ở tầng provider.
+// ghép vào luồng sản phẩm ở tầng provider.
 //
-// Hạn chế đã biết: ảnh base64 ~200-300 KB/doc nên mọi truy vấn danh sách đều
-// giới hạn số lượng doc mỗi lần đọc và phân trang bằng DocumentSnapshot.
+// Hạn chế đã biết: ảnh base64 ~54 KB/doc nên **không được** đọc toàn bộ
+// collection `products` trong một listener. 500 doc ≈ 26 MB, vượt trần 10 MiB
+// của một response Firestore → stream fail → màn hiện trống và không báo lỗi.
+// Đọc theo từng danh mục, giới hạn số doc (xem [categoryShowcaseStream]).
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -30,37 +32,54 @@ class CatalogRepository {
             .toList());
   }
 
-  /// Collection `products` — chỉ lấy sản phẩm đang bán. Lọc/sắp xếp/tìm kiếm
-  /// theo danh mục làm phía client để tránh phát sinh composite index.
-  Stream<List<Product>> productsStream() {
+  /// Nhóm sản phẩm theo danh mục — phục vụ dải trang chủ và lưới "sản phẩm cùng
+  /// nhóm" ở màn chi tiết.
+  ///
+  /// Ba ràng buộc đã học được từ lỗi trang chủ trắng:
+  ///
+  /// 1. **Không có truy vấn "toàn bộ sản phẩm"**. 500 doc × ảnh base64 trung
+  ///    bình 54 KB ≈ 26 MB, vượt trần 10 MiB của một response Firestore nên
+  ///    `snapshots()` fail và trang hiện trống im lặng. Đọc *ít doc theo từng
+  ///    danh mục* thì mỗi listener nhỏ và luôn an toàn.
+  /// 2. **Không `orderBy`** — orderBy sẽ đòi composite index mới
+  ///    (category_id + is_available + sort_order) mà `firestore.indexes.json`
+  ///    chưa có, mà CD lại không deploy được index (thiếu Service Usage).
+  ///    Hai điều kiện bằng thì Firestore tự ghép single-field index, nên sắp xếp
+  ///    lại ở client trên tối đa [limit] doc — không tốn gì.
+  /// 3. `excludeId` lọc ở client chứ không `.where('id','!=')`, vì cái đó cũng
+  ///    kéo theo composite index. Vì vậy lấy dư một doc rồi cắt.
+  Stream<List<Product>> categoryShowcaseStream(
+    String categoryId, {
+    int limit = 10,
+    String? excludeId,
+  }) {
+    final fetch = excludeId == null ? limit : limit + 1;
+
     return _firestore
         .collection('products')
+        .where('category_id', isEqualTo: categoryId)
         .where('is_available', isEqualTo: true)
+        .limit(fetch)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => Product.fromFirestore(doc.id, doc.data()))
-            .toList());
+            .where((p) => p.id != excludeId)
+            .take(limit)
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name)));
   }
 
-  /// Một trang sản phẩm — dùng cho danh mục/tìm kiếm cần phân trang.
-  /// [startAfter] là doc cuối của trang trước (null = trang đầu).
-  Future<List<Product>> fetchProductsPage({
-    required int limit,
-    DocumentSnapshot? startAfter,
-  }) async {
-    Query<Map<String, dynamic>> query = _firestore
+  /// Ảnh của đúng một sản phẩm — dùng cho thẻ trong lưới, nơi cần ảnh hiện mà
+  /// không kéo cả catalog về.
+  Stream<String?> productImageStream(String productId) {
+    return _firestore
         .collection('products')
-        .where('is_available', isEqualTo: true)
-        .orderBy('name')
-        .limit(limit);
-    if (startAfter != null) query = query.startAfterDocument(startAfter);
-    final snapshot = await query.get();
-    return snapshot.docs
-        .map((doc) => Product.fromFirestore(doc.id, doc.data()))
-        .toList();
+        .doc(productId)
+        .snapshots()
+        .map((doc) => doc.data()?['image_data'] as String?);
   }
 
-  /// Chi tiết một sản phẩm.
+/// Chi tiết một sản phẩm.
   Future<Product?> fetchProduct(String productId) async {
     final doc = await _firestore.collection('products').doc(productId).get();
     if (!doc.exists) return null;

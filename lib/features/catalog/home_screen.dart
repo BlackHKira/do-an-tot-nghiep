@@ -13,8 +13,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../features/cart/cart_controller.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
+import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
 
@@ -23,13 +25,17 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Trang chủ KHÔNG tải toàn bộ catalog: mỗi danh mục tự lấy dải riêng của
+    // nó ở [_CategoryRow]. Tải cả 500 sản phẩm là 26 MB ảnh base64, vượt trần
+    // 10 MiB của Firestore — đó là lý do trang này từng trắng im lặng.
     final categories = ref.watch(categoriesProvider);
-    final items = ref.watch(catalogItemsProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       body: ListView(
-        padding: const EdgeInsets.only(top: 15, bottom: 40),
+        // `bottom: 0` vì `WebFooter` là con cuối cùng — chừa padding sẽ để
+        // lộ nền xám của trang bên dưới nền footer tối.
+        padding: const EdgeInsets.only(top: 15),
         children: [
           const _FlashSaleBanner(),
           const SizedBox(height: 15),
@@ -39,10 +45,16 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 26),
           ...categories.when(
             data: (list) => [
-              for (final category in list) ...[
-                _CategoryRow(category: category, items: items.value ?? []),
-                const SizedBox(height: 26),
-              ],
+              if (list.isEmpty)
+                const _CatalogError(
+                  detail: 'Cửa hàng chưa có danh mục nào.',
+                  onRetry: null,
+                )
+              else
+                for (final category in list) ...[
+                  _CategoryRow(category: category),
+                  const SizedBox(height: 26),
+                ],
             ],
             loading: () => const [
               Padding(
@@ -51,19 +63,61 @@ class HomeScreen extends ConsumerWidget {
               ),
             ],
             error: (e, _) => [
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Center(
-                  child: Text(
-                    'Không tải được sản phẩm.\n$e',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFB91C1C)),
-                  ),
-                ),
+              _CatalogError(
+                detail: '$e',
+                onRetry: () => ref.invalidate(categoriesProvider),
               ),
             ],
           ),
           const _StorePromiseBanner(),
+          if (MediaQuery.sizeOf(context).width >= 900) const WebFooter(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Báo lỗi tải catalog — luôn nói rõ nguyên nhân, không để khách tưởng cửa
+/// hàng hết hàng.
+class _CatalogError extends StatelessWidget {
+  const _CatalogError({required this.detail, required this.onRetry});
+
+  final String detail;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Không tải được danh mục sản phẩm.',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFB91C1C),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            detail,
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: const Text('Thử lại'),
+            ),
+          ],
         ],
       ),
     );
@@ -304,18 +358,37 @@ class _AccountCallToAction extends ConsumerWidget {
 }
 
 /// Một hàng carousel của 1 danh mục — tối đa 10 sản phẩm, 5 thẻ/vuông nhìn.
-class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.category, required this.items});
+///
+/// Dải này tự lấy listener riêng theo danh mục ([categoryShowcaseProvider])
+/// thay vì dùng chung danh sách nhẹ của trang: chỉ dải trang chủ là nơi cần ảnh
+/// hiện sẵn, và 10 doc/dải thì vẫn nằm dưới trần 10 MiB của Firestore.
+class _CategoryRow extends ConsumerWidget {
+  const _CategoryRow({required this.category});
 
   final Category category;
-  final List<CatalogItem> items;
+
+  /// Thêm 1 đơn vị vào giỏ rồi báo bằng SnackBar — cùng cách báo với màn chi
+  /// tiết sản phẩm. Không cần chặn vượt tồn: `ProductCard` đã khoá nút khi
+  /// `!item.inStock` (product_card.dart), mà sản phẩm có tồn thì cộng 1 vẫn
+  /// nằm trong số đang bán.
+  void _addToCart(BuildContext context, WidgetRef ref, CatalogItem item) {
+    ref.read(cartProvider.notifier).add(item.product.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm ${item.product.name} vào giỏ'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final products = items
-        .where((item) => item.product.categoryId == category.id)
-        .take(10)
-        .toList();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showcase = ref.watch(
+      categoryShowcaseProvider((categoryId: category.id, excludeId: null)),
+    );
+    final products = showcase.value ?? const <CatalogItem>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,19 +422,10 @@ class _CategoryRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 11),
-        if (products.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Text(
-              'Danh mục này chưa có sản phẩm.',
-              style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
-            ),
-          )
+        if (showcase.hasError)
+          _RowMessage(text: 'Không tải được ${category.name}.')
+        else if (products.isEmpty && !showcase.isLoading)
+          const _RowMessage(text: 'Danh mục này chưa có sản phẩm.')
         else
           LayoutBuilder(
             builder: (context, constraints) {
@@ -382,7 +446,7 @@ class _CategoryRow extends StatelessWidget {
                       onTap: () => context.push(
                         '/product/${Uri.encodeComponent(item.product.id)}',
                       ),
-                      onAddToCart: () {},
+                      onAddToCart: () => _addToCart(context, ref, item),
                     );
                   },
                 ),
@@ -390,6 +454,30 @@ class _CategoryRow extends StatelessWidget {
             },
           ),
       ],
+    );
+  }
+}
+
+/// Khung báo riêng cho một dải danh mục — "chưa có sản phẩm" khác hẳn với
+/// "tải lỗi", và cả hai đều phải nói ra thay vì để hàng trống lặng lẽ.
+class _RowMessage extends StatelessWidget {
+  const _RowMessage({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+      ),
     );
   }
 }

@@ -2,29 +2,36 @@
 // Chi tiết sản phẩm — prototype §5.4 / CW.pd (web) và CM.pd (mobile).
 //
 // Bố cục web: breadcrumb → cột ảnh (ảnh vuông 1:1 + chính hãng + 4 ảnh nhỏ +
-// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số) → dưới là
-// lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU, danh mục, nút mua).
-// Mobile: ảnh → breadcrumb → giá → tồn → thông số → sản phẩm cùng loại, và
-// thanh nút "Giỏ / Mua ngay" dính đáy.
+// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số, mô tả,
+// chính sách) → dưới là lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU,
+// danh mục, kho, nút mua).
+// Mobile: ảnh → breadcrumb → giá → tồn → thông số → mô tả → chính sách →
+// sản phẩm cùng loại, và thanh nút "Giỏ / Mua ngay" dính đáy.
 //
-// Còn thiếu vì api-spec chưa có nguồn dữ liệu (không dựng dữ liệu giả):
-// - Mô tả sản phẩm: `products` không có trường mô tả (§3.2).
+// Prototype vẽ thêm những gì không có nguồn dữ liệu nên chỗ này KHÔNG dựng,
+// thay vì hiện dòng trống cho giống bản mockup:
 // - Giá gốc / khuyến mãi / đánh giá / số lượng đã bán: `products` chỉ có một
-//   trường `price` và Firestore không có collection đánh giá, nên prototype
-//   vẽ sẵn nhưng MVP không có chỗ để lấy.
+//   trường `price` và Firestore không có collection đánh giá (§3.2).
+// - Bảo hành, đổi mới, đổi trả, xuất xứ: không có trường nào trong
+//   `settings/store` lẫn `products`. Chỉ phí giao (`delivery_fee_flat`) và địa
+//   chỉ kho đọc được.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/markdown.dart';
 import '../../core/theme.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
 import '../../models/product_spec.dart';
+import '../../models/store_settings.dart';
 import '../cart/cart_controller.dart';
+import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
 
@@ -50,6 +57,12 @@ class ProductDetailScreen extends ConsumerWidget {
     final stock = ref.watch(productStockProvider(productId));
     final isDesktop = MediaQuery.sizeOf(context).width >= _kDesktopBreakpoint;
 
+    // Thanh mua dựng ngoài `when` để lấy đúng model sản phẩm đang hiện —
+    // biến trong nhánh `data:` chỉ sống trong nhánh đó nên không dùng ở
+    // `bottomNavigationBar:` được.
+    final current = product.value;
+    final stockAvailable = stock.value?.stockAvailable ?? 0;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       body: product.when(
@@ -71,16 +84,16 @@ class ProductDetailScreen extends ConsumerWidget {
           }
           return _ProductBody(
             product: item,
-            stockAvailable: stock.value?.stockAvailable ?? 0,
+            stockAvailable: stockAvailable,
             isDesktop: isDesktop,
           );
         },
       ),
-      bottomNavigationBar: product.value == null
+      bottomNavigationBar: current == null
           ? null
           : _MobileBuyBar(
-              productId: productId,
-              inStock: (stock.value?.stockAvailable ?? 0) > 0,
+              product: current,
+              stockAvailable: stockAvailable,
               isDesktop: isDesktop,
             ),
     );
@@ -104,18 +117,29 @@ class _ProductBody extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
     final categoryName = _categoryName(categories, product.categoryId);
 
-    final related = ref.watch(
+    // Sản phẩm cùng nhóm đi qua listener riêng giới hạn số doc — không quét
+    // lại toàn catalog, vì mỗi sản phẩm mang ảnh base64 ~54 KB. Lỗi ở đây
+    // chỉ làm mất khối gợi ý, không được làm hỏng cả màn chi tiết nên bỏ
+    // trống thay vì ném ra.
+    final relatedAsync = ref.watch(
       relatedProductsProvider((
         categoryId: product.categoryId,
         excludeId: product.id,
         limit: 5,
       )),
     );
+    final related = relatedAsync.value ?? const <CatalogItem>[];
 
     final gallery = [
       _GalleryImage(product: product),
       ...related.take(4).map((i) => _GalleryImage(product: i.product)),
     ];
+
+    final galleryWidget = _Gallery(
+      gallery: gallery,
+      onAddToCart: () => _quickAddToCart(context, ref),
+      inStock: stockAvailable > 0,
+    );
 
     final info = _ProductInfo(
       product: product,
@@ -124,7 +148,9 @@ class _ProductBody extends ConsumerWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.only(top: 14, bottom: 40),
+      // `bottom: 0` vì `WebFooter` là con cuối cùng — chừa padding sẽ để
+      // lộ nền xám của trang bên dưới nền footer tối.
+      padding: const EdgeInsets.only(top: 14),
       children: [
         _Breadcrumb(
           categoryId: product.categoryId,
@@ -143,7 +169,7 @@ class _ProductBody extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Gallery(gallery: gallery),
+                      galleryWidget,
                       const SizedBox(height: 13),
                       _QuickCompare(
                         current: product,
@@ -164,7 +190,7 @@ class _ProductBody extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Gallery(gallery: gallery),
+                galleryWidget,
                 const SizedBox(height: 4),
                 info,
               ],
@@ -193,8 +219,42 @@ class _ProductBody extends ConsumerWidget {
                 )
               : _RelatedProducts(items: related.take(4).toList()),
         ),
+        if (isDesktop) const WebFooter(),
       ],
     );
+  }
+
+  /// Nút tròn 🛒 trên ảnh — thêm nhanh **1 đơn vị**, không qua bộ chọn số
+  /// lượng như nút "Thêm giỏ" trong panel.
+  ///
+  /// Không đọc `quantityProvider`: đó là lựa chọn của khách ở panel, còn ở đây
+  /// một cú bấm phải ra một sản phẩm. Vẫn chặn theo tồn (NFR-04) vì giỏ có
+  /// thể đã chứa sản phẩm này từ lần thêm trước, và tồn realtime có thể tụt
+  /// sau lúc khách đang xem.
+  void _quickAddToCart(BuildContext context, WidgetRef ref) {
+    final cart = ref.read(cartProvider);
+    final inCart = cart[product.id] ?? 0;
+    if (stockAvailable > 0 && inCart >= stockAvailable) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Trong giỏ đã đủ số lượng tồn của sản phẩm này.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      return;
+    }
+
+    ref.read(cartProvider.notifier).add(product.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm ${product.name} vào giỏ'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 }
 
@@ -251,11 +311,22 @@ class _Breadcrumb extends StatelessWidget {
   }
 }
 
-/// Ảnh vuông 1:1 + chip "Chính hãng" + nút yêu thích / thêm giỏ.
+/// Ảnh vuông 1:1 + chip "Chính hãng" + nút thêm giỏ.
+///
+/// Nút ♡ yêu thích đã bỏ: không có mục nào trong FR-01…FR-20 đòi tính năng
+/// lưu sản phẩm yêu thích, nên dựng thêm sẽ là nút giả trong báo cáo.
 class _Gallery extends StatelessWidget {
-  const _Gallery({required this.gallery});
+  const _Gallery({
+    required this.gallery,
+    required this.onAddToCart,
+    required this.inStock,
+  });
 
   final List<Widget> gallery;
+  final VoidCallback onAddToCart;
+
+  /// Hết hàng thì nút tròn xám và không bấm được.
+  final bool inStock;
 
   @override
   Widget build(BuildContext context) {
@@ -284,13 +355,10 @@ class _Gallery extends StatelessWidget {
                 Positioned(
                   bottom: 11,
                   right: 11,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      _RoundIconButton(icon: '♡', tooltip: 'Yêu thích'),
-                      SizedBox(width: 7),
-                      _RoundIconButton(icon: '🛒', tooltip: 'Thêm vào giỏ'),
-                    ],
+                  child: _RoundIconButton(
+                    icon: '🛒',
+                    tooltip: 'Thêm vào giỏ',
+                    onTap: inStock ? onAddToCart : null,
                   ),
                 ),
               ],
@@ -339,8 +407,9 @@ class _GalleryImage extends StatelessWidget {
   }
 }
 
-/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật.
-class _ProductInfo extends StatelessWidget {
+/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật → mô tả →
+/// chính sách cửa hàng.
+class _ProductInfo extends ConsumerWidget {
   const _ProductInfo({
     required this.product,
     required this.specs,
@@ -352,7 +421,10 @@ class _ProductInfo extends StatelessWidget {
   final int stockAvailable;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(storeSettingsProvider).value;
+    final policy = _StorePolicy.fromSettings(settings);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -389,9 +461,102 @@ class _ProductInfo extends StatelessWidget {
         ),
         const SizedBox(height: 15),
         _SpecTable(specs: specs),
+        // Mô tả và chính sách là hai khối theo prototype, nhưng bỏ trống
+        // hoàn toàn khi không có dữ liệu thật để điền — không dựng dòng trống
+        // chỉ để giống bản mockup.
+        if (product.description != null &&
+            product.description!.trim().isNotEmpty) ...[
+          const SizedBox(height: 11),
+          _Description(markdown: product.description!),
+        ],
+        if (policy.hasAnyRow) ...[
+          const SizedBox(height: 11),
+          _PolicySection(policy: policy),
+        ],
       ],
     );
   }
+}
+
+/// Khối mô tả sản phẩm — Markdown do seller nhập, sanitize trước khi render
+/// (rule nghiệp vụ của chính UC-03, đề tài §8.4.3).
+class _Description extends StatelessWidget {
+  const _Description({required this.markdown});
+
+  final String markdown;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Mô tả',
+      child: MarkdownBody(
+        data: sanitizeMarkdown(markdown),
+        softLineBreak: true,
+        selectable: true,
+        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+          p: const TextStyle(
+            fontSize: 13.5,
+            height: 1.55,
+            color: AppColors.ink2,
+          ),
+          tableBorder: TableBorder.all(color: AppColors.line2),
+        ),
+      ),
+    );
+  }
+}
+
+/// Khối chính sách — chỉ những dòng có dữ liệu thật từ `settings/store`
+/// (CW.pd "Khuyến mãi & bảo hành" / CM.pd "Khuyến mãi" + "Chính sách").
+class _PolicySection extends StatelessWidget {
+  const _PolicySection({required this.policy});
+
+  final _StorePolicy policy;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Chính sách',
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(
+        children: [
+          if (policy.warehouse != null)
+            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+          if (policy.deliveryFee != null)
+            _KeyValueRow(label: 'Phí giao', value: policy.deliveryFee!),
+        ],
+      ),
+    );
+  }
+}
+
+/// Các dòng chính sách đọc được từ `settings/store`. `settings/store` không có
+/// Rules validate nên doc có thể chỉnh tay qua Console — chỉ nhận trường nào
+/// đọc được giá trị thật, còn lại để null và bỏ luôn dòng đó.
+class _StorePolicy {
+  const _StorePolicy({this.warehouse, this.deliveryFee, this.updatedAt});
+
+  factory _StorePolicy.fromSettings(StoreSettings? store) {
+    if (store == null) return const _StorePolicy();
+
+    return _StorePolicy(
+      warehouse: store.hasWarehouse ? store.address : null,
+      deliveryFee: store.deliveryFeeFlat > 0
+          ? formatPrice(store.deliveryFeeFlat)
+          : null,
+      updatedAt: store.updatedAt == null
+          ? null
+          : formatDateTime(store.updatedAt!),
+    );
+  }
+
+  final String? warehouse;
+  final String? deliveryFee;
+  final String? updatedAt;
+
+  /// Còn dòng nào cho khối chính sách không. `updatedAt` hiện ở panel phải
+  /// của bản web nên không tính vào đây.
+  bool get hasAnyRow => warehouse != null || deliveryFee != null;
 }
 
 /// Bảng thông số kỹ thuật từ subcollection `products/{id}/specs`.
@@ -599,6 +764,34 @@ class _RelatedProducts extends ConsumerWidget {
   }
 }
 
+/// Thêm số lượng đang chọn ở bộ chọn vào giỏ — dùng chung cho nút trong
+/// panel phải (web) và thanh dính đáy (mobile) để hai bề mặt không lệch.
+///
+/// Chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt sau lúc
+/// khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
+/// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
+/// lượng vượt tồn — vi phạm NFR-04.
+void _addSelectedToCart(
+  BuildContext context,
+  WidgetRef ref, {
+  required Product product,
+  required int stockAvailable,
+}) {
+  final requested = ref.read(quantityProvider(product.id));
+  final quantity = stockAvailable > 0 && requested > stockAvailable
+      ? stockAvailable
+      : requested;
+  ref.read(cartProvider.notifier).setQuantity(product.id, quantity);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+}
+
 /// Panel dính bên phải: SKU, danh mục, chọn số lượng, Thêm giỏ / Mua ngay.
 class _BuyPanel extends ConsumerWidget {
   const _BuyPanel({
@@ -613,6 +806,10 @@ class _BuyPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final policy = _StorePolicy.fromSettings(
+      ref.watch(storeSettingsProvider).value,
+    );
+
     return _Section(
       title: null,
       child: Column(
@@ -620,6 +817,13 @@ class _BuyPanel extends ConsumerWidget {
         children: [
           _KeyValueRow(label: 'SKU', value: product.sku, mono: true),
           _KeyValueRow(label: 'Danh mục', value: categoryName ?? '—'),
+          // CW.pd đặt Kho / Xuất xứ / Cập nhật ở panel phải. "Xuất xứ" không
+          // có trường nào trong `settings/store` lẫn `products` nên bỏ hẳn
+          // dòng đó chứ không hiện ô trống.
+          if (policy.warehouse != null)
+            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+          if (policy.updatedAt != null)
+            _KeyValueRow(label: 'Cập nhật', value: policy.updatedAt!),
           const SizedBox(height: 4),
           _QuantityPicker(productId: product.id, max: stockAvailable),
           const SizedBox(height: 4),
@@ -628,7 +832,12 @@ class _BuyPanel extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   onPressed: stockAvailable > 0
-                      ? () => _addToCart(context, ref)
+                      ? () => _addSelectedToCart(
+                            context,
+                            ref,
+                            product: product,
+                            stockAvailable: stockAvailable,
+                          )
                       : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.brand600,
@@ -649,7 +858,12 @@ class _BuyPanel extends ConsumerWidget {
                 child: FilledButton(
                   onPressed: stockAvailable > 0
                       ? () {
-                          _addToCart(context, ref);
+                          _addSelectedToCart(
+                            context,
+                            ref,
+                            product: product,
+                            stockAvailable: stockAvailable,
+                          );
                           context.push('/checkout');
                         }
                       : null,
@@ -665,52 +879,9 @@ class _BuyPanel extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Text('♡'),
-                  label: const Text('Yêu thích'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push('/chat'),
-                  icon: const Text('💬'),
-                  label: const Text('Hỏi'),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
-  }
-
-  /// Thêm vào giỏ rồi báo bằng SnackBar — giỏ hiện nằm trong bộ nhớ (UC-05).
-  ///
-  /// Số lượng bị chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt
-  /// sau lúc khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
-  /// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
-  /// lượng vượt tồn — vi phạm NFR-04.
-  void _addToCart(BuildContext context, WidgetRef ref) {
-    final requested = ref.read(quantityProvider(product.id));
-    final quantity = stockAvailable > 0 && requested > stockAvailable
-        ? stockAvailable
-        : requested;
-    final cart = ref.read(cartProvider.notifier);
-    cart.setQuantity(product.id, quantity);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
   }
 }
 
@@ -807,18 +978,20 @@ class _StepButton extends StatelessWidget {
 /// panel phải nên không hiện.
 class _MobileBuyBar extends ConsumerWidget {
   const _MobileBuyBar({
-    required this.productId,
-    required this.inStock,
+    required this.product,
+    required this.stockAvailable,
     required this.isDesktop,
   });
 
-  final String productId;
-  final bool inStock;
+  final Product product;
+  final int stockAvailable;
   final bool isDesktop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isDesktop) return const SizedBox.shrink();
+
+    final inStock = stockAvailable > 0;
 
     return SafeArea(
       top: false,
@@ -833,7 +1006,12 @@ class _MobileBuyBar extends ConsumerWidget {
             Expanded(
               child: OutlinedButton(
                 onPressed: inStock
-                    ? () => ref.read(cartProvider.notifier).add(productId)
+                    ? () => _addSelectedToCart(
+                          context,
+                          ref,
+                          product: product,
+                          stockAvailable: stockAvailable,
+                        )
                     : null,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.brand600,
@@ -848,7 +1026,12 @@ class _MobileBuyBar extends ConsumerWidget {
               child: FilledButton(
                 onPressed: inStock
                     ? () {
-                        ref.read(cartProvider.notifier).add(productId);
+                        _addSelectedToCart(
+                          context,
+                          ref,
+                          product: product,
+                          stockAvailable: stockAvailable,
+                        );
                         context.push('/checkout');
                       }
                     : null,
@@ -985,26 +1168,42 @@ class _Chip extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({required this.icon, required this.tooltip});
+  const _RoundIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   final String icon;
   final String tooltip;
 
+  /// Null thì nút xám và không bấm được — dùng khi hết hàng.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(
-          side: BorderSide(color: AppColors.line),
+        color: enabled ? Colors.white : const Color(0xFFE2E8F0),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: enabled ? AppColors.line : AppColors.line2,
+          ),
         ),
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () {},
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(9),
-            child: Text(icon, style: const TextStyle(fontSize: 16)),
+            child: Text(
+              icon,
+              style: TextStyle(
+                fontSize: 16,
+                color: enabled ? null : AppColors.ink4,
+              ),
+            ),
           ),
         ),
       ),

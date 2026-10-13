@@ -4,6 +4,9 @@
 // Schema Firestore chỉ có collection `categories` phẳng — menu 2 cấp của
 // prototype (11 danh mục → 62 danh mục con) chưa có dữ liệu tương ứng nên
 // hiện danh sách 1 cấp.
+//
+// Mục "Trợ lý mua sắm" đã bỏ vì `/chat` còn stub — chatbot là FR-09 thuộc
+// GĐ4, mở lại cùng đợt với ChatFab.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,14 +102,6 @@ class CategoryDrawer extends ConsumerWidget {
                   )
                 ],
             const Divider(),
-            ListTile(
-              leading: const Icon(Icons.smart_toy_outlined),
-              title: const Text('Trợ lý mua sắm'),
-              onTap: () {
-                Navigator.pop(context);
-                context.push('/chat');
-              },
-            ),
             ListTile(
               leading: const Icon(Icons.receipt_long_outlined),
               title: const Text('Đơn hàng của tôi'),
