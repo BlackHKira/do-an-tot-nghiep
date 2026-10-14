@@ -87,14 +87,8 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
         key: const ValueKey('RegisterForm'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Nút quay lại đăng nhập (prototype CW.reg). Trước đây Row này có
-          // thêm nút chatbot bên phải.
-          _outlineButton(
-            label: '← Quay lại đăng nhập',
-            onPressed: () =>
-                ref.read(isLoginProvider.notifier).state = true,
-          ),
-          const SizedBox(height: 13),
+          // Không có nút quay lại: prototype CW.reg cũng không có. Liên kết
+          // "Đã có tài khoản? Đăng nhập" cuối form là đường quay lại.
           Text(
             'Tạo tài khoản',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -359,22 +353,4 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
       errorStyle: const TextStyle(fontSize: 12),
     );
   }
-}
-
-Widget _outlineButton({
-  required String label,
-  required VoidCallback onPressed,
-}) {
-  return OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      foregroundColor: const Color(0xFF0F172A),
-      minimumSize: const Size.fromHeight(44),
-      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(11),
-      ),
-    ),
-    child: Text(label, style: const TextStyle(fontSize: 14.5)),
-  );
 }
