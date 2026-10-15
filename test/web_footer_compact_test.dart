@@ -115,8 +115,7 @@ void main() {
   });
 
   group('ScreenWithFooter bọc màn ngắn', () {
-    testWidgets('màn stub có footer ở web và không có ở mobile',
-        (tester) async {
+    testWidgets('màn stub có footer ở cả web lẫn mobile', (tester) async {
       for (final size in <Size>[_desktop, const Size(420, 900)]) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
@@ -129,14 +128,47 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final isDesktop = size.width >= 900;
+        // Trước đây mobile bỏ hẳn footer (`if (!isDesktop) return _content;`)
+        // vì prototype `CM.*` không vẽ. Nay khách phải có đường tới chính
+        // sách / liên hệ ở mọi bề rộng.
         expect(
           find.byType(WebFooter),
-          isDesktop ? findsOneWidget : findsNothing,
-          reason: 'web $size có footer, mobile không',
+          findsOneWidget,
+          reason: '$size phải có footer',
         );
         expect(find.text('Giỏ hàng — chưa dựng (bước 4)'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('footer rất hẹp thì xuống 1 cột, không tràn', (tester) async {
+      // Dưới 560px: 4 khối xếp dọc. Nếu vẫn chia 2×2 thì mỗi cột chỉ
+      // ~180px ở khung 400px và chữ vỡ dòng.
+      for (final width in [320.0, 400.0, 559.0]) {
+        tester.view.physicalSize = Size(width, 2600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: Scaffold(body: CartScreen())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final footer = tester.getRect(find.byType(WebFooter));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'footer không được tràn ở rộng $width',
+        );
+
+        // 4 khối xếp dọc: "Về DHHShop" nằm dưới khối logo, không cùng hàng.
+        final about = tester.getRect(find.text('Về DHHShop'));
+        final links = tester.getRect(find.text('Hỗ trợ khách hàng'));
+        expect(about.top, greaterThan(footer.top));
+        expect(links.top, greaterThan(about.top), reason: 'rộng $width xếp dọc');
+        expect(links.left, closeTo(about.left, 1));
       }
     });
 

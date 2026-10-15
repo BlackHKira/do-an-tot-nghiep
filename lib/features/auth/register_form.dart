@@ -28,6 +28,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
   final _regPhoneController = TextEditingController();
   final _regEmailController = TextEditingController();
   final _regPasswordController = TextEditingController();
+  final _regConfirmController = TextEditingController();
   bool _obscureRegPwd = true;
   String _gender = 'Nam';
   bool _agreedTerms = true;
@@ -41,6 +42,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
     _regPhoneController.dispose();
     _regEmailController.dispose();
     _regPasswordController.dispose();
+    _regConfirmController.dispose();
     super.dispose();
   }
 
@@ -58,6 +60,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
           phone: _regPhoneController.text,
           email: _regEmailController.text,
           password: _regPasswordController.text,
+          gender: _gender,
         );
     ref.read(authLoadingProvider.notifier).state = false;
     if (!mounted) return;
@@ -204,6 +207,33 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
                 return 'Vui lòng nhập mật khẩu';
               }
               if (value.length < 8) return 'Mật khẩu tối thiểu 8 ký tự';
+              return null;
+            },
+          ),
+          const SizedBox(height: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _fieldLabel('Xác nhận mật khẩu'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _regConfirmController,
+            obscureText: _obscureRegPwd,
+            decoration: _inputDecoration('').copyWith(
+              hintText: 'Nhập lại mật khẩu',
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureRegPwd ? Icons.visibility_off : Icons.visibility,
+                  color: _inkMuted,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureRegPwd = !_obscureRegPwd),
+              ),
+            ),
+            validator: (value) {
+              if (value != _regPasswordController.text) {
+                return 'Hai mật khẩu không khớp.';
+              }
               return null;
             },
           ),

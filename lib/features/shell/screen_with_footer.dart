@@ -13,9 +13,6 @@ import 'package:flutter/material.dart';
 
 import 'web_footer.dart';
 
-/// Khung nhìn web — khớp ngưỡng của `CustomerShell` và prototype.
-const _kDesktopWidth = 900.0;
-
 class ScreenWithFooter extends StatelessWidget {
   const ScreenWithFooter({
     required this.child,
@@ -32,11 +29,9 @@ class ScreenWithFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.sizeOf(context).width >= _kDesktopWidth;
-
-    // Mobile không vẽ footer — các màn `CM.*` của prototype cũng vậy.
-    if (!isDesktop) return _content;
-
+    // Mobile cũng vẽ footer. Trước đây `if (!isDesktop) return _content;` bỏ
+    // hẳn footer ở mobile theo đúng prototype, nhưng khách không có đường tới
+    // chính sách / liên hệ. `WebFooter` tự xuống 1 cột dưới 560px.
     return SingleChildScrollView(
       child: Column(
         children: [

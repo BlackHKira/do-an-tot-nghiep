@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
 import '../features/auth/auth_screen.dart';
+import '../features/auth/reset_password_screen.dart';
 import '../features/cart/cart_screen.dart';
 import '../features/cart/checkout_screen.dart';
 import '../features/cart/order_success_screen.dart';
@@ -47,6 +48,17 @@ final routeGuardStreamProvider = Provider<Stream<RouteGuardDecision>>((ref) {
         .map((doc) => RouteGuardDecision.signedIn(
               UserProfile.fromFirestore(user.uid, doc.data() ?? {}).role,
             ));
+  })
+      // `snapshots()` phát lỗi (mất mạng, chặn quyền, hết quota) thì
+      // `asyncExpand` truyền lỗi lên và stream guard CHẾT VĨNH VIỄN — không còn
+      // redirect nữa mà không có báo lỗi gì, đúng triệu chứng "bấm Đăng nhập
+      // không có sự kiện". `handleError` nuốt lỗi, giữ nguyên quyết định cũ;
+      // `authStateChanges()` vẫn sống nên lần emit sau tự hồi.
+      .handleError((Object error) {
+    assert(() {
+      debugPrint('routeGuard: lỗi khi đọc users/: $error');
+      return true;
+    }());
   });
 });
 
@@ -77,10 +89,35 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRouterRefreshStream(ref.watch(routeGuardStreamProvider));
   ref.onDispose(refresh.dispose);
 
+  // Link đặt lại mật khẩu từ email đến ở dạng
+  // `https://site/?oobCode=XXX&mode=resetPassword&apiKey=...`. App KHÔNG bật
+  // `usePathUrlStrategy` nên nó dùng hash routing: go_router chỉ thấy vị trí
+  // `/`, còn `oobCode` nằm ở query thật của URL. Vì vậy phải tự bắt, nếu không
+  // bấm link sẽ chỉ ra trang chủ.
+  //
+  // Chỉ đọc một lần lúc khởi động: ngay sau lần điều hướng đầu tiên, go_router
+  // đưa cả path lẫn query vào phần hash, nên `Uri.base.queryParameters` trống.
+  final urlOobCode =
+      kIsWeb ? Uri.base.queryParameters['oobCode'] : null;
+  final resetLink =
+      (urlOobCode == null || urlOobCode.isEmpty) ? null : urlOobCode;
+
+  // Cờ chặn bắt lại: nếu không, mỗi lần khách bấm "Về trang đăng nhập" ở màn
+  // đặt lại mật khẩu lại bị ném ngược về `/reset-password` — vì `resetLink` vẫn
+  // còn giá trị trong closure.
+  var resetLinkHandled = false;
+
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
     redirect: (context, state) {
+      if (!resetLinkHandled &&
+          resetLink != null &&
+          state.matchedLocation != '/reset-password') {
+        resetLinkHandled = true;
+        return '/reset-password?oobCode=${Uri.encodeQueryComponent(resetLink)}';
+      }
+
       final decision = ref.read(routeGuardProvider).value ??
           const RouteGuardDecision.unknown();
       return policy.redirect(
@@ -92,6 +129,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (context, state) => const AuthScreen(),
+      ),
+      // Ngoài `ShellRoute`: đây là màn xác thực, không có header/footer cửa
+      // hàng — cùng cách `/login` được bố trí.
+      GoRoute(
+        path: '/reset-password',
+        builder: (context, state) => ResetPasswordScreen(
+          oobCode: state.uri.queryParameters['oobCode'] ?? resetLink,
+        ),
       ),
       ShellRoute(
         builder: (context, state, child) => CustomerShell(child: child),

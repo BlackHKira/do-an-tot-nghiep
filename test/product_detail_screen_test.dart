@@ -37,6 +37,7 @@ Future<List<Uri>> pumpScreen(
   String? description,
   Map<String, dynamic>? storeData,
   bool desktop = true,
+  Size? size,
 }) async {
   final navigations = <Uri>[];
   final router = GoRouter(
@@ -65,8 +66,10 @@ Future<List<Uri>> pumpScreen(
   addTearDown(router.dispose);
 
   // Mặc định surface của test là 800px — dưới ngưỡng 900 nên chỉ dựng bố cục
-  // mobile, thiếu panel phải. Ép khung desktop để thấy đủ các khối.
-  tester.view.physicalSize = Size(desktop ? 1400 : 800, desktop ? 1000 : 1600);
+  // mobile, thiếu panel phải. Ép khung desktop để thấy đủ các khối. `size`
+  // để dựng đúng bề rộng điện thoại khi cần kiểm tra bố cục hẹp.
+  tester.view.physicalSize =
+      size ?? Size(desktop ? 1400 : 800, desktop ? 1000 : 1600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -331,7 +334,69 @@ void main() {
       // ListView nên chỉ widget nào nằm trong khung nhìn mới dựng.
       expect(find.text('Mô tả'), findsOneWidget);
       expect(find.text('Chính sách'), findsOneWidget);
-      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsOneWidget);
+      // Mobile giờ cũng vẽ footer, và cột "Thông tin cửa hàng" trong footer
+      // hiện cùng địa chỉ — nên có tối thiểu một chỗ, không phải đúng một.
+      expect(find.text('Kho Cầu Giấy · Hà Nội'), findsWidgets);
+    });
+
+    testWidgets('thanh mua mobile: nút giỏ không bị bóp thành cột dọc',
+        (tester) async {
+      // Tỉ lệ 1:7 khiến nút giỏ chỉ còn ~45px ở khung 400px, chữ "🛒 Giỏ" vỡ
+      // một chữ mỗi dòng. Nay là 5:7 (= 1 : 1.4) như prototype mobile.
+      await pumpScreen(
+        tester,
+        stockAvailable: 9,
+        desktop: false,
+        size: const Size(400, 900),
+      );
+
+      final cart = tester.getRect(find.widgetWithText(OutlinedButton, '🛒 Giỏ'));
+      final buy = tester.getRect(find.widgetWithText(FilledButton, 'Mua ngay'));
+
+      // Đủ rộng để chữ nằm ngang, và không nhỏ hơn một nửa nút mua.
+      expect(cart.width, greaterThan(80));
+      expect(cart.width, greaterThan(buy.width / 2));
+      expect(cart.height, greaterThanOrEqualTo(44));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dải sản phẩm cùng nhóm không làm sập màn', (tester) async {
+      // `_RelatedProducts` đặt thẻ trong `Wrap`, mà `Wrap` cho con chiều cao
+      // vô hạn. `ProductCard` có `Expanded` cho ảnh nên assert: "children have
+      // non-zero flex but incoming height constraints are unbounded" → sập màn.
+      // Không test nào trước đó truyền `related`, nên lỗi này không ai thấy.
+      final others = <CatalogItem>[
+        for (final id in ['x', 'y', 'z'])
+          CatalogItem(
+            product: Product(
+              id: id,
+              name: 'Sản phẩm $id',
+              sku: 'SKU-$id',
+              price: 1000000,
+              categoryId: 'dien-thoai',
+              isAvailable: true,
+            ),
+            stock: InventoryStock(
+              productId: id,
+              stockOnHand: 5,
+              stockAvailable: 5,
+            ),
+          ),
+      ];
+
+      // Khung phải cao để `ListView` dựng tới cuối — dải sản phẩm cùng nhóm
+      // nằm sau khối mô tả và chính sách.
+      for (final size in [const Size(1400, 3000), const Size(400, 3000)]) {
+        await pumpScreen(tester, stockAvailable: 9, size: size, related: others);
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'dải sản phẩm cùng nhóm phải vẽ được ở $size',
+        );
+        expect(find.text('Sản phẩm cùng nhóm'), findsOneWidget);
+        expect(find.text('Sản phẩm x'), findsAtLeastNWidgets(1));
+      }
     });
 
     // ─── Mô tả sản phẩm ────────────────────────────────────────────────────

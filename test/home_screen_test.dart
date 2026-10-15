@@ -7,6 +7,7 @@ import 'package:do_an_tot_nghiem/features/cart/cart_controller.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/catalog/home_screen.dart';
 import 'package:do_an_tot_nghiem/features/catalog/widgets/product_card.dart';
+import 'package:do_an_tot_nghiem/features/shell/web_footer.dart';
 import 'package:do_an_tot_nghiem/models/catalog_item.dart';
 import 'package:do_an_tot_nghiem/models/category.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
@@ -65,6 +66,7 @@ Future<void> pumpHome(
   List<Product> showcase = const [],
   bool categoriesError = false,
   bool showcaseError = false,
+  Size size = const Size(1400, 2400),
 }) async {
   final router = GoRouter(
     initialLocation: '/',
@@ -77,7 +79,9 @@ Future<void> pumpHome(
 
   // Mặc định test là 800×600: dải danh mục nằm sau banner + trust row + CTA
   // nên nằm ngoài khung nhìn, ListView không dựng và mọi finder đều rỗng.
-  tester.view.physicalSize = const Size(1400, 2400);
+  // 1400×2400 cũng là bề rộng mà `home_screen.dart` chuyển sang 4 cột, nên
+  // nhánh 2 cột của mobile không được phủ — xem test bên dưới.
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -202,6 +206,89 @@ void main() {
       expect(navigations, hasLength(1));
       expect(navigations.single.queryParameters['cat'], 'dien-thoai');
     });
+  });
+
+  group('Trang chủ kéo xuống có footer', () {
+    // Footer từng bị chặn ở mobile (`width >= 900`) theo đúng prototype, nên
+    // khách cuộn hết trang chỉ thấy dải cam kết rồi hết — không có đường tới
+    // chính sách / liên hệ. Nay mọi bề rộng đều có.
+    for (final width in [400.0, 1919.0]) {
+      testWidgets('rộng $width có footer', (tester) async {
+        await pumpHome(tester, size: Size(width, 2400));
+
+        expect(
+          find.byType(WebFooter),
+          findsOneWidget,
+          reason: 'trang chủ phải có footer ở rộng $width',
+        );
+        expect(find.text('Về DHHShop'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Hàng cam kết không tràn', () {
+    // `_TrustRow` từng là `GridView.count` + `childAspectRatio`, ép chiều cao
+    // ô theo công thức. Ở bề rộng mobile lưới rộng đúng khung nên `columns = 2`,
+    // ô cao 81px trong khi nội dung 3 khối xếp dọc nhiều hơn → RenderFlex tràn,
+    // hiện sọc vàng đen. Bề rộng >= 1000px thì 4 cột, ô cao ~206px nên không
+    // lộ — vì thế toàn bộ test cũ chạy ở 1400px đều không bắt được.
+    for (final width in [320.0, 400.0, 500.0, 900.0]) {
+      testWidgets('rộng $width không tràn', (tester) async {
+        await pumpHome(tester, size: Size(width, 645));
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'hàng cam kết phải cao theo nội dung, không tràn ở '
+              'bề rộng $width',
+        );
+      });
+    }
+  });
+
+  group('Thẻ sản phẩm không tràn', () {
+    // Sàn bề rộng thẻ là 160px (`product_detail_screen.dart`) nên phần chứa
+    // chỉ còn ~138px, trong khi chip (~76px) + nút "Thêm vào giỏ" (~91px) cần
+    // ~167px. Trước đây hàng đó là `Row` trần nên tràn sang phải, hiện sọc
+    // vàng đen ở cả dải trang chủ lẫn dải "Sản phẩm cùng nhóm".
+    // Dựng thẳng thay vì cả trang chủ: `_AccountCallToAction` có một `Row`
+    // riêng cũng dễ tràn ở bề rộng hẹp, tràn ở đó sẽ che mất kết quả.
+    for (final width in [160.0, 193.0, 240.0]) {
+      testWidgets('thẻ rộng $width không tràn', (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: width,
+                    height: 300,
+                    child: ProductCard(
+                      item: _item(
+                        _product('a', 'dien-thoai', image: _tinyImage),
+                        12,
+                      ),
+                      width: width,
+                      onTap: () {},
+                      onAddToCart: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'hàng chip + nút không tràn ở thẻ rộng $width',
+        );
+        expect(find.textContaining('Thêm vào giỏ'), findsOneWidget);
+      });
+    }
   });
 
   group('ProductImage nạp ảnh riêng', () {

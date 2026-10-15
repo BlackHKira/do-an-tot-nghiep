@@ -219,7 +219,9 @@ class _ProductBody extends ConsumerWidget {
                 )
               : _RelatedProducts(items: related.take(4).toList()),
         ),
-        if (isDesktop) const WebFooter(),
+        // Mobile cũng có footer — xem `home_screen.dart` để biết lý do bỏ
+        // chặn `isDesktop`.
+        const WebFooter(),
       ],
     );
   }
@@ -747,14 +749,23 @@ class _RelatedProducts extends ConsumerWidget {
             runSpacing: 13,
             children: [
               for (final item in items)
-                ProductCard(
-                  item: item,
-                  width: cardWidth < 160 ? 160 : cardWidth,
-                  onTap: () => context.push(
-                    '/product/${Uri.encodeComponent(item.product.id)}',
+                // `ProductCard` có `Expanded` cho ảnh nên bắt buộc chiều cao
+                // hữu hạn. `Wrap` cho con chiều cao vô hạn → RenderFlex assert
+                // "children have non-zero flex but incoming height constraints
+                // are unbounded", làm sập màn chi tiết. Dải carousel trang
+                // chủ đã bọc `SizedBox(height: 300)` từ trước, ở đây thì
+                // quên nên lỗi mới lộ khi bấm vào một sản phẩm.
+                SizedBox(
+                  height: 300,
+                  child: ProductCard(
+                    item: item,
+                    width: cardWidth < 160 ? 160 : cardWidth,
+                    onTap: () => context.push(
+                      '/product/${Uri.encodeComponent(item.product.id)}',
+                    ),
+                    onAddToCart: () =>
+                        ref.read(cartProvider.notifier).add(item.product.id),
                   ),
-                  onAddToCart: () =>
-                      ref.read(cartProvider.notifier).add(item.product.id),
                 ),
             ],
           );
@@ -1003,7 +1014,11 @@ class _MobileBuyBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
+            // Tỉ lệ 5:7 (= 1 : 1.4) theo prototype mobile `20-customer-mobile.js`
+            // dòng 207. Trước đây là 1:7 nên nút giỏ chỉ còn ~45px ở khung
+            // 400px, chữ "🛒 Giỏ" vỡ thành cột dọc một chữ mỗi dòng.
             Expanded(
+              flex: 5,
               child: OutlinedButton(
                 onPressed: inStock
                     ? () => _addSelectedToCart(
@@ -1017,7 +1032,11 @@ class _MobileBuyBar extends ConsumerWidget {
                   foregroundColor: AppColors.brand600,
                   minimumSize: const Size(0, 44),
                 ),
-                child: const Text('🛒 Giỏ'),
+                child: const Text(
+                  '🛒 Giỏ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(width: 9),
@@ -1038,7 +1057,11 @@ class _MobileBuyBar extends ConsumerWidget {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 44),
                 ),
-                child: const Text('Mua ngay'),
+                child: const Text(
+                  'Mua ngay',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],

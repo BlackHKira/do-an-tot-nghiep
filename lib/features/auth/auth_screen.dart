@@ -129,7 +129,11 @@ class _BrandPanel extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
-                  width: constraints.maxWidth - gutter.horizontal,
+                  // `LayoutBuilder` đã nằm BÊN TRONG `Padding(gutter)` ở trên,
+                  // nên `constraints.maxWidth` ĐÃ trừ sẵn `gutter.horizontal`.
+                  // Trừ thêm `gutter.horizontal` nữa là hẹp hơn 88px so với khả
+                  // dụng, chữ bị co lại oan ở khung hẹp. Chỉ cần dùng nguyên.
+                  width: constraints.maxWidth,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
