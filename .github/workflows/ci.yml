@@ -74,6 +74,7 @@ jobs:
   client:
     name: Flutter — analyze / test / build web
     runs-on: ubuntu-latest
+    environment: env
     # Flutter project nằm ở root repo (không có thư mục con client/)
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +96,9 @@ jobs:
 
       # Chỉ verify build được — bản deploy do job CD làm.
       - name: flutter build web
-        run: flutter build web --release
+        run: |
+          flutter build web --release \
+            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}"
 
       # Đẩy bản build lên artifact để CD lấy đúng thứ CI vừa test,
       # khỏi build lại lần nữa (pattern IMAGE_TAG của ví dụ f2c).

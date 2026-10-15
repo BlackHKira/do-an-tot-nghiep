@@ -1,0 +1,18 @@
+{
+  "name": "do-an-tot-nghiep",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dữ liệu mẫu + script seed Firestore cho ứng dụng DHHShop.",
+  "scripts": {
+    "seed": "node scripts/seed.mjs",
+    "test:rules:emulator": "firebase emulators:exec --only firestore \"node --test tests/firestore.rules.test.mjs\""
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.2",
+    "firebase": "^10.12.0"
+  }
+}

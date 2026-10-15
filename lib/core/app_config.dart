@@ -25,3 +25,17 @@ const String resetContinueUrl = String.fromEnvironment(
   'RESET_CONTINUE_URL',
   defaultValue: 'https://hddshop-bea07.web.app/',
 );
+
+/// Key Gemini để Chatbot sinh câu trả lời. Truyền bằng `--dart-define`:
+/// ```powershell
+/// flutter run --dart-define=GEMINI_API_KEY=xxxx
+/// ```
+/// Rỗng thì Chatbot fallback rule-based, không gọi LLM — vẫn trả lời được
+/// nhưng không đủ "thông minh" (xem GĐ3.1).
+const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
+
+/// Model Gemini dùng khi Chatbot gọi LLM.
+const String geminiModel = String.fromEnvironment(
+  'GEMINI_MODEL',
+  defaultValue: 'gemini-2.0-flash',
+);
