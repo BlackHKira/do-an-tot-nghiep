@@ -1,14 +1,23 @@
 name: CD
 
-# CD không tự chạy khi có commit nữa.
-# Nó chờ workflow CI kết thúc, rồi mới chạy nếu CI xanh — đúng pattern
-# "CI chạy xong hết rồi CD mới chạy" (needs / when: on_success của ví dụ
-# f2c-ecommerce → k8s-cicd).
+# CD chỉ chạy khi BẤM TAY trên UI — không tự động khi push.
+# Vì vậy production không bao giờ lên một bản chưa muốn.
+#
+# Thứ tự phải làm mỗi lần release:
+#   1. Chạy CI trên branch để chắc test xanh (CI vẫn tự động theo push)
+#   2. Merge lên main
+#   3. Actions → CD → Run workflow → chọn branch `main` → Run
+#
+# CD TỰ BUILD thay vì tải artifact từ CI: bấm tay thì không có
+# `workflow_run.id` để `download-artifact` tải bản CI vừa build, nên
+# build lại ở đây cho khớp luôn commit đang deploy.
 on:
-  workflow_run:
-    workflows: ["CI"]   # phải khớp `name: CI` trong ci.yml
-    types: [completed]
-    branches: [main]    # CI trên branch phụ không kích hoạt CD
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch sẽ deploy lên production
+        required: true
+        default: main
 
 # Không hủy deploy đang chạy — tránh production nửa vời.
 concurrency:
@@ -16,46 +25,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ─── Deploy lên Firebase Hosting + Rules + Indexes ─────────────────────────
   deploy:
-    name: Deploy lên Firebase Hosting (production)
+    name: Build và deploy lên Firebase Hosting
     runs-on: ubuntu-latest
-    # Chỉ chạy khi CI thành công. CI đỏ hoặc bị huỷ thì CD bỏ qua.
-    if: github.event.workflow_run.conclusion == 'success'
-    permissions:
-      contents: read
-      actions: read   # bắt buộc: tải artifact của workflow run khác
-      id-token: write
+    # Mọi job trong .github/workflows/ phải khai báo environment để được
+    # đọc secrets/variables (AGENTS.md — GitHub Actions & CI/CD).
     environment: env
 
     steps:
-      # Checkout đúng commit CI đã test. Không dùng github.sha ở đây vì
-      # CD do workflow khác kích hoạt — github.sha sẽ trỏ commit mới nhất.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.inputs.branch }}
 
-      # Deploy đúng bản CI vừa build và test, khỏi build lại lần nữa.
-      - uses: actions/download-artifact@v4
+      - uses: subosito/flutter-action@v2
         with:
-          name: web-build
-          path: build/web
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
+
+      - name: flutter build web
+        run: flutter build web --release
 
       - name: Cài firebase-tools
         run: npm install -g firebase-tools
 
-      # Rules và indexes KHÔNG deploy từ CI: service account deploy không có
+      # Rules và indexes KHÔNG deploy từ đây: service account deploy không có
       # quyền Service Usage trên project hddshop-bea07 nên firebase-tools
       # dừng ngay ở bước kiểm tra API (403), làm hỏng cả lượt deploy hosting.
       # Khi firestore.rules hoặc firestore.indexes.json đổi, deploy tay:
       #   firebase deploy --only firestore:rules,firestore:indexes
-      - name: Deploy
+      - name: Deploy hosting
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
