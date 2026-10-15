@@ -21,34 +21,57 @@ class WebTopBar extends ConsumerWidget {
     return Container(
       color: const Color(0xFF0F172A),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 17,
-        runSpacing: 4,
+      child: Row(
         children: [
-          _TopLink(label: 'Bán hàng trực tuyến', onTap: () => context.go('/category')),
-          _TopLink(label: 'Chính sách bảo hành', onTap: () {}),
-          _TopLink(label: 'Đổi trả 7 ngày', onTap: () {}),
-          _TopLink(label: 'Hướng dẫn thanh toán', onTap: () {}),
-          _TopLink(label: 'Tra cứu đơn hàng', onTap: () => context.go('/orders')),
-          _TopLink(label: 'Liên hệ', onTap: () {}),
-          // Nhóm tài khoản, đẩy sang phải.
-          _TopLink(
-            label: 'Tài khoản',
-            emphasize: true,
-            onTap: () => context.push('/account'),
-          ),
-          if (isLoggedIn)
-            _TopLink(
-              label: 'Đăng xuất',
-              onTap: () => ref.read(firebaseAuthProvider).signOut(),
-            )
-          else
-            _TopLink(
-              label: 'Đăng nhập',
-              emphasize: true,
-              onTap: () => context.push('/login'),
+          // 6 link chính sách: `Expanded` + `Wrap` bên trong để khi khung hẹp
+          // chúng tự xuống dòng mà nhóm tài khoản vẫn sát mép phải.
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.start,
+              spacing: 17,
+              runSpacing: 4,
+              children: [
+                _TopLink(
+                  label: 'Bán hàng trực tuyến',
+                  onTap: () => context.go('/category'),
+                ),
+                _TopLink(label: 'Chính sách bảo hành', onTap: () {}),
+                _TopLink(label: 'Đổi trả 7 ngày', onTap: () {}),
+                _TopLink(label: 'Hướng dẫn thanh toán', onTap: () {}),
+                _TopLink(
+                  label: 'Tra cứu đơn hàng',
+                  onTap: () => context.go('/orders'),
+                ),
+                _TopLink(label: 'Liên hệ', onTap: () {}),
+              ],
             ),
+          ),
+          const SizedBox(width: 24),
+          // Nhóm tài khoản — tương đương `margin-left:auto` của prototype
+          // (shell.html:61). Trước đây cả 8 link nằm chung một `Wrap` canh
+          // giữa nên nhóm này bị dính giữa dải, cách "Liên hệ" đúng 17px.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 17,
+            children: [
+              _TopLink(
+                label: 'Tài khoản',
+                emphasize: true,
+                onTap: () => context.push('/account'),
+              ),
+              if (isLoggedIn)
+                _TopLink(
+                  label: 'Đăng xuất',
+                  onTap: () => ref.read(firebaseAuthProvider).signOut(),
+                )
+              else
+                _TopLink(
+                  label: 'Đăng nhập',
+                  emphasize: true,
+                  onTap: () => context.push('/login'),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -87,4 +110,3 @@ class _TopLink extends StatelessWidget {
 
 /// Màu nền dải trên — dùng lại khi cần trong test hoặc màn khác.
 const webTopBarColor = Color(0xFF0F172A);
-

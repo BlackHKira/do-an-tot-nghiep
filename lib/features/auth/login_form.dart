@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth_providers.dart';
 import '../../core/auth_service.dart';
@@ -24,7 +25,6 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   final _loginEmailController = TextEditingController();
   final _loginPasswordController = TextEditingController();
   bool _obscureLoginPwd = true;
-  bool _rememberLogin = true;
 
   /// Lỗi server (sai mật khẩu, email chưa đăng ký...) hiện dưới form.
   String? _serverError;
@@ -48,7 +48,20 @@ class _LoginFormState extends ConsumerState<LoginForm> {
     ref.read(authLoadingProvider.notifier).state = false;
     if (!mounted) return;
 
-    if (result.success) return; // RouteGuard tự chuyển về trang chủ.
+    if (result.success) {
+      // Trước đây chỉ `return;` và để route guard tự đá về trang chủ. Guard đọc
+      // trạng thái qua `authStateChanges().asyncExpand(...)` (router.dart:39) —
+      // phải chờ Firestore trả `users/{uid}` mới ra quyết định, nên nếu đọc
+      // Firestore chậm hoặc bị chặn quyền thì guard im lặng và người dùng thấy
+      // "bấm Đăng nhập không có sự kiện gì".
+      //
+      // Tự điều hướng + báo kết quả: không phụ thuộc timing của guard.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đăng nhập thành công.')),
+      );
+      context.go('/');
+      return;
+    }
 
     setState(() => _serverError = result.errorMessage);
   }
@@ -114,38 +127,28 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             },
           ),
           const SizedBox(height: 13),
-          Row(
-            children: [
-              Checkbox(
-                value: _rememberLogin,
-                activeColor: const Color(0xFF1D4ED8),
-                visualDensity: VisualDensity.compact,
-                onChanged: (value) =>
-                    setState(() => _rememberLogin = value ?? true),
+          // Bỏ checkbox "Nhớ đăng nhập 30 ngày": `_rememberLogin` không được đọc
+          // ở đâu cả, nên checkbox nói dối theo cả hai chiều — bỏ tick không đổi
+          // gì (Firebase vốn giữ phiên), còn tick cũng không làm gì thêm. Đường
+          // "Quên mật khẩu?" giữ nguyên, căn phải.
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => showForgotPasswordDialog(context),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const Expanded(
-                child: Text(
-                  'Nhớ đăng nhập 30 ngày',
-                  style: TextStyle(fontSize: 12.5),
+              child: const Text(
+                'Quên mật khẩu?',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1D4ED8),
                 ),
               ),
-              TextButton(
-                onPressed: () => showForgotPasswordDialog(context),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Quên mật khẩu?',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1D4ED8),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),

@@ -123,9 +123,18 @@ class ProductCard extends StatelessWidget {
                     children: [
                       StockChip(stockAvailable: item.stockAvailable),
                       const Spacer(),
-                      _AddToCartButton(
-                        enabled: item.inStock,
-                        onPressed: onAddToCart,
+                      // `Flexible` + ellipsis: thẻ hẹp nhất là 160px
+                      // (`product_detail_screen.dart` chốt sàn), nên phần chứa
+                      // chỉ còn ~138px trong khi chip (~76px) + nút (~91px) cần
+                      // ~167px → Row tràn sang phải, hiện sọc vàng đen. Nút co
+                      // lại và cắt chữ thay vì tràn. Prototype làm y hệt: `.chip`
+                      // có `white-space:nowrap` nên giữ một dòng, còn `.btn`
+                      // thì không nên co.
+                      Flexible(
+                        child: _AddToCartButton(
+                          enabled: item.inStock,
+                          onPressed: onAddToCart,
+                        ),
                       ),
                     ],
                   ),
@@ -166,6 +175,8 @@ class _AddToCartButton extends StatelessWidget {
       ),
       child: Text(
         enabled ? '🛒 Thêm vào giỏ' : 'Hết hàng',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,

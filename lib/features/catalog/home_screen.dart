@@ -70,7 +70,11 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           const _StorePromiseBanner(),
-          if (MediaQuery.sizeOf(context).width >= 900) const WebFooter(),
+          // Mobile cũng có footer. Trước đây chặn `width >= 900` theo đúng
+          // prototype (bản mobile `CM.*` không vẽ footer), nhưng khách chỉ
+          // thấy dải cam kết rồi trang hết — thiếu mối liên hệ và chính sách.
+          // `WebFooter` tự xuống 1 cột dưới 560px nên không vỡ ở điện thoại.
+          const WebFooter(),
         ],
       ),
     );
@@ -219,51 +223,67 @@ class _TrustRow extends StatelessWidget {
       ('↩', 'Đổi trả 7 ngày', 'Không cần lý do'),
     ];
 
+    // KHÔNG dùng `GridView.count` + `childAspectRatio` ở đây: lưới ép chiều
+    // cao ô theo công thức, trong khi ô chứa 3 khối xếp dọc (icon + tiêu đề +
+    // mô tả, cả hai đều có thể xuống dòng). Ở khung 400px, `ListView` không
+    // có padding ngang nên lưới rộng đúng 400, `columns = 2`, ô cao 81px —
+    // ít hơn nội dung → RenderFlex tràn, hiện sọc vàng đen. Desktop 4 cột thì
+    // ô cao ~206px nên không lộ, vì thế cả 10 test cũ chạy ở 1400px đều không
+    // bắt được lỗi này.
+    // `Wrap` để chiều cao theo nội dung nên không thể tràn ở bất kỳ bề rộng
+    // nào — cùng cách `web_footer.dart` đã bỏ `GridView` cho 4 cột chân
+    // trang. `WrapCrossAlignment` chỉ có start/end/center, không `stretch`, nên
+    // các ô cùng hàng cao theo nội dung riêng thay vì bị kéo cho bằng nhau:
+    // ở bề rộng bình thường cả bốn đều một dòng nên vẫn đều nhau, khi nào
+    // chữ xuống dòng thì ô đó cao hơn — vẫn đẹp hơn là cắt bớt chữ.
     return LayoutBuilder(
       builder: (context, constraints) {
+        const spacing = 11.0;
         final columns = constraints.maxWidth < 1000 ? 2 : 4;
-        return GridView.count(
-          crossAxisCount: columns,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 11,
-          crossAxisSpacing: 11,
-          childAspectRatio: columns == 4 ? 1.6 : 2.4,
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
           children: [
             for (final badge in badges)
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(badge.$1, style: const TextStyle(fontSize: 25)),
-                    const SizedBox(height: 5),
-                    Text(
-                      badge.$2,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+              SizedBox(
+                width: itemWidth,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(badge.$1, style: const TextStyle(fontSize: 25)),
+                      const SizedBox(height: 5),
+                      Text(
+                        badge.$2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      badge.$3,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        height: 1.4,
-                        color: Color(0xFF64748B),
+                      const SizedBox(height: 2),
+                      Text(
+                        badge.$3,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.4,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -321,8 +341,14 @@ class _AccountCallToAction extends ConsumerWidget {
               ],
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          // `Wrap` thay cho `Row(mainAxisSize.min)`: `Row` không co được nên
+          // khi hai nút không vừa bề rộng còn lại thì tràn sang phải. Bề
+          // rộng bình thường hai nút vẫn nằm cùng hàng như cũ, hẹp hơn thì
+          // nút thứ hai tự xuống dòng.
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 9,
+            runSpacing: 9,
             children: [
               OutlinedButton(
                 onPressed: () => context.push('/login'),
@@ -336,7 +362,6 @@ class _AccountCallToAction extends ConsumerWidget {
                 ),
                 child: const Text('Đăng nhập', style: TextStyle(fontSize: 14)),
               ),
-              const SizedBox(width: 9),
               FilledButton(
                 onPressed: () => context.push('/login'),
                 style: FilledButton.styleFrom(
@@ -429,8 +454,14 @@ class _CategoryRow extends ConsumerWidget {
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              // 5 thẻ mỗi khung nhìn, khe 13px như prototype.
-              final cardWidth = (constraints.maxWidth - 13 * 4) / 5;
+              // Bề rộng hẹp thì giảm số thẻ một khung nhìn, đúng media query của
+              // prototype (`.pgrid.g5` → 3 cột) và đúng cách
+              // `_RelatedProducts` bên dưới. Chia đều 5 thẻ ở mọi bề rộng thì
+              // ở 400px mỗi thẻ chỉ ~70px, bị chặn sàn 168px và nội dung thẻ
+              // tràn sang phải.
+              final visible = constraints.maxWidth < 560 ? 2 : 5;
+              final cardWidth =
+                  (constraints.maxWidth - 13 * (visible - 1)) / visible;
               return SizedBox(
                 height: 300,
                 child: ListView.separated(
@@ -442,7 +473,7 @@ class _CategoryRow extends ConsumerWidget {
                     final item = products[index];
                     return ProductCard(
                       item: item,
-                      width: cardWidth < 168 ? 168 : cardWidth,
+                      width: cardWidth < 160 ? 160 : cardWidth,
                       onTap: () => context.push(
                         '/product/${Uri.encodeComponent(item.product.id)}',
                       ),

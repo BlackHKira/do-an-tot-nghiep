@@ -28,6 +28,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
   final _regPhoneController = TextEditingController();
   final _regEmailController = TextEditingController();
   final _regPasswordController = TextEditingController();
+  final _regConfirmController = TextEditingController();
   bool _obscureRegPwd = true;
   String _gender = 'Nam';
   bool _agreedTerms = true;
@@ -41,6 +42,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
     _regPhoneController.dispose();
     _regEmailController.dispose();
     _regPasswordController.dispose();
+    _regConfirmController.dispose();
     super.dispose();
   }
 
@@ -58,6 +60,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
           phone: _regPhoneController.text,
           email: _regEmailController.text,
           password: _regPasswordController.text,
+          gender: _gender,
         );
     ref.read(authLoadingProvider.notifier).state = false;
     if (!mounted) return;
@@ -87,14 +90,8 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
         key: const ValueKey('RegisterForm'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Nút quay lại đăng nhập (prototype CW.reg). Trước đây Row này có
-          // thêm nút chatbot bên phải.
-          _outlineButton(
-            label: '← Quay lại đăng nhập',
-            onPressed: () =>
-                ref.read(isLoginProvider.notifier).state = true,
-          ),
-          const SizedBox(height: 13),
+          // Không có nút quay lại: prototype CW.reg cũng không có. Liên kết
+          // "Đã có tài khoản? Đăng nhập" cuối form là đường quay lại.
           Text(
             'Tạo tài khoản',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -210,6 +207,33 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
                 return 'Vui lòng nhập mật khẩu';
               }
               if (value.length < 8) return 'Mật khẩu tối thiểu 8 ký tự';
+              return null;
+            },
+          ),
+          const SizedBox(height: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _fieldLabel('Xác nhận mật khẩu'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _regConfirmController,
+            obscureText: _obscureRegPwd,
+            decoration: _inputDecoration('').copyWith(
+              hintText: 'Nhập lại mật khẩu',
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureRegPwd ? Icons.visibility_off : Icons.visibility,
+                  color: _inkMuted,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureRegPwd = !_obscureRegPwd),
+              ),
+            ),
+            validator: (value) {
+              if (value != _regPasswordController.text) {
+                return 'Hai mật khẩu không khớp.';
+              }
               return null;
             },
           ),
@@ -359,22 +383,4 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
       errorStyle: const TextStyle(fontSize: 12),
     );
   }
-}
-
-Widget _outlineButton({
-  required String label,
-  required VoidCallback onPressed,
-}) {
-  return OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      foregroundColor: const Color(0xFF0F172A),
-      minimumSize: const Size.fromHeight(44),
-      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(11),
-      ),
-    ),
-    child: Text(label, style: const TextStyle(fontSize: 14.5)),
-  );
 }

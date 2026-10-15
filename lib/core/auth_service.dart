@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_config.dart';
 import 'firebase_providers.dart';
 
 /// Kết quả trả về từ các thao tác Auth
@@ -15,6 +16,25 @@ class AuthResult {
   final String? errorMessage;
   const AuthResult.ok() : success = true, errorMessage = null;
   const AuthResult.err(this.errorMessage) : success = false;
+}
+
+/// Kết quả kiểm tra link đặt lại mật khẩu từ email.
+///
+/// Tách `email` với `problem` vì hai thứ này khác nghĩa hoàn toàn: link hợp lệ
+/// thì có (hoặc không có) email, link chết thì có lý do. Gộp chung một `String?`
+/// sẽ mất email hoặc phải dùng chuỗi rỗng làm ký hiệu.
+class ResetCodeCheck {
+  const ResetCodeCheck.valid([this.email]) : problem = null;
+  const ResetCodeCheck.invalid(this.problem) : email = null;
+
+  /// Email của tài khoản. Có thể `null` dù link hợp lệ, khi payload Firebase
+  /// không kèm email — bước `confirmPasswordReset` mới là chốt chặn cuối.
+  final String? email;
+
+  /// Vì sao link không dùng được; `null` khi link hợp lệ.
+  final String? problem;
+
+  bool get isValid => problem == null;
 }
 
 class AuthService {
@@ -49,6 +69,7 @@ class AuthService {
     required String phone,
     required String email,
     required String password,
+    String gender = 'Khác',
   }) async {
     try {
       // 1. Tạo tài khoản Firebase Auth
@@ -61,11 +82,15 @@ class AuthService {
       // 2. Cập nhật displayName trên Auth profile
       await credential.user!.updateDisplayName(displayName.trim());
 
-      // 3. Tạo doc users/{uid} trên Firestore (theo schema firestore.rules)
+      // 3. Tạo doc users/{uid} trên Firestore (theo schema firestore.rules).
+      // `gender` phải cùng `set()` với doc mới: `update()` trên doc chưa tồn tại
+      // sẽ fail, còn `update` từ thời điểm đăng ký thì chạy qua `role()` của
+      // rules để đọc chính doc đang ghi — vòng lặp. Nên ghi sẵn khi tạo.
       await _db.collection('users').doc(uid).set({
         'display_name': displayName.trim(),
         'phone': phone.trim(),
         'email': email.trim().toLowerCase(),
+        'gender': gender,
         'role': 'customer',
         'is_active': true,
         'created_at': FieldValue.serverTimestamp(),
@@ -102,7 +127,19 @@ class AuthService {
   /// email sai định dạng hoặc bị chặn.
   Future<AuthResult> sendPasswordResetEmail({required String email}) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email.trim());
+      await _auth.sendPasswordResetEmail(
+        email: email.trim(),
+        // Không có `ActionCodeSettings` thì Firebase gửi link về URL mặc định
+        // của project — mở ra chỉ về trang chủ, không có gì xảy ra. `url` quyết
+        // định nơi link quay về, `handleCodeInApp` bảo app tự xử lý thay vì nhảy
+        // qua trang trung gian của Firebase.
+        // KHÔNG đặt `dynamicLinkDomain`: Firebase Dynamic Links đã ngừng hoạt
+        // động, đặt vào sẽ khiến link không bấm được.
+        actionCodeSettings: ActionCodeSettings(
+          url: resetContinueUrl,
+          handleCodeInApp: true,
+        ),
+      );
       return const AuthResult.ok();
     } on FirebaseAuthException catch (e) {
       return AuthResult.err(_authErrorMessage(e.code));
@@ -113,7 +150,61 @@ class AuthService {
     }
   }
 
+  /// Kiểm tra `oobCode` từ link email còn hạn và lấy email của tài khoản.
+  ///
+  /// Gọi khi mở màn đặt lại mật khẩu. Link hết hạn, đã dùng và link sai đều
+  /// dẫn về cùng một màn "không dùng được, hãy gửi lại".
+  Future<ResetCodeCheck> checkResetCode(String oobCode) async {
+    try {
+      // `checkActionCode` nhận thẳng chuỗi oobCode. `info.data` là
+      // `Map<String, dynamic>` nên lấy email bằng key, và kiểm tra kiểu cho
+      // chắc vì payload do Firebase trả về.
+      final info = await _auth.checkActionCode(oobCode);
+      final email = info.data['email'];
+      return ResetCodeCheck.valid(
+        email is String && email.isNotEmpty ? email : null,
+      );
+    } on FirebaseAuthException catch (e) {
+      return ResetCodeCheck.invalid(
+        switch (e.code) {
+          'expired-action-code' => _expiredMessage,
+          'invalid-action-code' => _invalidCodeMessage,
+          _ => _unknownCodeMessage,
+        },
+      );
+    } catch (_) {
+      return ResetCodeCheck.invalid(_unknownCodeMessage);
+    }
+  }
+
+  /// Đặt mật khẩu mới bằng `oobCode` lấy từ link email.
+  ///
+  /// Trả về chuỗi lỗi để hiện, hoặc `null` nghĩa là thành công.
+  Future<String?> confirmResetPassword({
+    required String oobCode,
+    required String newPassword,
+  }) async {
+    try {
+      await _auth.confirmPasswordReset(
+        code: oobCode,
+        newPassword: newPassword,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _authErrorMessage(e.code);
+    } catch (_) {
+      return 'Không đổi được mật khẩu. Vui lòng thử lại.';
+    }
+  }
+
   // ─── Ánh xạ mã lỗi Firebase sang tiếng Việt ─────────────────────────────
+
+  static const _expiredMessage =
+      'Link đặt lại mật khẩu đã hết hạn (hiện 1 giờ). Hãy gửi lại link mới.';
+  static const _invalidCodeMessage =
+      'Link không hợp lệ hoặc đã dùng một lần. Hãy gửi lại link mới.';
+  static const _unknownCodeMessage =
+      'Không kiểm tra được link. Hãy gửi lại link mới.';
 
   String _authErrorMessage(String code) {
     switch (code) {
@@ -136,6 +227,16 @@ class AuthService {
         return 'Chưa bật gửi email đặt lại mật khẩu trên Firebase Console.';
       case 'missing-android-pkg-name':
         return 'Cấu hình Android package name trên Firebase Console.';
+      // Link email trỏ về địa chỉ chưa được duyệt — rất dễ gặp khi mới dựng
+      // luồng quên mật khẩu, và trước đây rơi vào `default` nên chỉ hiện mã
+      // lỗi thô chứ không nói cần làm gì.
+      case 'unauthorized-domain':
+        return 'Địa chỉ trong link chưa được Firebase cho phép. Thêm domain vào '
+            'Authentication → Settings → Authorized domains trên Firebase Console.';
+      case 'expired-action-code':
+        return _expiredMessage;
+      case 'invalid-action-code':
+        return _invalidCodeMessage;
       default:
         return 'Lỗi xác thực ($code). Vui lòng thử lại.';
     }

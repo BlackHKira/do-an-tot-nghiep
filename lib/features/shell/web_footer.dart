@@ -18,7 +18,10 @@ class WebFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final twoCol = width < 1000;
+    // Rất hẹp thì 4 khối xếp dọc hẳn, không chia 2×2: ở 400px mỗi cột 2×
+    // chỉ còn ~180px, chữ link vỡ dòng liên tục. 560–1000px mới chia 2×2.
+    final oneCol = width < 560;
+    final twoCol = !oneCol && width < 1000;
 
     return Container(
       color: const Color(0xFF0F172A),
@@ -29,7 +32,7 @@ class WebFooter extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
-            child: _columns(twoCol),
+            child: _columns(twoCol, oneCol),
           ),
           Container(
             decoration: const BoxDecoration(
@@ -59,7 +62,7 @@ class WebFooter extends StatelessWidget {
   /// công thức, trong khi cột "Thông tin cửa hàng" có khung chờ bản đồ nên luôn
   /// cao hơn → RenderFlex tràn, hiện sọc vàng đen giữa trang. `Row` + `Expanded`
   /// cho phép mỗi cột cao theo nội dung riêng.
-  Widget _columns(bool twoCol) {
+  Widget _columns(bool twoCol, bool oneCol) {
     final weights = twoCol
         ? const [1.0, 1.0, 1.0, 1.0]
         : const [1.4, 1.0, 1.0, 1.2];
@@ -94,6 +97,18 @@ class WebFooter extends StatelessWidget {
           for (var i = 0; i < part.length; i++) ...[
             if (i > 0) const SizedBox(width: 20),
             Expanded(flex: (w[i] * 10).round(), child: part[i]),
+          ],
+        ],
+      );
+    }
+
+    if (oneCol) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) const SizedBox(height: 20),
+            cells[i],
           ],
         ],
       );

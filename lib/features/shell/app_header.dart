@@ -432,14 +432,19 @@ class MobileAppHeader extends ConsumerWidget {
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
-              const Expanded(
-                child: Text(
-                  'DHHShop',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+              Expanded(
+                // Logo phải bấm được như logo web (`WebHeader` dòng 48) —
+                // trước đây đây là `Text` trần nên chạm vô không có phản hồi.
+                child: GestureDetector(
+                  onTap: () => context.go('/'),
+                  child: const Text(
+                    'DHHShop',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
