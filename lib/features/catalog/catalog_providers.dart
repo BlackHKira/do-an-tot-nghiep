@@ -114,6 +114,46 @@ const specKeyLabels = <String, String>{
 
 /// Sản phẩm cùng danh mục — dùng cho ảnh nhỏ và lưới "Sản phẩm cùng nhóm".
 /// [limit] giữ số thẻ render vì mỗi thẻ giữ ảnh base64 trong bộ nhớ.
+/// Danh sách sản phẩm thuộc một danh mục (GĐ2.1) — realtime stream.
+final categoryProductsStreamProvider =
+    StreamProvider.family<List<Product>, String>((ref, categoryId) {
+  return ref.watch(catalogRepositoryProvider).productsByCategoryStream(categoryId);
+});
+
+/// Provider variant cho UI: ghép thông tin tồn kho realtime vào CatalogItem.
+final categoryProductsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
+    String>((ref, categoryId) {
+  final products = ref.watch(categoryProductsStreamProvider(categoryId));
+  final stocks = ref.watch(inventoryStreamProvider);
+
+  return products.whenData((list) {
+    final stockMap = stocks.value ?? const <String, InventoryStock>{};
+    return list
+        .map((p) => CatalogItem(product: p, stock: stockMap[p.id]))
+        .toList();
+  });
+});
+
+/// Tìm kiếm sản phẩm theo từ khóa (GĐ2.1) — fetch 1 lần rồi filter client-side.
+final productSearchFutureProvider =
+    FutureProvider.family<List<Product>, String>((ref, query) async {
+  return ref.watch(catalogRepositoryProvider).searchProducts(query);
+});
+
+/// Kết quả tìm kiếm dưới dạng CatalogItem với tồn kho hiện tại.
+final productSearchItemsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
+    String>((ref, query) {
+  final products = ref.watch(productSearchFutureProvider(query));
+  final stocks = ref.watch(inventoryStreamProvider);
+
+  return products.whenData((list) {
+    final stockMap = stocks.value ?? const <String, InventoryStock>{};
+    return list
+        .map((p) => CatalogItem(product: p, stock: stockMap[p.id]))
+        .toList();
+  });
+});
+
 final relatedProductsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
     ({String categoryId, String excludeId, int limit})>((ref, args) {
   return ref.watch(categoryShowcaseProvider((

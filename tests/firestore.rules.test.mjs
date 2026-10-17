@@ -226,13 +226,56 @@ describe('orders', () => {
   it('seller status pending→confirmed', async () => {
     const { serverTimestamp } = await import('firebase/firestore');
     await C('customer').firestore().doc('orders/o4').set({ ...ORDER, created_at: serverTimestamp() });
-    await expectSucceeds(C('seller').firestore().doc('orders/o4').update({ status: 'confirmed', created_at: serverTimestamp() }));
+    await expectSucceeds(C('seller').firestore().doc('orders/o4').update({ status: 'confirmed' }));
+  });
+  it('seller không ghi đè created_at', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await C('customer').firestore().doc('orders/o4b').set({ ...ORDER, created_at: serverTimestamp() });
+    await expectFails(C('seller').firestore().doc('orders/o4b').update({ status: 'confirmed', created_at: serverTimestamp() }));
   });
   it('seller không status confirmed→pending', async () => {
     const { serverTimestamp } = await import('firebase/firestore');
     await C('customer').firestore().doc('orders/o5').set({ ...ORDER, created_at: serverTimestamp() });
-    await C('seller').firestore().doc('orders/o5').update({ status: 'confirmed', created_at: serverTimestamp() });
-    await expectFails(C('seller').firestore().doc('orders/o5').update({ status: 'pending', created_at: serverTimestamp() }));
+    await C('seller').firestore().doc('orders/o5').update({ status: 'confirmed' });
+    await expectFails(C('seller').firestore().doc('orders/o5').update({ status: 'pending' }));
+  });
+  it('customer ghi đơn + items + history + xoá giỏ trong một batch', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    const db = C('customer').firestore();
+    await db.doc(`users/${CUSTOMER.uid}/carts/active/items/p1`).set({ quantity: 1, created_at: serverTimestamp() });
+    const batch = db.batch();
+    batch.set(db.doc('orders/o6'), { ...ORDER, created_at: serverTimestamp() });
+    batch.set(db.doc('orders/o6/items/p1'), { product_name: 'PC', unit_price: 10000000, quantity: 1 });
+    batch.set(db.doc('orders/o6/history/h1'), { from_status: '', to_status: 'pending', actor_id: CUSTOMER.uid, created_at: serverTimestamp() });
+    batch.delete(db.doc(`users/${CUSTOMER.uid}/carts/active/items/p1`));
+    await expectSucceeds(batch.commit());
+  });
+  it('seller không chèn item vào đơn của khách', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await C('customer').firestore().doc('orders/o7').set({ ...ORDER, created_at: serverTimestamp() });
+    await expectFails(C('seller').firestore().doc('orders/o7/items/p1').set({ product_name: 'PC', unit_price: 1, quantity: 1 }));
+  });
+  it('customer list được đơn của mình khi lọc user_id', async () => {
+    const { serverTimestamp, collection, query, where, getDocs } = await import('firebase/firestore');
+    const db = C('customer').firestore();
+    await db.doc('orders/o8').set({ ...ORDER, created_at: serverTimestamp() });
+    await expectSucceeds(getDocs(query(collection(db, 'orders'), where('user_id', '==', CUSTOMER.uid))));
+  });
+  it('customer không list toàn bộ orders', async () => {
+    const { collection, getDocs } = await import('firebase/firestore');
+    await expectFails(getDocs(collection(C('customer').firestore(), 'orders')));
+  });
+  it('customer huỷ đơn pending có lý do', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    const db = C('customer').firestore();
+    await db.doc('orders/o9').set({ ...ORDER, created_at: serverTimestamp() });
+    await expectSucceeds(db.doc('orders/o9').update({ status: 'canceled', cancel_reason: 'Đổi ý', canceled_by: CUSTOMER.uid }));
+  });
+  it('customer không huỷ đơn thiếu lý do', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    const db = C('customer').firestore();
+    await db.doc('orders/o10').set({ ...ORDER, created_at: serverTimestamp() });
+    await expectFails(db.doc('orders/o10').update({ status: 'canceled' }));
   });
 });
 

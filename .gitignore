@@ -54,3 +54,7 @@ app.*.map.json
 /flutter_demo/
 /prototype.html
 /index.html
+
+# Node (Firebase rules tests)
+/node_modules/
+

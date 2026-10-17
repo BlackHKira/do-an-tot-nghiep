@@ -286,8 +286,17 @@ service cloud.firestore {
        một đơn, không cần cờ chống trùng riêng. */
     match /orders/{orderId} {
 
+      /* getAfter: đơn + items + history được ghi chung một batch lúc đặt hàng,
+         get() chỉ thấy trạng thái TRƯỚC batch nên sẽ không thấy đơn vừa tạo.
+         getAfter chỉ dùng được trong rule GHI — rule đọc dùng get(). */
+      function orderAfter() {
+        return getAfter(/databases/$(database)/documents/orders/$(orderId));
+      }
       function orderUserId() {
         return get(/databases/$(database)/documents/orders/$(orderId)).data.user_id;
+      }
+      function orderUserIdAfter() {
+        return orderAfter().data.user_id;
       }
 
       function validOrder() {
@@ -308,8 +317,7 @@ service cloud.firestore {
             && request.resource.data.phone is string
             && request.resource.data.address_line is string
             && request.resource.data.district is string
-            && request.resource.data.city is string
-            && request.resource.data.created_at == now();
+            && request.resource.data.city is string;
       }
 
       /* Huỷ đơn luôn phải có lý do — không cho huỷ im lặng. */
@@ -341,15 +349,24 @@ service cloud.firestore {
 
       allow get:  if signedIn()
                    && (resource.data.user_id == request.auth.uid || isStaff());
-      allow list: if isStaff();
+      /* Khách list được đơn của chính mình: client BẮT BUỘC query kèm
+         where('user_id', '==', uid), nếu không Firestore từ chối cả query. */
+      allow list: if isStaff()
+                  || (signedIn() && resource.data.user_id == request.auth.uid);
 
       allow create: if isSelf(request.auth.uid) && isCustomer()
                     && request.resource.data.user_id == request.auth.uid
                     && request.resource.data.status == 'pending'
                     && request.resource.data.payment_status == 'unpaid'
+                    && request.resource.data.created_at == now()
                     && validOrder();
 
+      /* created_at chỉ bằng now() lúc tạo; mọi lần cập nhật sau phải giữ
+         nguyên, không thì không ai cập nhật được đơn (hoặc phải ghi đè
+         thời điểm đặt hàng). user_id cũng không được đổi chủ. */
       allow update: if signedIn() && validOrder() && cancelHasReason()
+                    && request.resource.data.created_at == resource.data.created_at
+                    && request.resource.data.user_id == resource.data.user_id
                     && (
                          /* khách chỉ huỷ đơn của mình, và chỉ khi chưa xác nhận */
                          (isCustomer() && resource.data.user_id == request.auth.uid
@@ -370,9 +387,8 @@ service cloud.firestore {
          đơn không bị sửa sau lưu. */
       match /items/{productId} {
         allow read: if signedIn() && (orderUserId() == request.auth.uid || isStaff());
-        allow create: if isCustomer() && orderUserId() == request.auth.uid
-                      && get(/databases/$(database)/documents/orders/$(orderId))
-                           .data.status == 'pending'
+        allow create: if isCustomer() && orderUserIdAfter() == request.auth.uid
+                      && orderAfter().data.status == 'pending'
                       && request.resource.data.product_name is string
                       && request.resource.data.unit_price is number
                       && request.resource.data.unit_price >= 0
@@ -388,7 +404,7 @@ service cloud.firestore {
       match /history/{historyId} {
         allow read:  if signedIn() && (orderUserId() == request.auth.uid || isStaff());
         allow create: if signedIn()
-                      && (orderUserId() == request.auth.uid || isStaff())
+                      && (orderUserIdAfter() == request.auth.uid || isStaff())
                       && request.resource.data.from_status is string
                       && request.resource.data.to_status in
                            ['pending', 'confirmed', 'packing', 'shipped', 'delivered', 'completed', 'canceled']

@@ -71,6 +71,46 @@ class CatalogRepository {
 
   /// Ảnh của đúng một sản phẩm — dùng cho thẻ trong lưới, nơi cần ảnh hiện mà
   /// không kéo cả catalog về.
+  /// Danh sách sản phẩm thuộc một danh mục — dùng cho màn Danh mục (GĐ2.1).
+  ///
+  /// respecting Firestore payload limits, returns up to [limit] docs then sort by name client-side.
+  Stream<List<Product>> productsByCategoryStream(String categoryId, {int limit = 50}) {
+    return _firestore
+        .collection('products')
+        .where('category_id', isEqualTo: categoryId)
+        .where('is_available', isEqualTo: true)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs
+          .map((doc) => Product.fromFirestore(doc.id, doc.data()))
+          .toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+      return list;
+    });
+  }
+
+  /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — tổng hợp các sản phẩm trong memorý.
+  /// Giới hạn [limit] doc của Firestore; client-side filter theo keyword.
+  Future<List<Product>> searchProducts(String query, {int limit = 100}) async {
+    final snapshot = await _firestore
+        .collection('products')
+        .limit(limit)
+        .get();
+    final lower = query.toLowerCase();
+    if (lower.isEmpty) {
+      return snapshot.docs
+          .map((doc) => Product.fromFirestore(doc.id, doc.data()))
+          .toList();
+    }
+    return snapshot.docs
+        .map((doc) => Product.fromFirestore(doc.id, doc.data()))
+        .where((p) =>
+            p.name.toLowerCase().contains(lower) ||
+            p.sku.toLowerCase().contains(lower))
+        .toList();
+  }
+
   Stream<String?> productImageStream(String productId) {
     return _firestore
         .collection('products')

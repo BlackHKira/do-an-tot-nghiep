@@ -150,20 +150,37 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                 isExpanded: true,
                 isDense: true,
                 value: selected,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF0F172A),
+                  fontWeight: FontWeight.w600,
+                ),
                 hint: const Text('Tất cả danh mục',
-                    style: TextStyle(fontSize: 14)),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.w600,
+                    )),
                 items: [
                   DropdownMenuItem(
                     value: selected ?? '',
                     child: const Text('Tất cả danh mục',
-                        style: TextStyle(fontSize: 14)),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.w600,
+                        )),
                   ),
                   for (final category in categories)
                     DropdownMenuItem(
                       value: category.id,
                       child: Text(
                         category.name,
-                        style: const TextStyle(fontSize: 14),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.w600,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

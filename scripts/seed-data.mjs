@@ -161,6 +161,13 @@ export const STORE_SETTINGS = {
   warranty_policy: 'Bảo hành chính hãng 12 tháng tại các trung tâm bảo hành ủy quyền trên toàn quốc.',
   shipping_policy: 'Giao hàng nội thành trong 2 giờ. Giao hàng toàn quốc 1-3 ngày với đơn từ 500k.',
   payment_policy: 'Chấp nhận thanh toán tiền mặt khi nhận hàng (COD) và chuyển khoản ngân hàng / VietQR.',
+  // Phí giao khi địa chỉ không khớp vùng nào trong delivery_zones.
+  delivery_fee_flat: 30000,
+  // TÀI KHOẢN DEMO — thay bằng tài khoản thật của cửa hàng trước khi chạy
+  // thật, nếu không khách sẽ chuyển tiền vào số tài khoản này.
+  bank_bin: '970436',
+  bank_account_no: '0000000000',
+  bank_account_name: 'DHHSHOP DEMO',
 };
 
 /// Khu vực giao hàng (composite index `city_district`).

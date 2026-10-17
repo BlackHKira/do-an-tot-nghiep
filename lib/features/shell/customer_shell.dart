@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_header.dart';
+import '../cart/cart_controller.dart';
 import 'category_drawer.dart';
 import 'web_top_bar.dart';
 
@@ -22,6 +23,9 @@ class CustomerShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Kich hoat cart hydrator (nap cart khi dang nhap, xoa khi dang xuat).
+    ref.watch(cartHydratorProvider);
+
     final width = MediaQuery.sizeOf(context).width;
     final isWeb = width >= 900;
 

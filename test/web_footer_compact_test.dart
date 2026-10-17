@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:do_an_tot_nghiem/features/cart/cart_screen.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/catalog/home_screen.dart';
 import 'package:do_an_tot_nghiem/features/shell/customer_shell.dart';
@@ -13,6 +12,14 @@ import 'package:do_an_tot_nghiem/models/category.dart';
 
 /// Khung nhìn web thật của người dùng.
 const _desktop = Size(1919, 1027);
+/// Man stub ngan de test ScreenWithFooter (CartScreen da dung that).
+class _ShortStub extends StatelessWidget {
+  const _ShortStub();
+
+  @override
+  Widget build(BuildContext context) =>
+      const ScreenWithFooter(child: Center(child: Text('stub')));
+}
 
 void main() {
   group('Footer luôn hiện đủ, không có nút bật/tắt', () {
@@ -123,7 +130,7 @@ void main() {
 
         await tester.pumpWidget(
           const ProviderScope(
-            child: MaterialApp(home: Scaffold(body: CartScreen())),
+            child: MaterialApp(home: Scaffold(body: _ShortStub())),
           ),
         );
         await tester.pumpAndSettle();
@@ -136,7 +143,7 @@ void main() {
           findsOneWidget,
           reason: '$size phải có footer',
         );
-        expect(find.text('Giỏ hàng — chưa dựng (bước 4)'), findsOneWidget);
+        
         expect(tester.takeException(), isNull);
       }
     });
@@ -151,7 +158,7 @@ void main() {
 
         await tester.pumpWidget(
           const ProviderScope(
-            child: MaterialApp(home: Scaffold(body: CartScreen())),
+            child: MaterialApp(home: Scaffold(body: _ShortStub())),
           ),
         );
         await tester.pumpAndSettle();
@@ -181,7 +188,7 @@ void main() {
 
       await tester.pumpWidget(
         const ProviderScope(
-          child: MaterialApp(home: Scaffold(body: CartScreen())),
+          child: MaterialApp(home: Scaffold(body: _ShortStub())),
         ),
       );
       await tester.pumpAndSettle();

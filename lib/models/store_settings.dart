@@ -22,6 +22,11 @@ class StoreSettings {
   /// (`settings/store.delivery_fee_flat`) — hiện ở màn chi tiết sản phẩm
   /// để khách biết trước khi mua.
   final num deliveryFeeFlat;
+  /// Tài khoản nhận tiền VietQR — công khai theo rules `settings/store`.
+  /// `bankBin` là mã BIN 6 số của ngân hàng (vd 970436 = Vietcombank).
+  final String bankBin;
+  final String bankAccountNo;
+  final String bankAccountName;
   /// Lần cuối doc được Admin cập nhật.
   final DateTime? updatedAt;
 
@@ -31,6 +36,9 @@ class StoreSettings {
     this.address = '',
     this.openingHours = '',
     this.deliveryFeeFlat = 0,
+    this.bankBin = '',
+    this.bankAccountNo = '',
+    this.bankAccountName = '',
     this.updatedAt,
   });
 
@@ -43,6 +51,13 @@ class StoreSettings {
           ? data['opening_hours'] as String
           : '',
       deliveryFeeFlat: (data['delivery_fee_flat'] as num?) ?? 0,
+      bankBin: data['bank_bin'] is String ? data['bank_bin'] as String : '',
+      bankAccountNo: data['bank_account_no'] is String
+          ? data['bank_account_no'] as String
+          : '',
+      bankAccountName: data['bank_account_name'] is String
+          ? data['bank_account_name'] as String
+          : '',
       updatedAt: data['updated_at'] is Timestamp
           ? (data['updated_at'] as Timestamp).toDate()
           : null,
@@ -58,4 +73,7 @@ class StoreSettings {
 
   /// Có nơi kho bảo hành để đọc không — dùng ở panel bên phải màn chi tiết.
   bool get hasWarehouse => address.isNotEmpty;
+
+  /// Đủ thông tin để dựng mã VietQR chưa.
+  bool get hasBankAccount => bankBin.isNotEmpty && bankAccountNo.isNotEmpty;
 }
