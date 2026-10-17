@@ -156,7 +156,7 @@ class AccountScreen extends ConsumerWidget {
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: AppTheme.primaryColor,
+                                      color: AppColors.brand600,
                                     ),
                                   ),
                                 ),
@@ -300,7 +300,7 @@ class AccountScreen extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryColor,
+                  color: AppColors.brand600,
                 ),
               ),
             ),

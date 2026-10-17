@@ -116,8 +116,8 @@ export const PRODUCTS = [
     sku: 'PC-G-004',
     price: 27990000,
     category_id: 'pc-gaming',
-    is_available: false,
-    description: '# PC Gaming Cấp Mid\n\nCân bằng giữa game và công việc sáng tạo.\n\n- **CPU:** Intel Core i5-13600KF\n- **GPU:** NVIDIA RTX 4060 8GB\n- **RAM:** 16GB DDR5 6000MHz\n- **SSD:** 1TB NVMe Gen4\n\n> Hết hàng tạm thời.',
+    is_available: true,
+    description: '# PC Gaming Cấp Mid\n\nCân bằng giữa game và công việc sáng tạo.\n\n- **CPU:** Intel Core i5-13600KF\n- **GPU:** NVIDIA RTX 4060 8GB\n- **RAM:** 16GB DDR5 6000MHz\n- **SSD:** 1TB NVMe Gen4\n\n> Hết hàng tạm thời (Chờ nhập đợt linh kiện mới).',
     specs: { CPU: 'Intel Core i5-13600KF', GPU: 'NVIDIA RTX 4060 8GB', RAM: '16GB DDR5 6000MHz', SSD: '1TB NVMe Gen4' },
   },
   {

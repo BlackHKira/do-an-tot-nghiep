@@ -110,7 +110,7 @@ class QrPaymentScreen extends ConsumerWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.info_outline, color: AppTheme.primaryColor),
+                              const Icon(Icons.info_outline, color: AppColors.brand600),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -192,7 +192,7 @@ class QrPaymentScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: const [
-              Icon(Icons.qr_code_2, color: AppTheme.primaryColor),
+              Icon(Icons.qr_code_2, color: AppColors.brand600),
               SizedBox(width: 8),
               Text(
                 'Quét mã để thanh toán',
@@ -393,7 +393,7 @@ class QrPaymentScreen extends ConsumerWidget {
           IconButton(
             onPressed: () => _copyToClipboard(context, rawToCopy, label),
             icon: const Icon(Icons.copy_rounded, size: 18),
-            color: AppTheme.primaryColor,
+            color: AppColors.brand600,
             tooltip: 'Sao chép',
           ),
         ],

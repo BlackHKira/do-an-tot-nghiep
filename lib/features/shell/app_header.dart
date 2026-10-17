@@ -193,23 +193,49 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
           Expanded(
             child: SizedBox(
               height: 44,
-              child: TextField(
-                controller: _controller,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _submit(selected),
-                style: const TextStyle(fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'Tìm kiếm sản phẩm...',
-                  hintStyle: TextStyle(fontSize: 14),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 13),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.only(
-                      topRight: Radius.zero,
-                      bottomRight: Radius.zero,
+              child: Theme(
+                data: AppTokens.light(),
+                child: TextField(
+                  controller: _controller,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _submit(selected),
+                  cursorColor: _brand700,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF0F172A),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Tìm kiếm sản phẩm...',
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.normal,
                     ),
-                    borderSide: BorderSide(color: _line2, width: 1.5),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 13),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.only(
+                        topRight: Radius.zero,
+                        bottomRight: Radius.zero,
+                      ),
+                      borderSide: BorderSide(color: _line2, width: 1.5),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.only(
+                        topRight: Radius.zero,
+                        bottomRight: Radius.zero,
+                      ),
+                      borderSide: BorderSide(color: _line2, width: 1.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.only(
+                        topRight: Radius.zero,
+                        bottomRight: Radius.zero,
+                      ),
+                      borderSide: BorderSide(color: _brand700, width: 1.5),
+                    ),
                   ),
                 ),
               ),

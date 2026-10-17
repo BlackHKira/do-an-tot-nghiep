@@ -10,6 +10,7 @@ import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
+import '../../repositories/order_repository.dart';
 import '../catalog/catalog_providers.dart';
 import '../catalog/widgets/product_card.dart';
 import '../orders/order_providers.dart';
@@ -171,7 +172,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ElevatedButton(
                 onPressed: () => context.go('/cart'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
+                  backgroundColor: AppColors.brand600,
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Quay lại Giỏ hàng'),
@@ -264,7 +265,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           children: [
             Row(
               children: const [
-                Icon(Icons.local_shipping_outlined, color: AppTheme.primaryColor),
+                Icon(Icons.local_shipping_outlined, color: AppColors.brand600),
                 SizedBox(width: 8),
                 Text(
                   'Thông tin nhận hàng',
@@ -355,7 +356,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             const SizedBox(height: 24),
             Row(
               children: const [
-                Icon(Icons.payment_outlined, color: AppTheme.primaryColor),
+                Icon(Icons.payment_outlined, color: AppColors.brand600),
                 SizedBox(width: 8),
                 Text(
                   'Phương thức thanh toán',
@@ -398,7 +399,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
           border: Border.all(
-            color: isSelected ? AppTheme.primaryColor : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.brand600 : const Color(0xFFE2E8F0),
             width: isSelected ? 1.5 : 1.0,
           ),
           borderRadius: BorderRadius.circular(10),
@@ -408,12 +409,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             Radio<PaymentMethod>(
               value: method,
               groupValue: _selectedPayment,
-              activeColor: AppTheme.primaryColor,
+              activeColor: AppColors.brand600,
               onChanged: (val) {
                 if (val != null) setState(() => _selectedPayment = val);
               },
             ),
-            Icon(icon, color: isSelected ? AppTheme.primaryColor : const Color(0xFF64748B)),
+            Icon(icon, color: isSelected ? AppColors.brand600 : const Color(0xFF64748B)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -424,7 +425,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
-                      color: isSelected ? AppTheme.primaryColor : const Color(0xFF0F172A),
+                      color: isSelected ? AppColors.brand600 : const Color(0xFF0F172A),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -578,7 +579,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         defaultDistrict: _selectedZone?.district ?? 'Địa chỉ khách',
                       ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
+                backgroundColor: AppColors.brand600,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),

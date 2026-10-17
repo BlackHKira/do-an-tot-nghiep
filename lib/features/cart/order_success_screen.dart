@@ -108,7 +108,7 @@ class OrderSuccessScreen extends ConsumerWidget {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: AppTheme.primaryColor,
+                                  color: AppColors.brand600,
                                 ),
                               ),
                             ],
@@ -135,7 +135,7 @@ class OrderSuccessScreen extends ConsumerWidget {
                             icon: const Icon(Icons.receipt_long_outlined),
                             label: const Text('Xem chi tiết đơn hàng này'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryColor,
+                              backgroundColor: AppColors.brand600,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),

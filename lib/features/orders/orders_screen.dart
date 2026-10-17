@@ -82,9 +82,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          labelColor: AppTheme.primaryColor,
+          labelColor: AppColors.brand600,
           unselectedLabelColor: const Color(0xFF64748B),
-          indicatorColor: AppTheme.primaryColor,
+          indicatorColor: AppColors.brand600,
           indicatorWeight: 3,
           tabs: _tabs,
           onTap: (_) => setState(() {}),
@@ -159,7 +159,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
           ElevatedButton(
             onPressed: () => context.go('/'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor,
+              backgroundColor: AppColors.brand600,
               foregroundColor: Colors.white,
             ),
             child: const Text('Khám phá sản phẩm ngay'),
@@ -339,8 +339,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
                       icon: const Icon(Icons.qr_code, size: 16),
                       label: const Text('Mã QR'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.primaryColor,
-                        side: const BorderSide(color: AppTheme.primaryColor),
+                        foregroundColor: AppColors.brand600,
+                        side: const BorderSide(color: AppColors.brand600),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
                     ),

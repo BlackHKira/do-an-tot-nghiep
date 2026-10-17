@@ -308,7 +308,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isDone
-                          ? (isCurrent ? AppTheme.primaryColor : const Color(0xFF16A34A))
+                          ? (isCurrent ? AppColors.brand600 : const Color(0xFF16A34A))
                           : const Color(0xFFE2E8F0),
                     ),
                     child: Icon(
@@ -357,7 +357,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         children: [
           Row(
             children: const [
-              Icon(Icons.shopping_bag_outlined, color: AppTheme.primaryColor),
+              Icon(Icons.shopping_bag_outlined, color: AppColors.brand600),
               SizedBox(width: 8),
               Text(
                 'Danh sách sản phẩm',
@@ -448,7 +448,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         children: [
           Row(
             children: const [
-              Icon(Icons.location_on_outlined, color: AppTheme.primaryColor),
+              Icon(Icons.location_on_outlined, color: AppColors.brand600),
               SizedBox(width: 8),
               Text(
                 'Địa chỉ nhận hàng',
@@ -590,7 +590,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 icon: const Icon(Icons.qr_code),
                 label: const Text('Xem mã QR thanh toán'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
+                  backgroundColor: AppColors.brand600,
                   foregroundColor: Colors.white,
                 ),
               ),
