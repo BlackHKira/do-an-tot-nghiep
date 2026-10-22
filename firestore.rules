@@ -73,8 +73,8 @@ service cloud.firestore {
     /* users/{uid}/addresses/{addrId} — sổ địa chỉ riêng của khách */
     match /users/{uid}/addresses/{addrId} {
       allow read:    if signedIn() && (isSelf(uid) || isStaff());
-      allow create, update: if isSelf(uid) && isCustomer();
-      allow delete:  if isSelf(uid) && isCustomer();
+      allow create, update: if signedIn() && isSelf(uid);
+      allow delete:  if signedIn() && isSelf(uid);
     }
 
     /* settings/store — doc cố định, MVP chỉ một cửa hàng.
@@ -83,6 +83,15 @@ service cloud.firestore {
     match /settings/store {
       allow read:  if true;
       allow write: if isAdmin();
+    }
+
+    /* stores/{storeId} — Quản lý danh sách cửa hàng / chi nhánh theo §6.1 */
+    match /stores/{storeId} {
+      allow read:  if isStaff();
+      allow create, update: if isAdmin()
+                            && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0;
+      allow delete: if isAdmin();
     }
 
     /* delivery_zones/{zoneId} — docID = {city}_{district} chống trùng vùng */
@@ -267,13 +276,13 @@ service cloud.firestore {
     match /users/{uid}/carts/active {
 
       allow read:   if signedIn() && (isSelf(uid) || isStaff());
-      allow create, update: if isSelf(uid) && isCustomer();
+      allow create, update: if signedIn() && isSelf(uid);
       allow delete: if signedIn() && (isSelf(uid) || isStaff());
 
       /* items/{productId} — docID = productId chống trùng dòng hàng */
       match /items/{productId} {
         allow read:   if signedIn() && (isSelf(uid) || isStaff());
-        allow create, update: if isSelf(uid) && isCustomer()
+        allow create, update: if signedIn() && isSelf(uid)
                               && request.resource.data.quantity is int
                               && request.resource.data.quantity > 0
                               && request.resource.data.created_at == now();
@@ -354,7 +363,7 @@ service cloud.firestore {
       allow list: if isStaff()
                   || (signedIn() && resource.data.user_id == request.auth.uid);
 
-      allow create: if isSelf(request.auth.uid) && isCustomer()
+      allow create: if signedIn() && isSelf(request.auth.uid)
                     && request.resource.data.user_id == request.auth.uid
                     && request.resource.data.status == 'pending'
                     && request.resource.data.payment_status == 'unpaid'
@@ -387,7 +396,7 @@ service cloud.firestore {
          đơn không bị sửa sau lưu. */
       match /items/{productId} {
         allow read: if signedIn() && (orderUserId() == request.auth.uid || isStaff());
-        allow create: if isCustomer() && orderUserIdAfter() == request.auth.uid
+        allow create: if signedIn() && orderUserIdAfter() == request.auth.uid
                       && orderAfter().data.status == 'pending'
                       && request.resource.data.product_name is string
                       && request.resource.data.unit_price is number

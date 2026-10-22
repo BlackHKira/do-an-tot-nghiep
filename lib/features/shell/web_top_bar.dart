@@ -10,13 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../models/user_profile.dart';
+import '../catalog/catalog_providers.dart';
 
 class WebTopBar extends ConsumerWidget {
   const WebTopBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLoggedIn = ref.watch(authStateProvider).value != null;
+    final user = ref.watch(authStateProvider).value;
+    final isLoggedIn = user != null;
+    final profile = user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
+    final isStaff = profile?.role == UserRole.seller || profile?.role == UserRole.admin;
 
     return Container(
       color: const Color(0xFF0F172A),
@@ -54,6 +59,12 @@ class WebTopBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 17,
             children: [
+              if (isStaff)
+                _TopLink(
+                  label: 'Kênh Người Bán',
+                  emphasize: true,
+                  onTap: () => context.go('/seller/orders'),
+                ),
               _TopLink(
                 label: 'Tài khoản',
                 emphasize: true,

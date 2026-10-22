@@ -88,15 +88,21 @@ class RouteGuardPolicy {
     if (location == '/login') return '/';
 
     final needRole = requiredRole(location);
-    if (needRole != null && needRole != decision.role) {
-      // Sai vai trò — đá về trang chủ của chính vai trò đó.
-      switch (decision.role) {
-        case UserRole.seller:
-          return '/seller';
-        case UserRole.admin:
-          return '/admin';
-        default:
-          return '/';
+    if (needRole != null) {
+      // Admin là Super Admin có mọi quyền vận hành (cả /seller và /admin)
+      if (decision.role == UserRole.admin) {
+        return null;
+      }
+      if (needRole != decision.role) {
+        // Sai vai trò — đá về trang chủ của chính vai trò đó.
+        switch (decision.role) {
+          case UserRole.seller:
+            return '/seller';
+          case UserRole.admin:
+            return '/admin';
+          default:
+            return '/';
+        }
       }
     }
 

@@ -198,6 +198,17 @@ class AccountScreen extends ConsumerWidget {
                             badge: cartCount > 0 ? '$cartCount món' : null,
                             onTap: () => context.push('/cart'),
                           ),
+                          if (profileAsync?.value?.role == UserRole.seller ||
+                              profileAsync?.value?.role == UserRole.admin) ...[
+                            const Divider(height: 1, indent: 60),
+                            _buildMenuItem(
+                              icon: Icons.storefront_rounded,
+                              iconColor: AppColors.brand600,
+                              title: 'Kênh Người Bán',
+                              subtitle: 'Quản lý đơn hàng, danh mục sản phẩm và kho',
+                              onTap: () => context.go('/seller/orders'),
+                            ),
+                          ],
                           const Divider(height: 1, indent: 60),
                           _buildMenuItem(
                             icon: Icons.storefront_outlined,

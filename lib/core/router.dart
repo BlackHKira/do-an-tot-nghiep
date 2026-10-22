@@ -27,6 +27,14 @@ import '../features/catalog/product_detail_screen.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
+import '../features/admin/admin_break_glass_screen.dart';
+import '../features/admin/admin_settings_screen.dart';
+import '../features/admin/admin_stores_screen.dart';
+import '../features/admin/admin_users_screen.dart';
+import '../features/seller/seller_inventory_screen.dart';
+import '../features/seller/seller_orders_screen.dart';
+import '../features/seller/seller_products_screen.dart';
+import '../features/seller/seller_shell.dart';
 import '../features/shell/customer_shell.dart';
 import '../models/user_profile.dart';
 import 'firebase_providers.dart';
@@ -188,6 +196,49 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/chat',
             builder: (context, state) => const ChatScreen(),
+          ),
+        ],
+      ),
+      // Phân hệ Người bán (Seller Panel)
+      ShellRoute(
+        builder: (context, state, child) => SellerShell(child: child),
+        routes: [
+          GoRoute(
+            path: '/seller',
+            builder: (context, state) => const SellerOrdersScreen(),
+          ),
+          GoRoute(
+            path: '/seller/orders',
+            builder: (context, state) => const SellerOrdersScreen(),
+          ),
+          GoRoute(
+            path: '/seller/products',
+            builder: (context, state) => const SellerProductsScreen(),
+          ),
+          GoRoute(
+            path: '/seller/inventory',
+            builder: (context, state) => const SellerInventoryScreen(),
+          ),
+          // Các phân hệ Quản trị viên (Admin Panel §6.1)
+          GoRoute(
+            path: '/admin',
+            redirect: (context, state) => '/admin/users',
+          ),
+          GoRoute(
+            path: '/admin/users',
+            builder: (context, state) => const AdminUsersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/stores',
+            builder: (context, state) => const AdminStoresScreen(),
+          ),
+          GoRoute(
+            path: '/admin/break-glass',
+            builder: (context, state) => const AdminBreakGlassScreen(),
+          ),
+          GoRoute(
+            path: '/admin/settings',
+            builder: (context, state) => const AdminSettingsScreen(),
           ),
         ],
       ),
