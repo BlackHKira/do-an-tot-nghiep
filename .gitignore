@@ -58,3 +58,9 @@ app.*.map.json
 # Node (Firebase rules tests)
 /node_modules/
 
+# Ảnh chụp dữ liệu sinh tự động từ Firestore (không commit)
+/scripts/products_full.json
+/scripts/products_dump.json
+/scripts/firestore_current_ids.json
+/scripts/current_200_products.json
+

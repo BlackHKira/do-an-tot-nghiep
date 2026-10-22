@@ -92,7 +92,8 @@ class CatalogRepository {
 
   /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — tổng hợp các sản phẩm trong memorý.
   /// Giới hạn [limit] doc của Firestore; client-side filter theo keyword.
-  Future<List<Product>> searchProducts(String query, {int limit = 100}) async {
+  /// Mặc định 200 = toàn bộ catalog hiện có (mỗi doc ~ ảnh URL, payload nhỏ).
+  Future<List<Product>> searchProducts(String query, {int limit = 200}) async {
     final snapshot = await _firestore
         .collection('products')
         .limit(limit)
