@@ -120,16 +120,10 @@ class ProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       StockChip(stockAvailable: item.stockAvailable),
-                      const Spacer(),
-                      // `Flexible` + ellipsis: thẻ hẹp nhất là 160px
-                      // (`product_detail_screen.dart` chốt sàn), nên phần chứa
-                      // chỉ còn ~138px trong khi chip (~76px) + nút (~91px) cần
-                      // ~167px → Row tràn sang phải, hiện sọc vàng đen. Nút co
-                      // lại và cắt chữ thay vì tràn. Prototype làm y hệt: `.chip`
-                      // có `white-space:nowrap` nên giữ một dòng, còn `.btn`
-                      // thì không nên co.
+                      const SizedBox(width: 4),
                       Flexible(
                         child: _AddToCartButton(
                           enabled: item.inStock,
@@ -148,7 +142,7 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-/// Nút "Thêm vào giỏ" — viền brand, chữ hoa, co lại khi hết hàng.
+/// Nút "Thêm vào giỏ" / "Thêm" — viền brand, tự co giãn thông minh không bị cắt cụt chữ.
 class _AddToCartButton extends StatelessWidget {
   const _AddToCartButton({required this.enabled, required this.onPressed});
 
@@ -166,22 +160,57 @@ class _AddToCartButton extends StatelessWidget {
           color: enabled ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
           width: 1.5,
         ),
-        minimumSize: const Size(0, 28),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-      child: Text(
-        enabled ? '🛒 Thêm vào giỏ' : 'Hết hàng',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (!enabled) {
+            return const Text(
+              'Hết hàng',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            );
+          }
+
+          // Nhãn luôn là "Thêm vào giỏ"; Ở thẻ hẹp (160-240px) chữ co lại
+          // bằng FittedBox thay vì bị cắt thành "Th.." hoặc làm hàng tràn.
+          final showIcon = constraints.maxWidth >= 76;
+
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (showIcon) ...[
+                  const Icon(
+                    Icons.add_shopping_cart_rounded,
+                    size: 13.5,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                const Text(
+                  'Thêm vào giỏ',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -232,10 +261,15 @@ class ProductImage extends ConsumerWidget {
     if (raw.isEmpty) return const _ImagePlaceholder();
 
     ImageProvider provider;
-    try {
-      provider = MemoryImage(base64Decode(raw));
-    } catch (_) {
-      return const _ImagePlaceholder();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      provider = NetworkImage(raw);
+    } else {
+      try {
+        final clean = raw.contains(',') ? raw.split(',').last : raw;
+        provider = MemoryImage(base64Decode(clean.trim()));
+      } catch (_) {
+        return const _ImagePlaceholder();
+      }
     }
 
     return Image(
