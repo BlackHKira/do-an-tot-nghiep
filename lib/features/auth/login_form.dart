@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth_providers.dart';
 import '../../core/auth_service.dart';
@@ -21,13 +22,39 @@ class LoginForm extends ConsumerStatefulWidget {
 }
 
 class _LoginFormState extends ConsumerState<LoginForm> {
+  static const String _kRememberKey = 'remember_account';
+  static const String _kSavedEmailKey = 'saved_login_email';
+
   final _loginFormKey = GlobalKey<FormState>();
   final _loginEmailController = TextEditingController();
   final _loginPasswordController = TextEditingController();
   bool _obscureLoginPwd = true;
+  bool _rememberAccount = false;
 
   /// Lỗi server (sai mật khẩu, email chưa đăng ký...) hiện dưới form.
   String? _serverError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedAccount();
+  }
+
+  Future<void> _loadSavedAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final remember = prefs.getBool(_kRememberKey) ?? false;
+      final savedEmail = prefs.getString(_kSavedEmailKey) ?? '';
+      if (mounted && remember && savedEmail.isNotEmpty) {
+        setState(() {
+          _rememberAccount = true;
+          _loginEmailController.text = savedEmail;
+        });
+      }
+    } catch (_) {
+      // Bỏ qua lỗi SharedPreferences nếu không khả dụng
+    }
+  }
 
   @override
   void dispose() {
@@ -49,6 +76,18 @@ class _LoginFormState extends ConsumerState<LoginForm> {
     if (!mounted) return;
 
     if (result.success) {
+      // Lưu hoặc xoá tài khoản theo lựa chọn ghi nhớ
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_rememberAccount) {
+          await prefs.setBool(_kRememberKey, true);
+          await prefs.setString(_kSavedEmailKey, _loginEmailController.text.trim());
+        } else {
+          await prefs.setBool(_kRememberKey, false);
+          await prefs.remove(_kSavedEmailKey);
+        }
+      } catch (_) {}
+
       // Trước đây chỉ `return;` và để route guard tự đá về trang chủ. Guard đọc
       // trạng thái qua `authStateChanges().asyncExpand(...)` (router.dart:39) —
       // phải chờ Firestore trả `users/{uid}` mới ra quyết định, nên nếu đọc
@@ -127,28 +166,71 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             },
           ),
           const SizedBox(height: 13),
-          // Bỏ checkbox "Nhớ đăng nhập 30 ngày": `_rememberLogin` không được đọc
-          // ở đâu cả, nên checkbox nói dối theo cả hai chiều — bỏ tick không đổi
-          // gì (Firebase vốn giữ phiên), còn tick cũng không làm gì thêm. Đường
-          // "Quên mật khẩu?" giữ nguyên, căn phải.
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => showForgotPasswordDialog(context),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text(
-                'Quên mật khẩu?',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1D4ED8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () {
+                  setState(() {
+                    _rememberAccount = !_rememberAccount;
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: Checkbox(
+                          key: const ValueKey('rememberAccountCheckbox'),
+                          value: _rememberAccount,
+                          activeColor: const Color(0xFF1D4ED8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          onChanged: (val) {
+                            setState(() {
+                              _rememberAccount = val ?? false;
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Ghi nhớ tài khoản',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+              TextButton(
+                onPressed: () => showForgotPasswordDialog(context),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Quên mật khẩu?',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1D4ED8),
+                  ),
+                ),
+              ),
+            ],
           ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),

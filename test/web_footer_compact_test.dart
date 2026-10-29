@@ -40,6 +40,7 @@ void main() {
       expect(find.text('Thông tin cửa hàng'), findsOneWidget);
       expect(find.text('Giới thiệu'), findsOneWidget);
       expect(find.text('Tra cứu đơn hàng'), findsOneWidget);
+      expect(find.text('Lịch sử phát triển'), findsNothing);
 
       // Đã bỏ cơ chế thu gọn — không còn dấu hiệu nút bật/tắt.
       expect(find.widgetWithText(TextButton, 'Thu gọn'), findsNothing);

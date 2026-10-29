@@ -11,12 +11,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/audit_log_entry.dart';
+import '../models/career_item.dart';
 import '../models/store_item.dart';
 import '../models/store_settings.dart';
 import '../models/user_profile.dart';
+import 'order_repository.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(FirebaseFirestore.instance);
+});
+
+final careersStreamProvider = StreamProvider<List<CareerItem>>((ref) {
+  return ref.watch(adminRepositoryProvider).careersStream();
 });
 
 class AdminRepository {
@@ -322,30 +328,56 @@ class AdminRepository {
   }) async {
     final batch = _db.batch();
     final invRef = _db.collection('inventory').doc(productId);
-    batch.set(
-      invRef,
-      {
+    final invDoc = await invRef.get();
+
+    int delta = newStock - oldStock;
+    if (!invDoc.exists) {
+      batch.set(invRef, {
         'product_id': productId,
         'store_id': 'store-main',
         'stock_on_hand': newStock,
         'stock_available': newStock,
         'stock_reserved': 0,
         'updated_at': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+      });
+      delta = newStock;
+    } else {
+      final data = invDoc.data() ?? {};
+      final curOnHand = (data['stock_on_hand'] as num?)?.toInt() ?? 0;
+      final curReserved = (data['stock_reserved'] as num?)?.toInt() ?? 0;
+      final curAvailable = (data['stock_available'] as num?)?.toInt() ?? 0;
 
-    // Ghi stock_movements để đối soát
-    final moveRef = _db.collection('stock_movements').doc();
-    batch.set(moveRef, {
-      'product_id': productId,
-      'type': 'audit_override',
-      'delta': newStock - oldStock,
-      'quantity': newStock,
-      'reason': '[Break-Glass §6.1] $reason',
-      'actor_id': adminUid,
-      'created_at': FieldValue.serverTimestamp(),
-    });
+      // Bảo toàn bất biến hiệu của firestore.rules:
+      // Δavailable == Δon_hand − Δreserved và stock_reserved <= stock_on_hand
+      final newAvailable = newStock;
+      final deltaAvail = newAvailable - curAvailable;
+      final newReserved = curReserved;
+      final newOnHand = (curOnHand + deltaAvail) >= newReserved
+          ? (curOnHand + deltaAvail)
+          : newAvailable + newReserved;
+      final effectiveReserved = newOnHand - newAvailable >= 0 ? newOnHand - newAvailable : 0;
+
+      delta = newOnHand - curOnHand;
+      batch.update(invRef, {
+        'stock_on_hand': newOnHand,
+        'stock_reserved': effectiveReserved,
+        'stock_available': curAvailable + (newOnHand - curOnHand) - (effectiveReserved - curReserved),
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    }
+
+    // Ghi stock_movements để đối soát (chỉ ghi khi quantity != 0 để thoả mãn validMovement() trong rules)
+    if (delta != 0) {
+      final moveRef = _db.collection('stock_movements').doc();
+      batch.set(moveRef, {
+        'product_id': productId,
+        'type': 'adjustment',
+        'quantity': delta,
+        'reason': '[Break-Glass §6.1] ${reason.trim()}',
+        'actor_id': adminUid,
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    }
 
     final logRef = _db.collection('audit_logs').doc();
     batch.set(logRef, {
@@ -374,10 +406,71 @@ class AdminRepository {
   }) async {
     final batch = _db.batch();
     final orderRef = _db.collection('orders').doc(orderId);
-    batch.update(orderRef, {
+    final trimmedReason = reason.trim();
+
+    final updateData = <String, dynamic>{
       'status': newStatus,
       'updated_at': FieldValue.serverTimestamp(),
+    };
+    if (newStatus == 'canceled') {
+      updateData['cancel_reason'] = '[Break-Glass] $trimmedReason';
+      updateData['canceled_by'] = adminUid;
+    }
+
+    batch.update(orderRef, updateData);
+
+    // Ghi lịch sử chuyển trạng thái vào subcollection history
+    batch.set(orderRef.collection('history').doc(), {
+      'from_status': oldStatus,
+      'to_status': newStatus,
+      'actor_id': adminUid,
+      'reason': '[Break-Glass §6.1] $trimmedReason',
+      'created_at': FieldValue.serverTimestamp(),
     });
+
+    // Nếu cưỡng chế huỷ đơn đã xác nhận (đã trừ kho trước đó), hoàn lại tồn kho
+    if (newStatus == 'canceled' && oldStatus != 'pending' && oldStatus != 'canceled') {
+      final itemsSnap = await orderRef.collection('items').get();
+      final qtyByProduct = <String, int>{};
+      for (final doc in itemsSnap.docs) {
+        final data = doc.data();
+        final rawPid = data['product_id'] as String?;
+        final pid = (rawPid != null && rawPid.isNotEmpty)
+            ? rawPid
+            : (doc.id.contains('::') ? doc.id.split('::').first : doc.id);
+        final qty = (data['quantity'] as num?)?.toInt() ?? 0;
+        if (qty > 0) {
+          qtyByProduct[pid] = (qtyByProduct[pid] ?? 0) + qty;
+        }
+      }
+
+      for (final entry in qtyByProduct.entries) {
+        final invRef = _db.collection('inventory').doc(entry.key);
+        final invDoc = await invRef.get();
+        if (invDoc.exists) {
+          final invData = invDoc.data() ?? {};
+          final onHand = (invData['stock_on_hand'] as num?)?.toInt() ?? 0;
+          final available = (invData['stock_available'] as num?)?.toInt() ?? 0;
+          final reserved = (invData['stock_reserved'] as num?)?.toInt() ?? 0;
+
+          batch.update(invRef, {
+            'stock_on_hand': onHand + entry.value,
+            'stock_available': available + entry.value,
+            'stock_reserved': reserved,
+            'updated_at': FieldValue.serverTimestamp(),
+          });
+
+          batch.set(_db.collection('stock_movements').doc(), {
+            'product_id': entry.key,
+            'type': 'return',
+            'quantity': entry.value,
+            'reason': '[Break-Glass] Hoàn kho do huỷ cưỡng chế đơn $shortCode',
+            'actor_id': adminUid,
+            'created_at': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+    }
 
     final logRef = _db.collection('audit_logs').doc();
     batch.set(logRef, {
@@ -386,7 +479,7 @@ class AdminRepository {
       'target_type': 'order',
       'target_id': orderId,
       'actor_email': adminEmail,
-      'reason': reason.trim(),
+      'reason': trimmedReason,
       'details': 'Cưỡng chế trạng thái đơn $shortCode: $oldStatus -> $newStatus',
       'created_at': FieldValue.serverTimestamp(),
     });
@@ -417,22 +510,52 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
     required String reason,
+    String? aboutIntro,
+    List<String>? commitments,
+    String? footerDescription,
+    String? footerBadge,
+    bool? showMap,
+    String? mapNote,
+    String? copyright,
   }) async {
     final batch = _db.batch();
     final settingsRef = _db.collection('settings').doc('store');
+    final data = <String, dynamic>{
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'address': address.trim(),
+      'opening_hours': openingHours.trim(),
+      'delivery_fee_flat': deliveryFeeFlat,
+      'bank_bin': bankBin.trim(),
+      'bank_account_no': bankAccountNo.trim(),
+      'bank_account_name': bankAccountName.trim().toUpperCase(),
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+    if (aboutIntro != null) {
+      data['about_intro'] = aboutIntro.trim();
+    }
+    if (commitments != null) {
+      data['commitments'] = commitments;
+    }
+    if (footerDescription != null) {
+      data['footer_description'] = footerDescription.trim();
+    }
+    if (footerBadge != null) {
+      data['footer_badge'] = footerBadge.trim();
+    }
+    if (showMap != null) {
+      data['show_map'] = showMap;
+    }
+    if (mapNote != null) {
+      data['map_note'] = mapNote.trim();
+    }
+    if (copyright != null) {
+      data['copyright'] = copyright.trim();
+    }
+
     batch.set(
       settingsRef,
-      {
-        'name': name.trim(),
-        'phone': phone.trim(),
-        'address': address.trim(),
-        'opening_hours': openingHours.trim(),
-        'delivery_fee_flat': deliveryFeeFlat,
-        'bank_bin': bankBin.trim(),
-        'bank_account_no': bankAccountNo.trim(),
-        'bank_account_name': bankAccountName.trim().toUpperCase(),
-        'updated_at': FieldValue.serverTimestamp(),
-      },
+      data,
       SetOptions(merge: true),
     );
 
@@ -460,5 +583,248 @@ class AdminRepository {
         .snapshots()
         .map((snap) =>
             snap.docs.map((d) => AuditLogEntry.fromFirestore(d.id, d.data())).toList());
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 7. QUẢN LÝ BÀI ĐĂNG TUYỂN DỤNG (Careers CMS) & NỘI DUNG DHHSHOP
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Stream danh sách bài đăng tuyển dụng (sắp xếp thời gian tạo mới nhất lên đầu)
+  Stream<List<CareerItem>> careersStream() {
+    return _db
+        .collection('careers')
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map((d) => CareerItem.fromFirestore(d.id, d.data())).toList()
+              ..sort((a, b) {
+                final at = a.createdAt?.millisecondsSinceEpoch ?? 0;
+                final bt = b.createdAt?.millisecondsSinceEpoch ?? 0;
+                return bt.compareTo(at);
+              }));
+  }
+
+  /// Đăng bài tuyển dụng mới + ghi audit_logs
+  Future<String> createCareer({
+    required String title,
+    required String pay,
+    required String description,
+    required List<String> requirements,
+    required String status,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final batch = _db.batch();
+    final docRef = _db.collection('careers').doc();
+
+    batch.set(docRef, {
+      'title': title.trim(),
+      'pay': pay.trim().isEmpty ? 'Thỏa thuận' : pay.trim(),
+      'description': description.trim(),
+      'requirements': requirements,
+      'status': status,
+      'created_at': FieldValue.serverTimestamp(),
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'career.create',
+      'target_type': 'career',
+      'target_id': docRef.id,
+      'actor_email': adminEmail,
+      'reason': reason.trim().isEmpty ? 'Admin đăng bài tuyển dụng mới' : reason.trim(),
+      'details': 'Đăng tin tuyển dụng "$title" (Lương: $pay, trạng thái: $status)',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+    return docRef.id;
+  }
+
+  /// Cập nhật nội dung bài đăng tuyển dụng + ghi audit_logs
+  Future<void> updateCareer({
+    required String careerId,
+    required String title,
+    required String pay,
+    required String description,
+    required List<String> requirements,
+    required String status,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final batch = _db.batch();
+    final docRef = _db.collection('careers').doc(careerId);
+
+    batch.update(docRef, {
+      'title': title.trim(),
+      'pay': pay.trim().isEmpty ? 'Thỏa thuận' : pay.trim(),
+      'description': description.trim(),
+      'requirements': requirements,
+      'status': status,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'career.update',
+      'target_type': 'career',
+      'target_id': careerId,
+      'actor_email': adminEmail,
+      'reason': reason.trim().isEmpty ? 'Admin cập nhật tin tuyển dụng' : reason.trim(),
+      'details': 'Cập nhật tin tuyển dụng "$title" (Lương: $pay, trạng thái: $status)',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  /// Bật/Tắt nhanh trạng thái bài tuyển dụng ('active' <-> 'paused') + ghi audit_logs
+  Future<void> toggleCareerStatus({
+    required String careerId,
+    required String title,
+    required String newStatus,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final batch = _db.batch();
+    final docRef = _db.collection('careers').doc(careerId);
+
+    batch.update(docRef, {
+      'status': newStatus,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+
+    final statusLabel = newStatus == 'active' ? 'Đang tuyển' : 'Tạm dừng nhận hồ sơ';
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'career.status_change',
+      'target_type': 'career',
+      'target_id': careerId,
+      'actor_email': adminEmail,
+      'reason': reason.trim().isEmpty ? 'Admin đổi trạng thái tin tuyển dụng' : reason.trim(),
+      'details': 'Đổi trạng thái tin "$title" -> $statusLabel ($newStatus)',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  /// Xóa bài đăng tuyển dụng + ghi audit_logs
+  Future<void> deleteCareer({
+    required String careerId,
+    required String title,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final batch = _db.batch();
+    final docRef = _db.collection('careers').doc(careerId);
+
+    batch.delete(docRef);
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'career.delete',
+      'target_type': 'career',
+      'target_id': careerId,
+      'actor_email': adminEmail,
+      'reason': reason.trim().isEmpty ? 'Admin xóa tin tuyển dụng' : reason.trim(),
+      'details': 'Đã xóa tin tuyển dụng "$title" (ID: $careerId)',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 8. QUẢN LÝ VÙNG GIAO HÀNG (delivery_zones)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Stream<List<DeliveryZone>> deliveryZonesStream() {
+    return _db.collection('delivery_zones').snapshots().map((snap) {
+      final list = snap.docs.map((d) {
+        final data = d.data();
+        return DeliveryZone(
+          id: d.id,
+          city: data['city'] as String? ?? '',
+          district: data['district'] as String? ?? '',
+          fee: (data['fee'] as num?) ?? 0,
+        );
+      }).toList();
+      list.sort((a, b) => a.label.compareTo(b.label));
+      return list;
+    });
+  }
+
+  Future<void> saveDeliveryZone({
+    String? zoneId,
+    required String city,
+    required String district,
+    required num fee,
+    required String adminUid,
+    required String adminEmail,
+  }) async {
+    final isNew = zoneId == null || zoneId.trim().isEmpty;
+    final docRef = isNew
+        ? _db.collection('delivery_zones').doc()
+        : _db.collection('delivery_zones').doc(zoneId.trim());
+
+    final batch = _db.batch();
+    batch.set(
+      docRef,
+      {
+        'city': city.trim(),
+        'district': district.trim(),
+        'fee': fee,
+        'updated_at': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': isNew ? 'delivery_zone.create' : 'delivery_zone.update',
+      'target_type': 'delivery_zone',
+      'target_id': docRef.id,
+      'actor_email': adminEmail,
+      'reason': isNew ? 'Thêm vùng giao hàng mới' : 'Cập nhật phí vùng giao hàng',
+      'details': '${isNew ? "Thêm" : "Cập nhật"} vùng "$district, $city" — Phí: $fee đ',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  Future<void> deleteDeliveryZone({
+    required String zoneId,
+    required String label,
+    required String adminUid,
+    required String adminEmail,
+  }) async {
+    final batch = _db.batch();
+    batch.delete(_db.collection('delivery_zones').doc(zoneId));
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'delivery_zone.delete',
+      'target_type': 'delivery_zone',
+      'target_id': zoneId,
+      'actor_email': adminEmail,
+      'reason': 'Admin xoá vùng giao hàng',
+      'details': 'Đã xoá vùng giao hàng "$label" (ID: $zoneId)',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
   }
 }

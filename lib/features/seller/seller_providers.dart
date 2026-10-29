@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase_providers.dart';
 import '../../models/order.dart';
+import '../../models/stock_movement.dart';
 import '../../repositories/seller_repository.dart';
 
 /// Provider cung cấp instance SellerRepository.
@@ -20,6 +21,11 @@ final sellerOrdersStreamProvider = StreamProvider<List<Order>>((ref) {
 /// Stream danh sách sản phẩm kèm dữ liệu tồn kho tổng hợp cho Seller.
 final sellerProductsStreamProvider = StreamProvider<List<SellerStockItem>>((ref) {
   return ref.watch(sellerRepositoryProvider).sellerProductsStream();
+});
+
+/// Stream danh sách các phiếu nhập xuất kho (stock_movements)
+final stockMovementsStreamProvider = StreamProvider<List<StockMovement>>((ref) {
+  return ref.watch(sellerRepositoryProvider).stockMovementsStream();
 });
 
 /// Notifier lưu tab trạng thái lọc đơn hàng.

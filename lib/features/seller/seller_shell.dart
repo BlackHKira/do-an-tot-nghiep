@@ -26,8 +26,116 @@ class SellerShell extends ConsumerWidget {
     final currentPath = GoRouterState.of(context).matchedLocation;
 
     final profile = profileAsync.value;
-    final isAdmin = profile?.role == UserRole.admin;
+    final isLoading = profileAsync.isLoading;
     final isNarrow = MediaQuery.of(context).size.width < 900;
+
+    // 1. Trạng thái đang tải thông tin tài khoản
+    if (isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0F172A),
+        body: Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        ),
+      );
+    }
+
+    // 2. Chặn Customer tuyệt đối không cho vào Kênh Người bán / Quản trị
+    if (profile == null || profile.role == UserRole.customer) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEE2E2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.block_rounded, size: 52, color: Color(0xFFDC2626)),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Truy cập bị từ chối',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tài khoản của bạn là Khách hàng (Customer).\nPhân hệ này chỉ dành cho Người bán (Seller) hoặc Quản trị viên (Admin).',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brand600,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(Icons.home_rounded, size: 18),
+                  label: const Text('Về trang chủ Cửa hàng'),
+                  onPressed: () => context.go('/'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isAdmin = profile.role == UserRole.admin;
+
+    // 3. Chặn Seller truy cập các route Quản trị viên (/admin/*)
+    if (currentPath.startsWith('/admin') && !isAdmin) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEF3C7),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.admin_panel_settings_rounded, size: 52, color: Color(0xFFD97706)),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Khu vực Quản trị viên (Admin)',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Bạn đang đăng nhập quyền Người bán (Seller).\nChức năng quản trị này chỉ dành riêng cho Admin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brand600,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(Icons.storefront_rounded, size: 18),
+                  label: const Text('Về Kênh Người bán'),
+                  onPressed: () => context.go('/seller/dashboard'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -125,7 +233,7 @@ class SellerShell extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
-                      color: (isAdmin ? const Color(0xFF8B5CF6) : AppColors.brand600).withOpacity(0.3),
+                      color: (isAdmin ? const Color(0xFF8B5CF6) : AppColors.brand600).withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -171,6 +279,17 @@ class SellerShell extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
             children: [
+              _SidebarNavItem(
+                icon: Icons.dashboard_rounded,
+                label: 'Tổng quan Dashboard',
+                isActive: currentPath == '/seller/dashboard' ||
+                    currentPath == '/admin/dashboard' ||
+                    currentPath == '/seller' ||
+                    currentPath == '/admin',
+                onTap: () =>
+                    context.go(isAdmin ? '/admin/dashboard' : '/seller/dashboard'),
+              ),
+              const SizedBox(height: 12),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Text(
@@ -186,7 +305,7 @@ class SellerShell extends ConsumerWidget {
               _SidebarNavItem(
                 icon: Icons.receipt_long_rounded,
                 label: 'Quản lý Đơn hàng',
-                isActive: currentPath.startsWith('/seller/orders') || currentPath == '/seller',
+                isActive: currentPath.startsWith('/seller/orders'),
                 onTap: () => context.go('/seller/orders'),
               ),
               const SizedBox(height: 6),
@@ -245,10 +364,24 @@ class SellerShell extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 _SidebarNavItem(
+                  icon: Icons.post_add_rounded,
+                  label: 'Tuyển dụng & Nội dung',
+                  isActive: currentPath.startsWith('/admin/content'),
+                  onTap: () => context.go('/admin/content'),
+                ),
+                const SizedBox(height: 6),
+                _SidebarNavItem(
                   icon: Icons.tune_rounded,
-                  label: 'Cấu hình & Audit Log',
+                  label: 'Cấu hình Hệ thống & VietQR',
                   isActive: currentPath.startsWith('/admin/settings'),
                   onTap: () => context.go('/admin/settings'),
+                ),
+                const SizedBox(height: 6),
+                _SidebarNavItem(
+                  icon: Icons.history_edu_rounded,
+                  label: 'Nhật ký Audit Log',
+                  isActive: currentPath.startsWith('/admin/audit-logs'),
+                  onTap: () => context.go('/admin/audit-logs'),
                 ),
               ],
 
@@ -328,21 +461,31 @@ class SellerShell extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: isAdmin
-                                ? const Color(0xFF8B5CF6).withOpacity(0.2)
-                                : const Color(0xFF10B981).withOpacity(0.2),
+                                ? const Color(0xFF8B5CF6).withValues(alpha: 0.2)
+                                : (profile?.role == UserRole.seller
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                                    : const Color(0xFF64748B).withValues(alpha: 0.2)),
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color: isAdmin
-                                  ? const Color(0xFFA78BFA).withOpacity(0.5)
-                                  : const Color(0xFF34D399).withOpacity(0.5),
+                                  ? const Color(0xFFA78BFA).withValues(alpha: 0.5)
+                                  : (profile?.role == UserRole.seller
+                                      ? const Color(0xFF34D399).withValues(alpha: 0.5)
+                                      : const Color(0xFF94A3B8).withValues(alpha: 0.5)),
                             ),
                           ),
                           child: Text(
-                            isAdmin ? 'QUẢN TRỊ VIÊN' : 'NGƯỜI BÁN',
+                            isAdmin
+                                ? 'QUẢN TRỊ VIÊN'
+                                : (profile?.role == UserRole.seller ? 'NGƯỜI BÁN' : 'KHÁCH HÀNG'),
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
-                              color: isAdmin ? const Color(0xFFC4B5FD) : const Color(0xFFA7F3D0),
+                              color: isAdmin
+                                  ? const Color(0xFFC4B5FD)
+                                  : (profile?.role == UserRole.seller
+                                      ? const Color(0xFFA7F3D0)
+                                      : const Color(0xFFCBD5E1)),
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -364,7 +507,7 @@ class SellerShell extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     textStyle: const TextStyle(fontSize: 13),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   onPressed: () async {
@@ -404,7 +547,7 @@ class _SidebarNavItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
-        splashColor: AppColors.brand600.withOpacity(0.1),
+        splashColor: AppColors.brand600.withValues(alpha: 0.1),
         hoverColor: const Color(0xFF1E293B),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -414,7 +557,7 @@ class _SidebarNavItem extends StatelessWidget {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: AppColors.brand600.withOpacity(0.3),
+                      color: AppColors.brand600.withValues(alpha: 0.3),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),

@@ -226,13 +226,18 @@ class _AddToCartButton extends StatelessWidget {
 ///   • Chưa có — thẻ trong lưới, đọc riêng field này qua [productImageProvider].
 ///     Một thẻ ≈ một listener nhỏ, thay vì một listener 26 MB cho cả catalog.
 class ProductImage extends ConsumerWidget {
-  const ProductImage({required this.product, super.key});
+  const ProductImage({
+    required this.product,
+    this.customImageData,
+    super.key,
+  });
 
   final Product product;
+  final String? customImageData;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final embedded = product.imageData;
+    final embedded = customImageData ?? product.imageData;
     if (embedded != null) return _decode(embedded);
 
     // `snapshots()` trên 1 doc nhẹ nên ảnh về rất nhanh; nghe realtime để ảnh của
@@ -258,25 +263,42 @@ class ProductImage extends ConsumerWidget {
   }
 
   Widget _decode(String raw) {
-    if (raw.isEmpty) return const _ImagePlaceholder();
+    final value = raw.trim();
+    if (value.isEmpty) return const _ImagePlaceholder();
 
-    ImageProvider provider;
-    if (raw.startsWith('http://') || raw.startsWith('https://')) {
-      provider = NetworkImage(raw);
-    } else {
-      try {
-        final clean = raw.contains(',') ? raw.split(',').last : raw;
-        provider = MemoryImage(base64Decode(clean.trim()));
-      } catch (_) {
-        return const _ImagePlaceholder();
-      }
+    // 1. URL mạng trực tiếp.
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return Image.network(
+        value,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ImagePlaceholder(),
+      );
     }
 
-    return Image(
-      image: ResizeImage(provider, width: 400),
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => const _ImagePlaceholder(),
-    );
+    // 2. Đường dẫn tĩnh tương đối (`assets/products/...`).
+    // Trên web file nằm cùng origin nên Image.network tải được trực tiếp;
+    // ảnh base64 vẫn là nguồn chính trong Firestore.
+    if (value.startsWith('assets/') || value.startsWith('/assets/')) {
+      return Image.network(
+        value.startsWith('/') ? value.substring(1) : value,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ImagePlaceholder(),
+      );
+    }
+
+    // 3. Data URL hoặc chuỗi Base64 thuần trong `image_data`.
+    try {
+      final clean = value.contains(',') ? value.split(',').last : value;
+      final bytes = base64Decode(clean.trim());
+      if (bytes.length < 4) return const _ImagePlaceholder();
+      return Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _ImagePlaceholder(),
+      );
+    } catch (_) {
+      return const _ImagePlaceholder();
+    }
   }
 }
 

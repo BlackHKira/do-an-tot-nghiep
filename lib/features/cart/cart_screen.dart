@@ -48,7 +48,7 @@ class CartScreen extends ConsumerWidget {
                   line: line,
                   selected: (ref.watch(cartSelectionProvider).value ??
                           const <String>{})
-                      .contains(line.productId),
+                      .contains(line.cartKey),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -121,8 +121,12 @@ final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
 
   final lines = <CartLine>[];
   for (final entry in cart.entries) {
-    final product = ref.watch(productProvider(entry.key));
-    final stock = ref.watch(productStockProvider(entry.key));
+    final cartKey = entry.key;
+    final productId = getBaseProductId(cartKey);
+    final selectedOptions = getCartKeyOptions(cartKey);
+
+    final product = ref.watch(productProvider(productId));
+    final stock = ref.watch(productStockProvider(productId));
     if (product.isLoading || stock.isLoading) {
       return const AsyncValue.loading();
     }
@@ -132,11 +136,35 @@ final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
         StackTrace.current,
       );
     }
+
+    final p = product.value;
+    double priceDiff = 0.0;
+    String? customImage;
+    if (p != null && selectedOptions.isNotEmpty) {
+      for (final opt in p.options) {
+        final val = selectedOptions[opt.name];
+        if (val != null) {
+          final choice = opt.choices.firstWhere(
+            (c) => c.label == val,
+            orElse: () => opt.choices.first,
+          );
+          priceDiff += choice.priceDiff;
+          if (choice.imageData != null && choice.imageData!.isNotEmpty) {
+            customImage = choice.imageData;
+          }
+        }
+      }
+    }
+
     lines.add(CartLine(
-      productId: entry.key,
+      cartKey: cartKey,
+      productId: productId,
       quantity: entry.value,
-      product: product.value,
+      product: p,
       stockAvailable: stock.value?.stockAvailable ?? 0,
+      selectedOptions: selectedOptions,
+      priceDiff: priceDiff,
+      customImageData: customImage,
     ));
   }
   return AsyncValue.data(lines);
@@ -154,7 +182,7 @@ final selectedCartLinesProvider = Provider<List<CartLine>>((ref) {
   final lines = ref.watch(cartLinesProvider).value ?? const <CartLine>[];
   final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
   return lines
-      .where((line) => selection.contains(line.productId) && line.inStock)
+      .where((line) => selection.contains(line.cartKey) && line.inStock)
       .toList();
 });
 
@@ -170,7 +198,7 @@ final cartSelectedCountProvider = Provider<int>((ref) {
   final lines = ref.watch(cartLinesProvider).value ?? const <CartLine>[];
   final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
   return lines
-      .where((l) => selection.contains(l.productId) && l.inStock)
+      .where((l) => selection.contains(l.cartKey) && l.inStock)
       .length;
 });
 
@@ -196,19 +224,19 @@ class _CartRow extends ConsumerWidget {
         children: [
           // Checkbox chon mua — het hhang khong cho tick.
           Checkbox(
-            key: ValueKey('cart-checkbox-${line.productId}'),
+            key: ValueKey('cart-checkbox-${line.cartKey}'),
             value: selected && !outOfStock,
             tristate: false,
             onChanged: outOfStock
                 ? null
                 : (_) =>
-                    ref.read(cartSelectionProvider.notifier).toggle(line.productId),
+                    ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
           ),
           GestureDetector(
             onTap: outOfStock
                 ? null
                 : () =>
-                    ref.read(cartSelectionProvider.notifier).toggle(line.productId),
+                    ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
@@ -216,7 +244,10 @@ class _CartRow extends ConsumerWidget {
                 height: 72,
                 child: product == null
                     ? const ColoredBox(color: Color(0xFFF1F5F9))
-                    : ProductImage(product: product),
+                    : ProductImage(
+                        product: product,
+                        customImageData: line.customImageData,
+                      ),
               ),
             ),
           ),
@@ -235,14 +266,34 @@ class _CartRow extends ConsumerWidget {
                     color: Color(0xFF0F172A),
                   ),
                 ),
+                if (line.selectedOptions.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      line.selectedOptionsSummary,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF475569),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   product == null
                       ? 'Vui lòng xóa sản phẩm này khỏi giỏ'
-                      : formatPrice(product.price),
-                  style: TextStyle(
+                      : formatPrice(line.unitPrice),
+                  style: const TextStyle(
                     fontSize: 12.5,
-                    color: const Color(0xFF64748B),
+                    color: Color(0xFF64748B),
                   ),
                 ),
                 if (!line.inStock && product != null) ...[
@@ -266,10 +317,10 @@ class _CartRow extends ConsumerWidget {
                           line.quantity < line.stockAvailable,
                       onDecrease: () => ref
                           .read(cartProvider.notifier)
-                          .setQuantity(line.productId, line.quantity - 1),
+                          .setQuantity(line.cartKey, line.quantity - 1),
                       onIncrease: () => ref
                           .read(cartProvider.notifier)
-                          .setQuantity(line.productId, line.quantity + 1),
+                          .setQuantity(line.cartKey, line.quantity + 1),
                     ),
                     const Spacer(),
                     Text(
@@ -282,9 +333,9 @@ class _CartRow extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      key: ValueKey('cart-delete-${line.productId}'),
+                      key: ValueKey('cart-delete-${line.cartKey}'),
                       onPressed: () =>
-                          ref.read(cartProvider.notifier).remove(line.productId),
+                          ref.read(cartProvider.notifier).remove(line.cartKey),
                       icon: const Icon(Icons.delete_outline, size: 20),
                       color: const Color(0xFF94A3B8),
                       tooltip: 'Xoá',
@@ -484,7 +535,7 @@ class _SelectAllHeader extends ConsumerWidget {
     // Chi nhung dong con hang moi duoc tick — het hang luon bo qua.
     final selectableIds = lines
         .where((l) => l.inStock && l.product != null)
-        .map((l) => l.productId)
+        .map((l) => l.cartKey)
         .toList();
     final selectedSelectable =
         selectableIds.where(selection.contains).length;

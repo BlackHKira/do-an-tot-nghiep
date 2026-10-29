@@ -10,6 +10,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import '../models/order.dart';
 import '../models/product.dart';
 import '../models/product_spec.dart';
+import '../models/stock_movement.dart';
 
 class SellerStockItem {
   const SellerStockItem({
@@ -90,9 +91,17 @@ class SellerRepository {
       'created_at': FieldValue.serverTimestamp(),
     });
 
-    // 3. Trừ kho và ghi stock_movements cho từng sản phẩm
+    // 3. Trừ kho và ghi stock_movements cho từng sản phẩm (gộp số lượng theo productId nếu đơn có nhiều biến thể cùng SP)
+    final qtyByProduct = <String, int>{};
     for (final item in items) {
-      final invRef = _db.collection('inventory').doc(item.productId);
+      qtyByProduct[item.productId] =
+          (qtyByProduct[item.productId] ?? 0) + item.quantity;
+    }
+
+    for (final entry in qtyByProduct.entries) {
+      final productId = entry.key;
+      final totalQty = entry.value;
+      final invRef = _db.collection('inventory').doc(productId);
       final invDoc = await invRef.get();
       if (invDoc.exists) {
         final data = invDoc.data() ?? {};
@@ -100,8 +109,9 @@ class SellerRepository {
         final reserved = (data['stock_reserved'] as num?)?.toInt() ?? 0;
         final available = (data['stock_available'] as num?)?.toInt() ?? 0;
 
-        final newOnHand = onHand >= item.quantity ? onHand - item.quantity : 0;
-        final newAvailable = available >= item.quantity ? available - item.quantity : 0;
+        final deducted = onHand >= totalQty ? totalQty : onHand;
+        final newOnHand = onHand - deducted;
+        final newAvailable = available >= deducted ? available - deducted : 0;
 
         batch.update(invRef, {
           'stock_on_hand': newOnHand,
@@ -111,14 +121,16 @@ class SellerRepository {
         });
 
         // Ghi stock_movements (loại sale_online)
-        batch.set(_db.collection('stock_movements').doc(), {
-          'product_id': item.productId,
-          'type': 'sale_online',
-          'quantity': -item.quantity,
-          'reason': 'Xuất kho cho đơn hàng ${order.shortCode}',
-          'actor_id': staffUid,
-          'created_at': FieldValue.serverTimestamp(),
-        });
+        if (deducted > 0) {
+          batch.set(_db.collection('stock_movements').doc(), {
+            'product_id': productId,
+            'type': 'sale_online',
+            'quantity': -deducted,
+            'reason': 'Xuất kho cho đơn hàng ${order.shortCode}',
+            'actor_id': staffUid,
+            'created_at': FieldValue.serverTimestamp(),
+          });
+        }
       }
     }
 
@@ -214,30 +226,38 @@ class SellerRepository {
       'created_at': FieldValue.serverTimestamp(),
     });
 
-    // Nếu đơn đã confirmed (đã trừ kho), hoàn lại số lượng tồn kho
+    // Nếu đơn đã confirmed (đã trừ kho), hoàn lại số lượng tồn kho (gộp theo productId)
     if (order.status != OrderStatus.pending) {
       final itemsSnap = await orderRef.collection('items').get();
+      final qtyByProduct = <String, int>{};
       for (final doc in itemsSnap.docs) {
         final item = OrderItem.fromFirestore(doc.id, doc.data());
-        final invRef = _db.collection('inventory').doc(item.productId);
+        qtyByProduct[item.productId] =
+            (qtyByProduct[item.productId] ?? 0) + item.quantity;
+      }
+
+      for (final entry in qtyByProduct.entries) {
+        final productId = entry.key;
+        final totalQty = entry.value;
+        final invRef = _db.collection('inventory').doc(productId);
         final invDoc = await invRef.get();
-        if (invDoc.exists) {
+        if (invDoc.exists && totalQty > 0) {
           final data = invDoc.data() ?? {};
           final onHand = (data['stock_on_hand'] as num?)?.toInt() ?? 0;
           final available = (data['stock_available'] as num?)?.toInt() ?? 0;
           final reserved = (data['stock_reserved'] as num?)?.toInt() ?? 0;
 
           batch.update(invRef, {
-            'stock_on_hand': onHand + item.quantity,
-            'stock_available': available + item.quantity,
+            'stock_on_hand': onHand + totalQty,
+            'stock_available': available + totalQty,
             'stock_reserved': reserved,
             'updated_at': FieldValue.serverTimestamp(),
           });
 
           batch.set(_db.collection('stock_movements').doc(), {
-            'product_id': item.productId,
+            'product_id': productId,
             'type': 'return',
-            'quantity': item.quantity,
+            'quantity': totalQty,
             'reason': 'Hoàn kho do huỷ đơn ${order.shortCode}',
             'actor_id': staffUid,
             'created_at': FieldValue.serverTimestamp(),
@@ -264,6 +284,10 @@ class SellerRepository {
       return prodSnap.docs.map((d) {
         final data = d.data();
         final inv = invMap[d.id] ?? {};
+        final rawImg = (data['image_data'] as String?) ??
+            ((data['images'] is List && (data['images'] as List).isNotEmpty)
+                ? (data['images'] as List).first as String
+                : null);
         return SellerStockItem(
           productId: d.id,
           productName: data['name'] as String? ?? '',
@@ -271,7 +295,7 @@ class SellerRepository {
           categoryId: data['category_id'] as String? ?? '',
           price: (data['price'] as num?) ?? 0,
           isAvailable: data['is_available'] as bool? ?? true,
-          imageData: data['image_data'] as String?,
+          imageData: rawImg,
           stockOnHand: (inv['stock_on_hand'] as num?)?.toInt() ?? 0,
           stockReserved: (inv['stock_reserved'] as num?)?.toInt() ?? 0,
           stockAvailable: (inv['stock_available'] as num?)?.toInt() ?? 0,
@@ -282,7 +306,7 @@ class SellerRepository {
   }
 
   /// Thêm hoặc sửa sản phẩm và thông số kỹ thuật (Specs)
-  Future<void> saveProduct({
+  Future<String> saveProduct({
     required String? productId, // null nếu tạo mới
     required String name,
     required String sku,
@@ -294,6 +318,8 @@ class SellerRepository {
     required Map<String, String> specs,
     required int initialStock,
     required String staffUid,
+    List<ProductOption>? options,
+    Set<String>? removedSpecKeys,
   }) async {
     final isNew = productId == null || productId.isEmpty;
     final id = isNew ? _db.collection('products').doc().id : productId;
@@ -311,15 +337,34 @@ class SellerRepository {
     };
     if (imageData != null && imageData.isNotEmpty) {
       prodData['image_data'] = imageData;
+    } else if (!isNew) {
+      prodData['image_data'] = FieldValue.delete();
+    }
+    if (options != null) {
+      prodData['options'] = options.map((o) => o.toMap()).toList();
     }
 
     batch.set(prodRef, prodData, SetOptions(merge: true));
 
     // Lưu các specs vào subcollection specs/{specKey}
     for (final entry in specs.entries) {
-      if (entry.key.trim().isNotEmpty && entry.value.trim().isNotEmpty) {
-        final specRef = prodRef.collection('specs').doc(entry.key.trim());
-        batch.set(specRef, {'value': entry.value.trim()});
+      final key = entry.key.trim();
+      final val = entry.value.trim();
+      if (key.isNotEmpty) {
+        final specRef = prodRef.collection('specs').doc(key);
+        if (val.isNotEmpty) {
+          batch.set(specRef, {'value': val});
+        } else if (!isNew) {
+          batch.delete(specRef);
+        }
+      }
+    }
+    if (!isNew && removedSpecKeys != null) {
+      for (final removedKey in removedSpecKeys) {
+        final k = removedKey.trim();
+        if (k.isNotEmpty && !specs.containsKey(k)) {
+          batch.delete(prodRef.collection('specs').doc(k));
+        }
       }
     }
 
@@ -346,6 +391,7 @@ class SellerRepository {
     }
 
     await batch.commit();
+    return id;
   }
 
   /// Điều chỉnh số lượng nhập kho / xuất kho
@@ -357,7 +403,26 @@ class SellerRepository {
   }) async {
     final invRef = _db.collection('inventory').doc(productId);
     final invDoc = await invRef.get();
-    if (!invDoc.exists) return;
+    if (!invDoc.exists) {
+      final initial = deltaQuantity > 0 ? deltaQuantity : 0;
+      final batch = _db.batch();
+      batch.set(invRef, {
+        'stock_on_hand': initial,
+        'stock_reserved': 0,
+        'stock_available': initial,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      batch.set(_db.collection('stock_movements').doc(), {
+        'product_id': productId,
+        'type': 'purchase',
+        'quantity': initial,
+        'reason': reason.trim().isNotEmpty ? reason.trim() : 'Khởi tạo tồn kho ban đầu',
+        'actor_id': staffUid,
+        'created_at': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+      return;
+    }
 
     final data = invDoc.data() ?? {};
     final onHand = (data['stock_on_hand'] as num?)?.toInt() ?? 0;
@@ -389,5 +454,61 @@ class SellerRepository {
     });
 
     await batch.commit();
+  }
+
+  /// Bật / Tắt trạng thái bán của sản phẩm (is_available) trực tiếp
+  Future<void> toggleProductAvailability({
+    required String productId,
+    required bool isAvailable,
+  }) async {
+    await _db.collection('products').doc(productId).update({
+      'is_available': isAvailable,
+    });
+  }
+
+  /// Stream danh sách phiếu nhập xuất kho (stock_movements)
+  Stream<List<StockMovement>> stockMovementsStream() {
+    return _db
+        .collection('stock_movements')
+        .orderBy('created_at', descending: true)
+        .limit(100)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => StockMovement.fromFirestore(d.id, d.data()))
+            .toList());
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 3. QUẢN LÝ DANH MỤC SẢN PHẨM (Categories)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Thêm hoặc cập nhật danh mục sản phẩm (categories/{catId})
+  Future<String> saveCategory({
+    String? categoryId,
+    required String name,
+    required int sortOrder,
+    String? icon,
+  }) async {
+    final trimmedName = name.trim();
+    final safeName =
+        trimmedName.length > 60 ? trimmedName.substring(0, 60) : trimmedName;
+    final isNew = categoryId == null || categoryId.trim().isEmpty;
+    final docRef = isNew
+        ? _db.collection('categories').doc()
+        : _db.collection('categories').doc(categoryId.trim());
+    final data = <String, dynamic>{
+      'name': safeName,
+      'sort_order': sortOrder < 0 ? 0 : sortOrder,
+    };
+    if (icon != null && icon.trim().isNotEmpty) {
+      data['icon'] = icon.trim();
+    }
+    await docRef.set(data, SetOptions(merge: true));
+    return docRef.id;
+  }
+
+  /// Xoá danh mục sản phẩm
+  Future<void> deleteCategory(String categoryId) async {
+    await _db.collection('categories').doc(categoryId).delete();
   }
 }

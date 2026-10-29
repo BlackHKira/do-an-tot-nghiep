@@ -40,14 +40,26 @@ class WebTopBar extends ConsumerWidget {
                   label: 'Bán hàng trực tuyến',
                   onTap: () => context.go('/category'),
                 ),
-                _TopLink(label: 'Chính sách bảo hành', onTap: () {}),
-                _TopLink(label: 'Đổi trả 7 ngày', onTap: () {}),
-                _TopLink(label: 'Hướng dẫn thanh toán', onTap: () {}),
+                _TopLink(
+                  label: 'Chính sách bảo hành',
+                  onTap: () => context.go('/info/warranty'),
+                ),
+                _TopLink(
+                  label: 'Đổi trả 7 ngày',
+                  onTap: () => context.go('/info/return7'),
+                ),
+                _TopLink(
+                  label: 'Hướng dẫn thanh toán',
+                  onTap: () => context.go('/info/payguide'),
+                ),
                 _TopLink(
                   label: 'Tra cứu đơn hàng',
-                  onTap: () => context.go('/orders'),
+                  onTap: () => context.go('/info/track'),
                 ),
-                _TopLink(label: 'Liên hệ', onTap: () {}),
+                _TopLink(
+                  label: 'Liên hệ',
+                  onTap: () => context.go('/info/contact'),
+                ),
               ],
             ),
           ),
@@ -73,7 +85,7 @@ class WebTopBar extends ConsumerWidget {
               if (isLoggedIn)
                 _TopLink(
                   label: 'Đăng xuất',
-                  onTap: () => ref.read(firebaseAuthProvider).signOut(),
+                  onTap: () => _handleSignOut(context, ref),
                 )
               else
                 _TopLink(
@@ -86,6 +98,37 @@ class WebTopBar extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _handleSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đăng xuất tài khoản'),
+        content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB91C1C),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(firebaseAuthProvider).signOut();
+      if (context.mounted) {
+        context.go('/login');
+      }
+    }
   }
 }
 
@@ -105,13 +148,18 @@ class _TopLink extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: emphasize ? Colors.white : const Color(0xFFCBD5E1),
-            fontSize: 12.5,
-            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          color: Colors.transparent,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: emphasize ? Colors.white : const Color(0xFFCBD5E1),
+              fontSize: 12.5,
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+            ),
           ),
         ),
       ),

@@ -1,21 +1,3 @@
-// lib/features/catalog/product_detail_screen.dart
-// Chi tiết sản phẩm — prototype §5.4 / CW.pd (web) và CM.pd (mobile).
-//
-// Bố cục web: breadcrumb → cột ảnh (ảnh vuông 1:1 + chính hãng + 4 ảnh nhỏ +
-// bảng so sánh nhanh) | cột thông tin (giá, tên, tồn, thông số, mô tả,
-// chính sách) → dưới là lưới "Sản phẩm cùng nhóm" | panel phải dính (SKU,
-// danh mục, kho, nút mua).
-// Mobile: ảnh → breadcrumb → giá → tồn → thông số → mô tả → chính sách →
-// sản phẩm cùng loại, và thanh nút "Giỏ / Mua ngay" dính đáy.
-//
-// Prototype vẽ thêm những gì không có nguồn dữ liệu nên chỗ này KHÔNG dựng,
-// thay vì hiện dòng trống cho giống bản mockup:
-// - Giá gốc / khuyến mãi / đánh giá / số lượng đã bán: `products` chỉ có một
-//   trường `price` và Firestore không có collection đánh giá (§3.2).
-// - Bảo hành, đổi mới, đổi trả, xuất xứ: không có trường nào trong
-//   `settings/store` lẫn `products`. Chỉ phí giao (`delivery_fee_flat`) và địa
-//   chỉ kho đọc được.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -281,7 +263,17 @@ class _Breadcrumb extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 6,
         children: [
-          const Text('🏠 Trang chủ', style: TextStyle(fontSize: 13.5)),
+          InkWell(
+            onTap: () => context.go('/'),
+            child: const Text(
+              '🏠 Trang chủ',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppColors.brand600,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
           const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
           InkWell(
             onTap: () => context.go(

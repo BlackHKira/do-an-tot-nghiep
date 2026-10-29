@@ -72,7 +72,7 @@ class OrderRepository {
       'created_at': FieldValue.serverTimestamp(),
     });
     for (final item in items) {
-      batch.set(orderRef.collection('items').doc(item.productId),
+      batch.set(orderRef.collection('items').doc(item.effectiveKey),
           item.toFirestore());
     }
     batch.set(orderRef.collection('history').doc(), {
@@ -84,7 +84,7 @@ class OrderRepository {
     final cartItems =
         _db.collection('users').doc(uid).collection('carts').doc('active');
     for (final item in items) {
-      batch.delete(cartItems.collection('items').doc(item.productId));
+      batch.delete(cartItems.collection('items').doc(item.effectiveKey));
     }
     await batch.commit();
   }

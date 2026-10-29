@@ -27,6 +27,20 @@ class StoreSettings {
   final String bankBin;
   final String bankAccountNo;
   final String bankAccountName;
+  /// Dẫn nhập giới thiệu cửa hàng (hiện ở /info/about)
+  final String aboutIntro;
+  /// Danh sách cam kết của DHHShop (hiện ở /info/about)
+  final List<String> commitments;
+  /// Mô tả ngắn / Khẩu hiệu ở Footer cột 1 (thay cho đoạn 100 sản phẩm thật...)
+  final String footerDescription;
+  /// Dòng cam kết / tem bảo hành ở Footer cột 4 (để rỗng nếu muốn ẩn)
+  final String footerBadge;
+  /// Có hiển thị khung bản đồ / vị trí cửa hàng ở Footer không
+  final bool showMap;
+  /// Chú thích bản đồ ở Footer
+  final String mapNote;
+  /// Dòng bản quyền copyright ở chân trang
+  final String copyright;
   /// Lần cuối doc được Admin cập nhật.
   final DateTime? updatedAt;
 
@@ -39,10 +53,24 @@ class StoreSettings {
     this.bankBin = '',
     this.bankAccountNo = '',
     this.bankAccountName = '',
+    this.aboutIntro = '',
+    this.commitments = const [],
+    this.footerDescription = '',
+    this.footerBadge = '🛡 Hàng chính hãng · tem bảo hành',
+    this.showMap = true,
+    this.mapNote = 'Bản đồ sẽ được cập nhật.',
+    this.copyright = '',
     this.updatedAt,
   });
 
   factory StoreSettings.fromFirestore(Map<String, dynamic> data) {
+    List<String> parseCommitments(dynamic raw) {
+      if (raw is List) {
+        return raw.map((e) => e?.toString() ?? '').where((s) => s.isNotEmpty).toList();
+      }
+      return const [];
+    }
+
     return StoreSettings(
       name: data['name'] is String ? data['name'] as String : '',
       phone: data['phone'] is String ? data['phone'] as String : '',
@@ -58,6 +86,19 @@ class StoreSettings {
       bankAccountName: data['bank_account_name'] is String
           ? data['bank_account_name'] as String
           : '',
+      aboutIntro: data['about_intro'] is String ? data['about_intro'] as String : '',
+      commitments: parseCommitments(data['commitments']),
+      footerDescription: data['footer_description'] is String
+          ? data['footer_description'] as String
+          : '',
+      footerBadge: data.containsKey('footer_badge')
+          ? (data['footer_badge'] is String ? data['footer_badge'] as String : '')
+          : '🛡 Hàng chính hãng · tem bảo hành',
+      showMap: data['show_map'] is bool ? data['show_map'] as bool : true,
+      mapNote: data['map_note'] is String
+          ? data['map_note'] as String
+          : 'Bản đồ sẽ được cập nhật.',
+      copyright: data['copyright'] is String ? data['copyright'] as String : '',
       updatedAt: data['updated_at'] is Timestamp
           ? (data['updated_at'] as Timestamp).toDate()
           : null,

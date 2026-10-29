@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:do_an_tot_nghiem/core/auth_providers.dart';
 import 'package:do_an_tot_nghiem/core/auth_service.dart';
@@ -126,6 +127,10 @@ Future<_FakeAuthService> _pumpForm(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('Form Đăng nhập', () {
     testWidgets('email rỗng thì chặn, không gọi SDK', (tester) async {
       final fake = await _pumpForm(tester, isLogin: true);
@@ -207,13 +212,84 @@ void main() {
       expect(find.text('TRANG CHU'), findsOneWidget);
     });
 
-    // Checkbox "Nhớ đăng nhập 30 ngày" đã bị bỏ vì `_rememberLogin` không được
-    // đọc ở đâu — bỏ tick không đổi gì, còn tick cũng không làm gì thêm.
-    testWidgets('không còn checkbox "Nhớ đăng nhập 30 ngày"', (tester) async {
+    testWidgets('mặc định có checkbox Ghi nhớ tài khoản chưa tick và ô email rỗng',
+        (tester) async {
       await _pumpForm(tester, isLogin: true);
 
-      expect(find.text('Nhớ đăng nhập 30 ngày'), findsNothing);
-      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('Ghi nhớ tài khoản'), findsOneWidget);
+      final checkboxFinder = find.byKey(const ValueKey('rememberAccountCheckbox'));
+      expect(checkboxFinder, findsOneWidget);
+      expect((tester.widget(checkboxFinder) as Checkbox).value, isFalse);
+    });
+
+    testWidgets(
+        'tick Ghi nhớ tài khoản và đăng nhập thành công thì lưu email vào SharedPreferences',
+        (tester) async {
+      await _pumpForm(tester, isLogin: true);
+
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'khach@vidu.com',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'matkhau111',
+      );
+      await tester.tap(find.text('Ghi nhớ tài khoản'));
+      await tester.pumpAndSettle();
+
+      final checkboxFinder = find.byKey(const ValueKey('rememberAccountCheckbox'));
+      expect((tester.widget(checkboxFinder) as Checkbox).value, isTrue);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+      await tester.pumpAndSettle();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('remember_account'), isTrue);
+      expect(prefs.getString('saved_login_email'), 'khach@vidu.com');
+    });
+
+    testWidgets(
+        'đã có tài khoản lưu trong SharedPreferences thì tự động điền email và bật checkbox',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'remember_account': true,
+        'saved_login_email': 'nhomang@vidu.com',
+      });
+
+      await _pumpForm(tester, isLogin: true);
+
+      final emailFormField = tester.widget<TextFormField>(find.byType(TextFormField).at(0));
+      expect(emailFormField.controller?.text, 'nhomang@vidu.com');
+
+      final checkboxFinder = find.byKey(const ValueKey('rememberAccountCheckbox'));
+      expect((tester.widget(checkboxFinder) as Checkbox).value, isTrue);
+    });
+
+    testWidgets(
+        'bỏ tick Ghi nhớ tài khoản và đăng nhập thì xoá tài khoản đã lưu',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'remember_account': true,
+        'saved_login_email': 'nhomang@vidu.com',
+      });
+
+      await _pumpForm(tester, isLogin: true);
+
+      // Bỏ tick
+      await tester.tap(find.text('Ghi nhớ tài khoản'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'matkhau111',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+      await tester.pumpAndSettle();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('remember_account'), isFalse);
+      expect(prefs.getString('saved_login_email'), isNull);
     });
   });
 

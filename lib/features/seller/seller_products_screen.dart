@@ -10,6 +10,8 @@ import 'package:intl/intl.dart';
 import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../models/category.dart';
+import '../../models/product.dart';
 import '../../repositories/seller_repository.dart';
 import '../catalog/catalog_providers.dart';
 import 'seller_providers.dart';
@@ -19,6 +21,17 @@ class SellerProductsScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<SellerProductsScreen> createState() => _SellerProductsScreenState();
+}
+
+Uint8List? _safeBase64Decode(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final trimmed = raw.trim();
+  try {
+    final clean = trimmed.contains(',') ? trimmed.split(',').last : trimmed;
+    return base64Decode(clean.trim());
+  } catch (_) {
+    return null;
+  }
 }
 
 class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
@@ -67,22 +80,44 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                           ),
                         ],
                       ),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.brand600,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.brand600,
+                              side: const BorderSide(color: AppColors.brand600),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(Icons.category_outlined, size: 19),
+                            label: const Text(
+                              'Quản lý danh mục',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            onPressed: () => _openCategoryManagerDialog(context),
                           ),
-                          elevation: 2,
-                        ),
-                        icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                        label: const Text(
-                          'Thêm sản phẩm',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        onPressed: () => _openProductFormDialog(context, ref, null),
+                          const SizedBox(width: 12),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.brand600,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 2,
+                            ),
+                            icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                            label: const Text(
+                              'Thêm sản phẩm',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            onPressed: () => _openProductFormDialog(context, ref, null),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -613,7 +648,12 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     if (raw == null || raw.trim().isEmpty) return placeholder;
 
     final trimmed = raw.trim();
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    // URL tuyệt đối / đường dẫn tĩnh tương đối dùng Image.network; chỉ base64
+    // (chuỗi dài) mới decode.
+    final isRemote = trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        (!trimmed.startsWith('data:image') && trimmed.length < 200);
+    if (isRemote) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: Container(
@@ -632,8 +672,8 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
       );
     }
 
-    try {
-      final bytes = base64Decode(trimmed);
+    final bytes = _safeBase64Decode(trimmed);
+    if (bytes != null && bytes.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: Container(
@@ -650,9 +690,8 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           ),
         ),
       );
-    } catch (_) {
-      return placeholder;
     }
+    return placeholder;
   }
 
   void _openQuickStockDialog(BuildContext context, WidgetRef ref, SellerStockItem item) {
@@ -748,6 +787,361 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
       builder: (ctx) => _ProductFormDialog(item: item),
     );
   }
+
+  void _openCategoryManagerDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => const _CategoryManagerDialog(),
+    );
+  }
+}
+
+class _CategoryManagerDialog extends ConsumerStatefulWidget {
+  const _CategoryManagerDialog();
+
+  @override
+  ConsumerState<_CategoryManagerDialog> createState() => _CategoryManagerDialogState();
+}
+
+class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> {
+  final _nameCtrl = TextEditingController();
+  final _iconCtrl = TextEditingController(text: '📦');
+  final _sortCtrl = TextEditingController(text: '10');
+  String? _editingCategoryId;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _iconCtrl.dispose();
+    _sortCtrl.dispose();
+    super.dispose();
+  }
+
+  void _startEdit(Category cat) {
+    setState(() {
+      _editingCategoryId = cat.id;
+      _nameCtrl.text = cat.name;
+      _iconCtrl.text = cat.icon ?? '📦';
+      _sortCtrl.text = cat.sortOrder.toString();
+    });
+  }
+
+  void _resetForm() {
+    setState(() {
+      _editingCategoryId = null;
+      _nameCtrl.clear();
+      _iconCtrl.text = '📦';
+      _sortCtrl.text = '10';
+    });
+  }
+
+  Future<void> _saveCategory() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
+      final sortOrder = int.tryParse(_sortCtrl.text.trim()) ?? 0;
+      await ref.read(sellerRepositoryProvider).saveCategory(
+            categoryId: _editingCategoryId,
+            name: name,
+            sortOrder: sortOrder,
+            icon: _iconCtrl.text.trim(),
+            staffUid: uid,
+          );
+      ref.invalidate(categoriesProvider);
+      _resetForm();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã lưu danh mục thành công!'),
+            backgroundColor: Color(0xFF16A34A),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _deleteCategory(Category cat) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xác nhận xoá danh mục'),
+        content: Text('Bạn có chắc muốn xoá danh mục "${cat.name}" không?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xoá'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    try {
+      final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
+      await ref.read(sellerRepositoryProvider).deleteCategory(
+            categoryId: cat.id,
+            categoryName: cat.name,
+            staffUid: uid,
+          );
+      ref.invalidate(categoriesProvider);
+      if (_editingCategoryId == cat.id) _resetForm();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã xoá danh mục "${cat.name}"')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xoá danh mục: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categoriesAsync = ref.watch(categoriesProvider);
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Quản lý Danh mục sản phẩm',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _editingCategoryId == null
+                          ? 'Thêm danh mục mới'
+                          : 'Đang chỉnh sửa danh mục (#$_editingCategoryId)',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 70,
+                          child: TextField(
+                            controller: _iconCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Icon',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _nameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Tên danh mục *',
+                              hintText: 'VD: Điện thoại, Laptop...',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: _sortCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Thứ tự',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (_editingCategoryId != null)
+                          TextButton(
+                            onPressed: _resetForm,
+                            child: const Text('Huỷ sửa'),
+                          ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brand600,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _isSaving ? null : _saveCategory,
+                          icon: Icon(
+                            _editingCategoryId == null ? Icons.add : Icons.save_outlined,
+                            size: 18,
+                          ),
+                          label: Text(_editingCategoryId == null ? 'Thêm danh mục' : 'Cập nhật'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Danh sách danh mục hiện tại',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: categoriesAsync.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('Lỗi tải danh mục: $e')),
+                  data: (cats) {
+                    if (cats.isEmpty) {
+                      return const Center(child: Text('Chưa có danh mục nào.'));
+                    }
+                    return ListView.separated(
+                      itemCount: cats.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (ctx, i) {
+                        final c = cats[i];
+                        return ListTile(
+                          dense: true,
+                          leading: Text(
+                            c.icon?.isNotEmpty == true ? c.icon! : '📦',
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                          title: Text(
+                            c.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text('ID: ${c.id} • Thứ tự: ${c.sortOrder}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Sửa danh mục',
+                                icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.brand600),
+                                onPressed: () => _startEdit(c),
+                              ),
+                              IconButton(
+                                tooltip: 'Xoá danh mục',
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                onPressed: () => _deleteCategory(c),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionChoiceData {
+  _OptionChoiceData({
+    required String label,
+    required double priceDiff,
+    String? imageData,
+  })  : labelController = TextEditingController(text: label),
+        priceDiffController = TextEditingController(
+          text: priceDiff != 0 ? formatThousands(priceDiff) : '0',
+        ),
+        imageController = TextEditingController(text: imageData ?? '');
+
+  final TextEditingController labelController;
+  final TextEditingController priceDiffController;
+  final TextEditingController imageController;
+
+  void dispose() {
+    labelController.dispose();
+    priceDiffController.dispose();
+    imageController.dispose();
+  }
+
+  ProductOptionChoice toProductOptionChoice() {
+    final clean = priceDiffController.text.trim().replaceAll('.', '');
+    final diff = double.tryParse(clean) ?? 0.0;
+    final img = imageController.text.trim();
+    return ProductOptionChoice(
+      label: labelController.text.trim(),
+      priceDiff: diff,
+      imageData: img.isNotEmpty ? img : null,
+    );
+  }
+}
+
+class _OptionGroupData {
+  _OptionGroupData({
+    required String name,
+    List<_OptionChoiceData>? choices,
+  })  : nameController = TextEditingController(text: name),
+        choices = choices ?? [];
+
+  final TextEditingController nameController;
+  final List<_OptionChoiceData> choices;
+
+  void dispose() {
+    nameController.dispose();
+    for (final c in choices) {
+      c.dispose();
+    }
+  }
+
+  ProductOption toProductOption() {
+    return ProductOption(
+      name: nameController.text.trim(),
+      choices: choices
+          .map((c) => c.toProductOptionChoice())
+          .where((c) => c.label.isNotEmpty)
+          .toList(),
+    );
+  }
 }
 
 class _ProductFormDialog extends ConsumerStatefulWidget {
@@ -771,9 +1165,15 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   String? _selectedCategory;
   late bool _isAvailable;
   bool _isSaving = false;
+  bool _isLoadingDetails = false;
 
   // Key-value for specs
   final Map<String, TextEditingController> _specControllers = {};
+  final Set<String> _initialSpecKeys = {};
+  final Set<String> _removedSpecKeys = {};
+
+  // Variant options
+  final List<_OptionGroupData> _optionGroups = [];
 
   @override
   void initState() {
@@ -781,36 +1181,127 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     final p = widget.item;
     _nameController = TextEditingController(text: p?.productName ?? '');
     _skuController = TextEditingController(text: p?.sku ?? '');
-    _priceController = TextEditingController(text: p != null ? p.price.toString() : '');
+    _priceController = TextEditingController(
+      text: p != null ? formatThousands(p.price) : '',
+    );
     _stockController = TextEditingController(text: p != null ? p.stockOnHand.toString() : '10');
     _descController = TextEditingController();
     _imageController = TextEditingController(text: p?.imageData ?? '');
     _selectedCategory = p?.categoryId;
     _isAvailable = p?.isAvailable ?? true;
 
-    // Load existing specs if editing
-    if (p != null) {
-      ref.read(productSpecsProvider(p.productId)).whenData((specs) {
-        for (final s in specs) {
-          _specControllers[s.key] = TextEditingController(text: s.value);
-        }
-        if (mounted) setState(() {});
-      });
-
-      // Load full description
-      ref.read(productProvider(p.productId)).whenData((prod) {
-        if (prod?.description != null) {
-          _descController.text = prod!.description!;
-          if (mounted) setState(() {});
-        }
-      });
-    } else {
-      // Default initial spec keys
-      _specControllers['ram'] = TextEditingController(text: '');
-      _specControllers['rom'] = TextEditingController(text: '');
-      _specControllers['screen'] = TextEditingController(text: '');
-      _specControllers['battery'] = TextEditingController(text: '');
+    // Khởi tạo các nhãn thông số tiêu chuẩn để người bán dễ nhập
+    const standardKeys = ['ram', 'rom', 'screen', 'battery', 'chip', 'os'];
+    for (final k in standardKeys) {
+      _specControllers[k] = TextEditingController(text: '');
     }
+
+    // Tải đầy đủ thông tin chi tiết (mô tả, biến thể, thông số kỹ thuật) nếu đang sửa
+    if (p != null) {
+      _loadProductDetails(p.productId);
+    }
+  }
+
+  Future<void> _loadProductDetails(String productId) async {
+    setState(() => _isLoadingDetails = true);
+    try {
+      // 1. Tải mô tả, ảnh và biến thể tuỳ chọn từ tài liệu sản phẩm
+      final prod = await ref.read(productProvider(productId).future);
+      if (prod != null && mounted) {
+        if (prod.description != null && _descController.text.isEmpty) {
+          _descController.text = prod.description!;
+        }
+        if (_imageController.text.isEmpty && prod.imageData != null) {
+          _imageController.text = prod.imageData!;
+        }
+        if (prod.options.isNotEmpty && _optionGroups.isEmpty) {
+          _optionGroups.clear();
+          for (final opt in prod.options) {
+            _optionGroups.add(_OptionGroupData(
+              name: opt.name,
+              choices: opt.choices
+                  .map((c) => _OptionChoiceData(
+                        label: c.label,
+                        priceDiff: c.priceDiff,
+                        imageData: c.imageData,
+                      ))
+                  .toList(),
+            ));
+          }
+        }
+      }
+
+      // 2. Tải thông số kỹ thuật (specs) từ subcollection
+      final specs = await ref.read(productSpecsProvider(productId).future);
+      if (mounted) {
+        for (final s in specs) {
+          _initialSpecKeys.add(s.key);
+          if (_specControllers.containsKey(s.key)) {
+            _specControllers[s.key]!.text = s.value;
+          } else {
+            _specControllers[s.key] = TextEditingController(text: s.value);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Lỗi tải thông tin chi tiết sản phẩm: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingDetails = false);
+      }
+    }
+  }
+
+  void _showAddCustomSpecDialog() {
+    final keyCtrl = TextEditingController();
+    final valCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Thêm thông số kỹ thuật mới'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: keyCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tên thông số (vd: CPU, GPU, Tản nhiệt, Cổng kết nối)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: valCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Giá trị thông số',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Huỷ')),
+          ElevatedButton(
+            onPressed: () {
+              final k = keyCtrl.text.trim();
+              final v = valCtrl.text.trim();
+              if (k.isNotEmpty) {
+                setState(() {
+                  _removedSpecKeys.remove(k);
+                  if (_specControllers.containsKey(k)) {
+                    _specControllers[k]!.text = v;
+                  } else {
+                    _specControllers[k] = TextEditingController(text: v);
+                  }
+                });
+                Navigator.pop(ctx);
+              }
+            },
+            child: const Text('Thêm'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -824,6 +1315,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     for (final c in _specControllers.values) {
       c.dispose();
     }
+    for (final g in _optionGroups) {
+      g.dispose();
+    }
     super.dispose();
   }
 
@@ -831,6 +1325,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
     final isNew = widget.item == null;
+    final previewBytes = _safeBase64Decode(_imageController.text);
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -856,7 +1351,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                     ),
                   ],
                 ),
-                const Divider(height: 24),
+                if (_isLoadingDetails) ...[
+                  const SizedBox(height: 8),
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 8),
+                ] else
+                  const Divider(height: 24),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -918,13 +1418,18 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               child: TextFormField(
                                 controller: _priceController,
                                 keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  const ThousandsSeparatorInputFormatter(allowNegative: false),
+                                ],
                                 decoration: const InputDecoration(
                                   labelText: 'Giá bán (VNĐ) *',
+                                  hintText: 'VD: 25.000.000',
                                   border: OutlineInputBorder(),
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().isEmpty) return 'Nhập giá bán';
-                                  final numVal = num.tryParse(v);
+                                  final clean = v.trim().replaceAll('.', '');
+                                  final numVal = num.tryParse(clean);
                                   if (numVal == null || numVal < 0) return 'Giá không hợp lệ';
                                   return null;
                                 },
@@ -963,14 +1468,14 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         TextFormField(
                           controller: _imageController,
                           decoration: const InputDecoration(
-                            labelText: 'Chuỗi ảnh Base64 (hoặc để trống)',
+                            labelText: 'Ảnh sản phẩm (URL hoặc Base64)',
                             border: OutlineInputBorder(),
-                            helperText: 'Dán chuỗi base64 JPEG nén để hiển thị trên app/web',
+                            helperText: 'Dán đường dẫn ảnh URL hoặc chuỗi base64 JPEG',
                           ),
                           maxLines: 2,
                           onChanged: (_) => setState(() {}),
                         ),
-                        if (_imageController.text.trim().isNotEmpty) ...[
+                        if (previewBytes != null && previewBytes.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           SizedBox(
                             width: 80,
@@ -978,7 +1483,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
                               child: Image.memory(
-                                base64Decode(_imageController.text.trim()),
+                                previewBytes,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => const Center(child: Text('Ảnh lỗi')),
                               ),
@@ -999,9 +1504,19 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         const SizedBox(height: 20),
 
                         // Thông số kỹ thuật (Specs)
-                        const Text(
-                          'Thông số kỹ thuật (Specs)',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Thông số kỹ thuật (Specs)',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            TextButton.icon(
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('Thêm thông số khác'),
+                              onPressed: _showAddCustomSpecDialog,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         ..._specControllers.entries.map((entry) {
@@ -1021,15 +1536,29 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                     controller: entry.value,
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      hintText: 'Nhập thông số ${entry.key}...',
+                                      hintText: 'Nhập thông số ${specKeyLabels[entry.key] ?? entry.key}...',
                                       border: const OutlineInputBorder(),
                                     ),
                                   ),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                                  tooltip: 'Xoá thông số này',
+                                  onPressed: () {
+                                    setState(() {
+                                      _removedSpecKeys.add(entry.key);
+                                      entry.value.dispose();
+                                      _specControllers.remove(entry.key);
+                                    });
+                                  },
                                 ),
                               ],
                             ),
                           );
                         }),
+                        const SizedBox(height: 20),
+                        _buildOptionsSection(),
                       ],
                     ),
                   ),
@@ -1039,7 +1568,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed: (_isSaving || _isLoadingDetails) ? null : () => Navigator.pop(context),
                       child: const Text('Hủy bỏ'),
                     ),
                     const SizedBox(width: 12),
@@ -1049,7 +1578,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       ),
-                      onPressed: _isSaving ? null : _save,
+                      onPressed: (_isSaving || _isLoadingDetails) ? null : _save,
                       child: _isSaving
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : Text(isNew ? 'Thêm mới' : 'Cập nhật'),
@@ -1064,37 +1593,411 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     );
   }
 
+  Widget _buildOptionsSection() {
+    final basePrice = num.tryParse(_priceController.text.trim().replaceAll('.', '')) ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Biến thể & Tuỳ chọn (Options)',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Thêm nhóm tuỳ chọn'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand600,
+                side: const BorderSide(color: AppColors.brand600),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              onPressed: () {
+                setState(() {
+                  _optionGroups.add(_OptionGroupData(
+                    name: '',
+                    choices: [
+                      _OptionChoiceData(label: '', priceDiff: 0),
+                    ],
+                  ));
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // Hướng dẫn giúp người bán hiểu rõ cách tạo nhóm biến thể độc lập
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFBFDBFE)),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lightbulb_outline, size: 18, color: Color(0xFF2563EB)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '💡 Mẹo cấu hình: Mỗi thuộc tính nên tạo thành một nhóm riêng biệt (vd: Nhóm 1 là Phiên bản / Dung lượng [128GB, 256GB], Nhóm 2 là Màu sắc [Xanh, Đỏ, Tím, Đen]). Khách hàng khi xem sản phẩm sẽ tự do bấm chọn kết hợp, giá và ảnh sẽ tự động cập nhật chính xác.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF1E40AF), height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Nút thêm nhanh theo mẫu ngành hàng (Điện thoại, Laptop/PC, Đồng hồ)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.smartphone, size: 15, color: Color(0xFF2563EB)),
+              label: const Text('Mẫu ĐT (Phiên bản + Màu sắc)'),
+              onPressed: () {
+                setState(() {
+                  _optionGroups.addAll([
+                    _OptionGroupData(
+                      name: 'Phiên bản',
+                      choices: [
+                        _OptionChoiceData(label: '128GB', priceDiff: 0),
+                        _OptionChoiceData(label: '256GB', priceDiff: 2000000),
+                        _OptionChoiceData(label: '512GB', priceDiff: 5000000),
+                      ],
+                    ),
+                    _OptionGroupData(
+                      name: 'Màu sắc',
+                      choices: [
+                        _OptionChoiceData(label: 'Trắng', priceDiff: 0),
+                        _OptionChoiceData(label: 'Đen', priceDiff: 0),
+                        _OptionChoiceData(label: 'Tím', priceDiff: 0),
+                        _OptionChoiceData(label: 'Xanh', priceDiff: 0),
+                      ],
+                    ),
+                  ]);
+                });
+              },
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.laptop_chromebook, size: 15, color: Color(0xFF16A34A)),
+              label: const Text('Mẫu Laptop / PC (Cấu hình tùy chỉnh)'),
+              onPressed: () {
+                setState(() {
+                  _optionGroups.addAll([
+                    _OptionGroupData(
+                      name: 'PHIÊN BẢN GPU',
+                      choices: [
+                        _OptionChoiceData(label: 'VGA 4GB RTX2050', priceDiff: -2000000),
+                        _OptionChoiceData(label: 'VGA 6GB RTX3050', priceDiff: 0),
+                        _OptionChoiceData(label: 'VGA 8GB RTX4060', priceDiff: 3000000),
+                      ],
+                    ),
+                    _OptionGroupData(
+                      name: 'BỘ VI XỬ LÝ',
+                      choices: [
+                        _OptionChoiceData(label: 'Ryzen 5', priceDiff: 0),
+                        _OptionChoiceData(label: 'Ryzen 7', priceDiff: 1500000),
+                        _OptionChoiceData(label: 'Core i7', priceDiff: 2500000),
+                      ],
+                    ),
+                    _OptionGroupData(
+                      name: 'RAM',
+                      choices: [
+                        _OptionChoiceData(label: '16GB', priceDiff: 0),
+                        _OptionChoiceData(label: '32GB', priceDiff: 1500000),
+                      ],
+                    ),
+                    _OptionGroupData(
+                      name: 'Ổ CỨNG',
+                      choices: [
+                        _OptionChoiceData(label: '512GB SSD', priceDiff: 0),
+                        _OptionChoiceData(label: '1TB SSD', priceDiff: 1200000),
+                      ],
+                    ),
+                  ]);
+                });
+              },
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.watch, size: 15, color: Color(0xFFD97706)),
+              label: const Text('Mẫu Đồng hồ (Dây đeo + Màu)'),
+              onPressed: () {
+                setState(() {
+                  _optionGroups.addAll([
+                    _OptionGroupData(
+                      name: 'Phiên bản',
+                      choices: [
+                        _OptionChoiceData(label: '49 mm 5G Dây Ocean', priceDiff: 0),
+                        _OptionChoiceData(label: '49 mm 5G Dây Alpine', priceDiff: 0),
+                        _OptionChoiceData(label: '49 mm 5G Dây Trail', priceDiff: 0),
+                        _OptionChoiceData(label: '49 mm 5G Dây Titan', priceDiff: 2500000),
+                      ],
+                    ),
+                    _OptionGroupData(
+                      name: 'Màu sắc',
+                      choices: [
+                        _OptionChoiceData(label: 'Viền Titan Đen / Dây Đen', priceDiff: 0),
+                        _OptionChoiceData(label: 'Viền Titan Tự Nhiên / Dây Xám', priceDiff: 0),
+                      ],
+                    ),
+                  ]);
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        if (_optionGroups.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: const Text(
+              'Chưa có nhóm tuỳ chọn nào. Bấm nút Thêm nhóm tuỳ chọn hoặc chọn một trong các Mẫu ngành hàng phía trên để tạo nhanh.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            ),
+          )
+        else
+          for (int gIdx = 0; gIdx < _optionGroups.length; gIdx++) ...[
+            _buildOptionGroupCard(_optionGroups[gIdx], gIdx, basePrice),
+            const SizedBox(height: 12),
+          ],
+      ],
+    );
+  }
+
+  Widget _buildOptionGroupCard(_OptionGroupData group, int groupIndex, num basePrice) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: group.nameController,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Tên nhóm tuỳ chọn (vd: Màu sắc, Dung lượng, Phiên bản, RAM...)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                tooltip: 'Xoá nhóm này',
+                onPressed: () {
+                  setState(() {
+                    group.dispose();
+                    _optionGroups.removeAt(groupIndex);
+                  });
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Các giá trị lựa chọn trong nhóm này:',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+          const SizedBox(height: 6),
+          for (int cIdx = 0; cIdx < group.choices.length; cIdx++) ...[
+            Builder(
+              builder: (ctx) {
+                final choice = group.choices[cIdx];
+                final cleanDiff = choice.priceDiffController.text.trim().replaceAll('.', '');
+                final numDiff = double.tryParse(cleanDiff) ?? 0.0;
+                final previewPrice = basePrice + numDiff;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: TextFormField(
+                          controller: choice.labelController,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'Tên lựa chọn (vd: Tím, 128GB)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextFormField(
+                              controller: choice.priceDiffController,
+                              keyboardType: const TextInputType.numberWithOptions(signed: true),
+                              inputFormatters: [
+                                const ThousandsSeparatorInputFormatter(allowNegative: true),
+                              ],
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                labelText: 'Chênh lệch (+/- đ)',
+                                hintText: 'VD: 2.500.000',
+                                border: OutlineInputBorder(),
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                            if (basePrice > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2, left: 2),
+                                child: Text(
+                                  '= ${formatPrice(previewPrice)}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF16A34A),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 4,
+                        child: TextFormField(
+                          controller: choice.imageController,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'Ảnh (URL/Base64)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                        tooltip: 'Xoá lựa chọn',
+                        onPressed: () {
+                          setState(() {
+                            choice.dispose();
+                            group.choices.removeAt(cIdx);
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Thêm giá trị lựa chọn'),
+              onPressed: () {
+                setState(() {
+                  group.choices.add(_OptionChoiceData(label: '', priceDiff: 0));
+                });
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Kiểm tra các nhóm biến thể: nếu đã thêm lựa chọn thì bắt buộc phải có tên nhóm
+    for (final g in _optionGroups) {
+      if (g.nameController.text.trim().isEmpty &&
+          g.choices.any((c) => c.labelController.text.trim().isNotEmpty)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng nhập tên cho nhóm tuỳ chọn (vd: Màu sắc, RAM)!'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() => _isSaving = true);
 
     try {
-      final staffUid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
+      final currentUser = ref.read(firebaseAuthProvider).currentUser;
+      final staffUid = currentUser?.uid ?? 'seller';
+
       final specs = <String, String>{};
+      final removedSpecs = <String>{..._removedSpecKeys};
       for (final e in _specControllers.entries) {
         if (e.value.text.trim().isNotEmpty) {
           specs[e.key] = e.value.text.trim();
+          removedSpecs.remove(e.key);
+        } else if (_initialSpecKeys.contains(e.key)) {
+          removedSpecs.add(e.key);
         }
       }
 
-      await ref.read(sellerRepositoryProvider).saveProduct(
+      final options = _optionGroups
+          .map((g) => g.toProductOption())
+          .where((o) => o.name.isNotEmpty && o.choices.isNotEmpty)
+          .toList();
+
+      final savedId = await ref.read(sellerRepositoryProvider).saveProduct(
             productId: widget.item?.productId,
             name: _nameController.text.trim(),
             sku: _skuController.text.trim(),
             categoryId: _selectedCategory!,
-            price: num.parse(_priceController.text.trim()),
+            price: num.parse(_priceController.text.trim().replaceAll('.', '')),
             isAvailable: _isAvailable,
             description: _descController.text.trim(),
             imageData: _imageController.text.trim().isNotEmpty ? _imageController.text.trim() : null,
+            options: options,
             specs: specs,
+            removedSpecKeys: removedSpecs,
             initialStock: int.tryParse(_stockController.text.trim()) ?? 0,
             staffUid: staffUid,
           );
 
+      // Huỷ cache của các provider để dữ liệu mới cập nhật tức thì trên toàn app/web
+      ref.invalidate(productProvider(savedId));
+      ref.invalidate(productSpecsProvider(savedId));
+      ref.invalidate(productImageProvider(savedId));
+      ref.invalidate(productStockProvider(savedId));
+      ref.invalidate(sellerProductsStreamProvider);
+      ref.invalidate(filteredSellerProductsProvider);
+      ref.invalidate(inventoryStreamProvider);
+
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã lưu sản phẩm thành công!')),
+          SnackBar(
+            content: Text(widget.item == null
+                ? 'Đã thêm mới sản phẩm thành công!'
+                : 'Đã cập nhật sản phẩm thành công!'),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
         );
       }
     } catch (e) {

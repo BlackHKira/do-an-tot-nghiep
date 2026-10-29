@@ -9,14 +9,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../catalog/catalog_providers.dart';
 
-class WebFooter extends StatelessWidget {
+class WebFooter extends ConsumerWidget {
   const WebFooter({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(storeSettingsProvider).value;
     final width = MediaQuery.sizeOf(context).width;
     // Rất hẹp thì 4 khối xếp dọc hẳn, không chia 2×2: ở 400px mỗi cột 2×
     // chỉ còn ~180px, chữ link vỡ dòng liên tục. 560–1000px mới chia 2×2.
@@ -39,13 +41,14 @@ class WebFooter extends StatelessWidget {
               border: Border(top: BorderSide(color: Color(0xFF1E293B))),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-            child: const Row(
+            child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    '© 2026 DHHShop · Đồ án chuyên ngành · dữ liệu sản phẩm '
-                    'lấy từ kho thật',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    store?.copyright.isNotEmpty == true
+                        ? store!.copyright
+                        : '© 2026 ${store?.name.isNotEmpty == true ? store!.name : 'DHHShop'}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                   ),
                 ),
               ],
@@ -72,19 +75,18 @@ class WebFooter extends StatelessWidget {
       const _LinkColumn(
         title: 'Về DHHShop',
         links: [
-          'Giới thiệu',
-          'Lịch sử phát triển',
-          'Tuyển dụng',
-          'Liên hệ',
+          _FooterLink('Giới thiệu', '/info/about'),
+          _FooterLink('Tuyển dụng', '/info/careers'),
+          _FooterLink('Liên hệ', '/info/contact'),
         ],
       ),
       const _LinkColumn(
         title: 'Hỗ trợ khách hàng',
         links: [
-          'Chính sách bảo hành',
-          'Đổi trả 7 ngày',
-          'Hướng dẫn thanh toán',
-          'Tra cứu đơn hàng',
+          _FooterLink('Chính sách bảo hành', '/info/warranty'),
+          _FooterLink('Đổi trả 7 ngày', '/info/return7'),
+          _FooterLink('Hướng dẫn thanh toán', '/info/payguide'),
+          _FooterLink('Tra cứu đơn hàng', '/info/track'),
         ],
       ),
       const StoreInfoColumn(),
@@ -128,44 +130,64 @@ class WebFooter extends StatelessWidget {
 }
 
 /// Cột 1: logo + mô tả ngắn (không có tiêu đề h4).
-class _AboutColumn extends StatelessWidget {
+class _AboutColumn extends ConsumerWidget {
   const _AboutColumn();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(storeSettingsProvider).value;
+    final desc = store?.footerDescription.isNotEmpty == true
+        ? store!.footerDescription
+        : (store != null && store.hasInfo
+            ? ''
+            : 'Cửa hàng điện tử gia đình, sản phẩm chính hãng.');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         RichText(
-          text: const TextSpan(
-            style: TextStyle(
+          text: TextSpan(
+            style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
               color: Colors.white,
               letterSpacing: -0.5,
             ),
             children: [
-              TextSpan(text: 'DHH'),
               TextSpan(
-                text: 'Shop',
-                style: TextStyle(color: Color(0xFF1D4ED8)),
+                text: store?.name.isNotEmpty == true
+                    ? (store!.name.length > 3 ? store.name.substring(0, 3) : store.name)
+                    : 'DHH',
+              ),
+              TextSpan(
+                text: store?.name.isNotEmpty == true
+                    ? (store!.name.length > 3 ? store.name.substring(3) : '')
+                    : 'Shop',
+                style: const TextStyle(color: Color(0xFF1D4ED8)),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Cửa hàng điện tử gia đình, 100 sản phẩm thật với giá và tồn kho '
-          'cập nhật từ kho.',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.45,
-            color: Color(0xFFCBD5E1),
+        if (desc.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            desc,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: Color(0xFFCBD5E1),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
+}
+
+class _FooterLink {
+  const _FooterLink(this.label, this.route);
+  final String label;
+  final String route;
 }
 
 /// Cột 2/3: tiêu đề + danh sách link.
@@ -176,7 +198,7 @@ class _LinkColumn extends StatelessWidget {
   });
 
   final String title;
-  final List<String> links;
+  final List<_FooterLink> links;
 
   @override
   Widget build(BuildContext context) {
@@ -198,9 +220,9 @@ class _LinkColumn extends StatelessWidget {
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
-                onTap: () {},
+                onTap: () => context.go(link.route),
                 child: Text(
-                  link,
+                  link.label,
                   style: const TextStyle(
                     fontSize: 13,
                     color: Color(0xFFCBD5E1),
@@ -223,6 +245,10 @@ class StoreInfoColumn extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
 
+    final badgeText = store != null
+        ? store.footerBadge
+        : '🛡 Hàng chính hãng · tem bảo hành';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -241,15 +267,18 @@ class StoreInfoColumn extends ConsumerWidget {
           store?.openingHours,
         ])
           if (line != null && line.isNotEmpty) _StoreLine(text: line),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text(
-            '🛡 Hàng chính hãng · tem bảo hành',
-            style: TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+        if (badgeText.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              badgeText,
+              style: const TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const _StoreMapPlaceholder(),
+        if (store?.showMap ?? true) ...[
+          const SizedBox(height: 8),
+          _StoreMapPlaceholder(note: store?.mapNote),
+        ],
       ],
     );
   }
@@ -274,10 +303,14 @@ class _StoreLine extends StatelessWidget {
 
 /// Khung vuông chờ bản đồ thật.
 class _StoreMapPlaceholder extends StatelessWidget {
-  const _StoreMapPlaceholder();
+  const _StoreMapPlaceholder({this.note});
+
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
+    final caption = note ?? 'Bản đồ sẽ được cập nhật.';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -301,11 +334,13 @@ class _StoreMapPlaceholder extends StatelessWidget {
             child: const SizedBox(height: 80, width: 140),
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Bản đồ sẽ được cập nhật.',
-          style: TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF94A3B8)),
-        ),
+        if (caption.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            caption,
+            style: const TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF94A3B8)),
+          ),
+        ],
       ],
     );
   }

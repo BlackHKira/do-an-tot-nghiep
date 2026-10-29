@@ -107,7 +107,7 @@ class RouteGuardPolicy {
     }
 
     // Route riêng của khách hàng: chỉ `customer` được vào.
-    if (isPrivate(location) && decision.role != UserRole.customer) {
+    if (isPrivate(location) && !location.startsWith('/account') && decision.role != UserRole.customer) {
       return '/';
     }
 

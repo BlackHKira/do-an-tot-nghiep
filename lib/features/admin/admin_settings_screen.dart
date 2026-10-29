@@ -6,15 +6,22 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/audit_log_entry.dart';
 import '../../models/store_settings.dart';
 import '../../repositories/admin_repository.dart';
+import '../../repositories/order_repository.dart';
+import '../orders/order_providers.dart';
 
 final adminSettingsStreamProvider = StreamProvider<StoreSettings>((ref) {
   return ref.watch(adminRepositoryProvider).storeSettingsStream();
+});
+
+final adminDeliveryZonesStreamProvider = StreamProvider<List<DeliveryZone>>((ref) {
+  return ref.watch(adminRepositoryProvider).deliveryZonesStream();
 });
 
 final auditLogsStreamProvider = StreamProvider<List<AuditLogEntry>>((ref) {
@@ -208,6 +215,52 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Banner liên kết sang Quản lý Tuyển dụng & Nội dung
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.post_add_rounded, color: Color(0xFF1D4ED8)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Quản lý Tuyển dụng & Nội dung Giới thiệu (CMS)',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E3A8A),
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Đăng tin tuyển dụng nhân viên, ngừng tuyển và biên tập cam kết chất lượng DHHShop.',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF3B82F6)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1D4ED8),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        elevation: 0,
+                      ),
+                      onPressed: () => context.go('/admin/content'),
+                      child: const Text('Mở Quản lý CMS →', style: TextStyle(fontSize: 12.5)),
+                    ),
+                  ],
+                ),
+              ),
               const Row(
                 children: [
                   Icon(Icons.storefront_rounded, color: Color(0xFF0F172A), size: 22),
@@ -338,6 +391,10 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
                   ),
                 ],
               ),
+              const SizedBox(height: 32),
+              const Divider(),
+              const SizedBox(height: 20),
+              const _DeliveryZonesManagerSection(),
             ],
           ),
         );
@@ -379,6 +436,269 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red));
       }
     }
+  }
+}
+
+class _DeliveryZonesManagerSection extends ConsumerStatefulWidget {
+  const _DeliveryZonesManagerSection();
+
+  @override
+  ConsumerState<_DeliveryZonesManagerSection> createState() => _DeliveryZonesManagerSectionState();
+}
+
+class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesManagerSection> {
+  final _cityCtrl = TextEditingController(text: 'Hà Nội');
+  final _districtCtrl = TextEditingController();
+  final _feeCtrl = TextEditingController(text: '25000');
+  String? _editingZoneId;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _cityCtrl.dispose();
+    _districtCtrl.dispose();
+    _feeCtrl.dispose();
+    super.dispose();
+  }
+
+  void _startEdit(DeliveryZone z) {
+    setState(() {
+      _editingZoneId = z.id;
+      _cityCtrl.text = z.city;
+      _districtCtrl.text = z.district;
+      _feeCtrl.text = z.fee.toInt().toString();
+    });
+  }
+
+  void _resetForm() {
+    setState(() {
+      _editingZoneId = null;
+      _cityCtrl.text = 'Hà Nội';
+      _districtCtrl.clear();
+      _feeCtrl.text = '25000';
+    });
+  }
+
+  Future<void> _saveZone() async {
+    final city = _cityCtrl.text.trim();
+    final district = _districtCtrl.text.trim();
+    final fee = num.tryParse(_feeCtrl.text.trim().replaceAll('.', '')) ?? 0;
+    if (city.isEmpty || district.isEmpty) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final currentAdmin = FirebaseAuth.instance.currentUser;
+      final adminUid = currentAdmin?.uid ?? 'admin';
+      final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
+
+      await ref.read(adminRepositoryProvider).saveDeliveryZone(
+            zoneId: _editingZoneId,
+            city: city,
+            district: district,
+            fee: fee,
+            adminUid: adminUid,
+            adminEmail: adminEmail,
+          );
+      ref.invalidate(deliveryZonesProvider);
+      _resetForm();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã lưu cấu hình phí vùng giao hàng!'),
+            backgroundColor: Color(0xFF10B981),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _deleteZone(DeliveryZone z) async {
+    final currentAdmin = FirebaseAuth.instance.currentUser;
+    final adminUid = currentAdmin?.uid ?? 'admin';
+    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
+    try {
+      await ref.read(adminRepositoryProvider).deleteDeliveryZone(
+            zoneId: z.id,
+            label: z.label,
+            adminUid: adminUid,
+            adminEmail: adminEmail,
+          );
+      ref.invalidate(deliveryZonesProvider);
+      if (_editingZoneId == z.id) _resetForm();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xoá vùng giao hàng: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zonesAsync = ref.watch(adminDeliveryZonesStreamProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.local_shipping_outlined, color: Color(0xFF16A34A), size: 22),
+            SizedBox(width: 10),
+            Text(
+              '3. Bảng phí vận chuyển theo Khu vực (delivery_zones)',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Cấu hình phí giao hàng theo Tỉnh/Thành phố và Quận/Huyện hiển thị tại màn Đặt hàng (Checkout).',
+          style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _cityCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tỉnh / Thành phố *',
+                    hintText: 'VD: Hà Nội',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _districtCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Quận / Huyện *',
+                    hintText: 'VD: Cầu Giấy',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _feeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Phí giao (VNĐ) *',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (_editingZoneId != null) ...[
+                TextButton(onPressed: _resetForm, child: const Text('Huỷ')),
+                const SizedBox(width: 6),
+              ],
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brand600,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                onPressed: _isSaving ? null : _saveZone,
+                icon: Icon(_editingZoneId == null ? Icons.add : Icons.save_outlined, size: 18),
+                label: Text(_editingZoneId == null ? 'Thêm vùng' : 'Cập nhật'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        zonesAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Text('Lỗi tải vùng giao hàng: $e'),
+          data: (zones) {
+            if (zones.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Chưa có vùng giao hàng nào (Checkout sẽ dùng phí chuẩn mặc định).',
+                  style: TextStyle(color: AppColors.slate500, fontSize: 13),
+                ),
+              );
+            }
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: zones.map((z) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            z.label,
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                          Text(
+                            formatVnd(z.fee),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF16A34A),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        icon: const Icon(Icons.edit_outlined, size: 16, color: AppColors.brand600),
+                        tooltip: 'Sửa phí vùng này',
+                        onPressed: () => _startEdit(z),
+                      ),
+                      IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        icon: const Icon(Icons.close, size: 16, color: Colors.red),
+                        tooltip: 'Xoá vùng này',
+                        onPressed: () => _deleteZone(z),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
   }
 }
 

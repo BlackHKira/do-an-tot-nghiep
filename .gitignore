@@ -63,4 +63,14 @@ app.*.map.json
 /scripts/products_dump.json
 /scripts/firestore_current_ids.json
 /scripts/current_200_products.json
+/scripts/*.json
+!/scripts/product_pool.json
+/scripts/*.jpg
+/scripts/*.png
+/scripts/*.txt
+/scripts/*.py
+/scripts/.image_search_cache.json
+/data.json
+/gen_images.cjs
+/openverse_manifest.json
 

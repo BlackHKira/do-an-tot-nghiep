@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../repositories/order_repository.dart';
+import '../account/account_screen.dart';
 import '../catalog/catalog_providers.dart';
 import '../catalog/widgets/product_card.dart';
 import '../orders/order_providers.dart';
@@ -91,10 +92,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final orderId = orderRepo.newOrderId();
 
       final orderItems = items.map((line) {
+        final variantSuffix = line.selectedOptions.isNotEmpty
+            ? ' (${line.selectedOptions.values.join(', ')})'
+            : '';
         return OrderItem(
           productId: line.productId,
-          productName: line.product?.name ?? 'Sản phẩm ${line.productId}',
-          unitPrice: line.product?.price ?? 0,
+          itemKey: line.cartKey,
+          productName: (line.product?.name ?? 'Sản phẩm ${line.productId}') + variantSuffix,
+          unitPrice: line.unitPrice,
           quantity: line.effectiveQuantity,
         );
       }).toList();
@@ -119,7 +124,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       // Cập nhật cart local phía Notifier: xoá các món vừa mua
       for (final line in items) {
-        ref.read(cartProvider.notifier).remove(line.productId);
+        ref.read(cartProvider.notifier).remove(line.cartKey);
       }
 
       if (!mounted) return;
@@ -250,6 +255,76 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
+  Widget _buildSavedAddressesSelector(List<DeliveryZone> zones) {
+    final uid = ref.watch(authStateProvider).value?.uid ?? '';
+    if (uid.isEmpty) return const SizedBox.shrink();
+    final addressesAsync = ref.watch(userAddressesProvider(uid));
+    return addressesAsync.maybeWhen(
+      data: (addresses) {
+        if (addresses.isEmpty) return const SizedBox.shrink();
+        // Tự điền địa chỉ mặc định nếu ô địa chỉ đang trống
+        if (_addressController.text.isEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _addressController.text.isNotEmpty) return;
+            _applySavedAddress(addresses.first, zones);
+          });
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Chọn nhanh từ Sổ địa chỉ:',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: addresses.map((addr) {
+                  return ActionChip(
+                    avatar: const Icon(Icons.place_outlined,
+                        size: 16, color: AppColors.brand600),
+                    label: Text(
+                      '${addr.label}: ${addr.receiverName} (${addr.district}, ${addr.city})',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: () => _applySavedAddress(addr, zones),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+
+  void _applySavedAddress(SavedAddress addr, List<DeliveryZone> zones) {
+    setState(() {
+      if (addr.receiverName.isNotEmpty) {
+        _nameController.text = addr.receiverName;
+      }
+      if (addr.phone.isNotEmpty) {
+        _phoneController.text = addr.phone;
+      }
+      _addressController.text = addr.fullAddress;
+      for (final z in zones) {
+        if (z.city.toLowerCase() == addr.city.toLowerCase() &&
+            z.district.toLowerCase() == addr.district.toLowerCase()) {
+          _selectedZone = z;
+          break;
+        }
+      }
+    });
+  }
+
   Widget _buildFormCard(AsyncValue<List<DeliveryZone>> zonesAsync) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -274,6 +349,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
             ),
             const Divider(height: 24),
+
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
@@ -301,6 +377,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               },
             ),
             const SizedBox(height: 14),
+            _buildSavedAddressesSelector(zonesAsync.value ?? const []),
             zonesAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (_, __) => const SizedBox.shrink(),
@@ -365,6 +442,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
             ),
             const Divider(height: 24),
+
             _buildPaymentOption(
               method: PaymentMethod.cod,
               title: 'Thanh toán tiền mặt khi nhận hàng (COD)',
@@ -489,7 +567,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         width: 48,
                         height: 48,
                         child: p != null
-                            ? ProductImage(product: p)
+                            ? ProductImage(
+                                product: p,
+                                customImageData: line.customImageData,
+                              )
                             : const ColoredBox(color: Color(0xFFF1F5F9)),
                       ),
                     ),
@@ -507,9 +588,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (line.selectedOptions.isNotEmpty) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              line.selectedOptionsSummary,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF475569),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 2),
                           Text(
-                            'SL: ${line.effectiveQuantity} × ${formatPrice(p?.price ?? 0)}',
+                            'SL: ${line.effectiveQuantity} × ${formatPrice(line.unitPrice)}',
                             style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                           ),
                         ],

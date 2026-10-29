@@ -62,7 +62,7 @@ service cloud.firestore {
          (hoặc nâng bất kỳ ai) lên admin. Đây là leo thang đặc quyền. */
       allow update: if isAdmin()
                     || (isSelf(uid)
-                        && isCustomer()
+                        && signedIn()
                         && request.resource.data.role == resource.data.role);
 
       /* Không cho xoá tài khoản — dùng is_active = false để khoá, giữ lại
@@ -77,12 +77,21 @@ service cloud.firestore {
       allow delete:  if signedIn() && isSelf(uid);
     }
 
-    /* settings/store — doc cố định, MVP chỉ một cửa hàng.
+    /* settings/{docId} — Các thiết lập cấu hình & nội dung cửa hàng.
        bank_bin / bank_account_no / bank_account_name là dữ liệu CÔNG KHAI
        (khách cần đọc để dựng VietQR), không phải secret → read cho tất cả. */
-    match /settings/store {
+    match /settings/{docId} {
       allow read:  if true;
       allow write: if isAdmin();
+    }
+
+    /* careers/{careerId} — Tin tuyển dụng DHHShop do Admin biên tập & đăng bài */
+    match /careers/{careerId} {
+      allow read:  if true;
+      allow create, update: if isAdmin()
+                            && request.resource.data.title is string
+                            && request.resource.data.title.size() > 0;
+      allow delete: if isAdmin();
     }
 
     /* stores/{storeId} — Quản lý danh sách cửa hàng / chi nhánh theo §6.1 */
@@ -383,7 +392,7 @@ service cloud.firestore {
                             && resource.data.status == 'pending'
                             && request.resource.data.status == 'canceled')
                          /* seller / admin vận hành đơn theo state machine */
-                      || (isStaff()
+                      || isAdmin() || (isStaff()
                             && validTransition(resource.data.status,
                                                request.resource.data.status))
                        );
