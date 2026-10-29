@@ -640,7 +640,7 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   'Chưa có vùng giao hàng nào (Checkout sẽ dùng phí chuẩn mặc định).',
-                  style: TextStyle(color: AppColors.slate500, fontSize: 13),
+                  style: TextStyle(color: AppColors.ink3, fontSize: 13),
                 ),
               );
             }
@@ -666,7 +666,7 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
                             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                           Text(
-                            formatVnd(z.fee),
+                            formatPrice(z.fee),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF16A34A),

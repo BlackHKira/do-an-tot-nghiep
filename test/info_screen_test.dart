@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:do_an_tot_nghiem/features/info/info_screen.dart';
-import 'package:do_an_tot_nghiem/models/info_topic.dart';
 
 void main() {
   group('InfoScreen - Các chủ đề thông tin tĩnh', () {

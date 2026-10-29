@@ -67,7 +67,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
     final currentCat = categories.where((c) => c.id == cat).firstOrNull;
-    final currentCategoryName = currentCat?.name ?? (cat != null ? cat : 'Tất cả sản phẩm');
+    final currentCategoryName = currentCat?.name ?? cat ?? 'Tất cả sản phẩm';
 
     // Kiểm tra xem có đang ở trên Web bên trong CustomerShell không (Header đã có ô tìm kiếm)
     final hasShellHeader = context.findAncestorWidgetOfExactType<CustomerShell>() != null;

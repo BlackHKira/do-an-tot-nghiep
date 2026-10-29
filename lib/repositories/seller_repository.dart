@@ -4,12 +4,10 @@
 // - Sản phẩm (thêm, sửa, nén ảnh base64, cập nhật thông số specs)
 // - Tồn kho (nhập kho, điều chỉnh kho, ghi stock_movements)
 
-import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 
 import '../models/order.dart';
 import '../models/product.dart';
-import '../models/product_spec.dart';
 import '../models/stock_movement.dart';
 
 class SellerStockItem {

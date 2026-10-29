@@ -41,7 +41,6 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(filteredSellerProductsProvider);
-    final allProductsAsync = ref.watch(sellerProductsStreamProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final selectedCategory = ref.watch(sellerProductCategoryFilterProvider);
     final currentQuery = ref.watch(sellerProductSearchQueryProvider);
@@ -842,14 +841,12 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
 
     setState(() => _isSaving = true);
     try {
-      final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
       final sortOrder = int.tryParse(_sortCtrl.text.trim()) ?? 0;
       await ref.read(sellerRepositoryProvider).saveCategory(
             categoryId: _editingCategoryId,
             name: name,
             sortOrder: sortOrder,
             icon: _iconCtrl.text.trim(),
-            staffUid: uid,
           );
       ref.invalidate(categoriesProvider);
       _resetForm();
@@ -891,12 +888,7 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
     if (confirm != true) return;
 
     try {
-      final uid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
-      await ref.read(sellerRepositoryProvider).deleteCategory(
-            categoryId: cat.id,
-            categoryName: cat.name,
-            staffUid: uid,
-          );
+      await ref.read(sellerRepositoryProvider).deleteCategory(cat.id);
       ref.invalidate(categoriesProvider);
       if (_editingCategoryId == cat.id) _resetForm();
       if (mounted) {

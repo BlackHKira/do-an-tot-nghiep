@@ -57,6 +57,10 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
 
+      - name: Cài đặt Firebase CLI
+        if: steps.check_package.outputs.has_package == 'true'
+        run: npm install -g firebase-tools
+
       # emulators:exec đảm bảo emulator dừng sạch, không kẹt cổng
       - name: Chạy bộ kiểm thử Rules trên Emulator
         if: steps.check_package.outputs.has_package == 'true'

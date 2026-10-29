@@ -134,7 +134,6 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
 
                       return LayoutBuilder(
                         builder: (context, constraints) {
-                          final isMobile = constraints.maxWidth < 600;
                           return Wrap(
                             spacing: 16,
                             runSpacing: 12,
