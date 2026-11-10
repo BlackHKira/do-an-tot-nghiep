@@ -72,19 +72,30 @@ class OrderItem {
     required this.productName,
     required this.unitPrice,
     required this.quantity,
+    this.itemKey,
   });
 
   final String productId;
+  /// Khóa định danh dòng hàng (cartKey khi có biến thể, mặc định là productId).
+  final String? itemKey;
   /// Snapshot lúc đặt — sản phẩm đổi tên/giá sau đó không ảnh hưởng đơn cũ.
   final String productName;
   final num unitPrice;
   final int quantity;
 
+  String get effectiveKey =>
+      (itemKey != null && itemKey!.isNotEmpty) ? itemKey! : productId;
+
   num get lineTotal => unitPrice * quantity;
 
   factory OrderItem.fromFirestore(String id, Map<String, dynamic> data) {
+    final rawPid = data['product_id'] as String?;
+    final baseProductId = (rawPid != null && rawPid.isNotEmpty)
+        ? rawPid
+        : (id.contains('::') ? id.split('::').first : id);
     return OrderItem(
-      productId: id,
+      productId: baseProductId,
+      itemKey: id,
       productName: data['product_name'] as String? ?? '',
       unitPrice: (data['unit_price'] as num?) ?? 0,
       quantity: (data['quantity'] as num?)?.toInt() ?? 0,
@@ -92,6 +103,7 @@ class OrderItem {
   }
 
   Map<String, dynamic> toFirestore() => {
+        'product_id': productId,
         'product_name': productName,
         'unit_price': unitPrice,
         'quantity': quantity,

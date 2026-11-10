@@ -10,13 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../models/user_profile.dart';
+import '../catalog/catalog_providers.dart';
 
 class WebTopBar extends ConsumerWidget {
   const WebTopBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLoggedIn = ref.watch(authStateProvider).value != null;
+    final user = ref.watch(authStateProvider).value;
+    final isLoggedIn = user != null;
+    final profile = user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
+    final isStaff = profile?.role == UserRole.seller || profile?.role == UserRole.admin;
 
     return Container(
       color: const Color(0xFF0F172A),
@@ -35,14 +40,26 @@ class WebTopBar extends ConsumerWidget {
                   label: 'Bán hàng trực tuyến',
                   onTap: () => context.go('/category'),
                 ),
-                _TopLink(label: 'Chính sách bảo hành', onTap: () {}),
-                _TopLink(label: 'Đổi trả 7 ngày', onTap: () {}),
-                _TopLink(label: 'Hướng dẫn thanh toán', onTap: () {}),
+                _TopLink(
+                  label: 'Chính sách bảo hành',
+                  onTap: () => context.go('/info/warranty'),
+                ),
+                _TopLink(
+                  label: 'Đổi trả 7 ngày',
+                  onTap: () => context.go('/info/return7'),
+                ),
+                _TopLink(
+                  label: 'Hướng dẫn thanh toán',
+                  onTap: () => context.go('/info/payguide'),
+                ),
                 _TopLink(
                   label: 'Tra cứu đơn hàng',
-                  onTap: () => context.go('/orders'),
+                  onTap: () => context.go('/info/track'),
                 ),
-                _TopLink(label: 'Liên hệ', onTap: () {}),
+                _TopLink(
+                  label: 'Liên hệ',
+                  onTap: () => context.go('/info/contact'),
+                ),
               ],
             ),
           ),
@@ -54,6 +71,12 @@ class WebTopBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 17,
             children: [
+              if (isStaff)
+                _TopLink(
+                  label: 'Kênh Người Bán',
+                  emphasize: true,
+                  onTap: () => context.go('/seller/orders'),
+                ),
               _TopLink(
                 label: 'Tài khoản',
                 emphasize: true,
@@ -62,7 +85,7 @@ class WebTopBar extends ConsumerWidget {
               if (isLoggedIn)
                 _TopLink(
                   label: 'Đăng xuất',
-                  onTap: () => ref.read(firebaseAuthProvider).signOut(),
+                  onTap: () => _handleSignOut(context, ref),
                 )
               else
                 _TopLink(
@@ -75,6 +98,37 @@ class WebTopBar extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _handleSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đăng xuất tài khoản'),
+        content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB91C1C),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(firebaseAuthProvider).signOut();
+      if (context.mounted) {
+        context.go('/login');
+      }
+    }
   }
 }
 
@@ -94,13 +148,18 @@ class _TopLink extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: emphasize ? Colors.white : const Color(0xFFCBD5E1),
-            fontSize: 12.5,
-            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          color: Colors.transparent,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: emphasize ? Colors.white : const Color(0xFFCBD5E1),
+              fontSize: 12.5,
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+            ),
           ),
         ),
       ),

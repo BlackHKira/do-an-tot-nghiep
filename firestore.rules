@@ -30,6 +30,13 @@ service cloud.firestore {
     function isStaff()    { return role() in ['seller', 'admin']; }
 
     function validRole(r) { return r in ['customer', 'seller', 'admin']; }
+    function isRootAdminDoc(data) {
+      return ('is_super_admin' in data && data.is_super_admin == true)
+          || ('email' in data && data.email == 'admin@demo.com');
+    }
+    function isCallerRootAdmin() {
+      return isAdmin() && isRootAdminDoc(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
 
 
     /* ═══════════════════════════════════════════
@@ -60,29 +67,44 @@ service cloud.firestore {
          khách chỉ sửa được hồ sơ của chính mình và KHÔNG đổi được role.
          Không dùng isStaff() ở đây — nếu có, seller sẽ tự nâng mình
          (hoặc nâng bất kỳ ai) lên admin. Đây là leo thang đặc quyền. */
-      allow update: if isAdmin()
-                    || (isSelf(uid)
-                        && isCustomer()
-                        && request.resource.data.role == resource.data.role);
+      allow update: if (isSelf(uid) && signedIn() && request.resource.data.role == resource.data.role && request.resource.data.is_active == resource.data.is_active)
+                    || (isAdmin() && !isSelf(uid) && !isRootAdminDoc(resource.data) && (resource.data.role != 'admin' || isCallerRootAdmin()) && (request.resource.data.role != 'admin' || isCallerRootAdmin()));
 
-      /* Không cho xoá tài khoản — dùng is_active = false để khoá, giữ lại
-         lịch sử đơn và audit log. Admin xoá được khi thật sự cần. */
-      allow delete: if isAdmin();
+      /* Bảo vệ xoá tài khoản user: không tự xoá, không xoá Root Admin, Admin phụ không xoá Admin khác. */
+      allow delete: if isAdmin() && !isSelf(uid) && !isRootAdminDoc(resource.data) && (resource.data.role != 'admin' || isCallerRootAdmin());
     }
 
     /* users/{uid}/addresses/{addrId} — sổ địa chỉ riêng của khách */
     match /users/{uid}/addresses/{addrId} {
       allow read:    if signedIn() && (isSelf(uid) || isStaff());
-      allow create, update: if isSelf(uid) && isCustomer();
-      allow delete:  if isSelf(uid) && isCustomer();
+      allow create, update: if signedIn() && isSelf(uid);
+      allow delete:  if signedIn() && isSelf(uid);
     }
 
-    /* settings/store — doc cố định, MVP chỉ một cửa hàng.
+    /* settings/{docId} — Các thiết lập cấu hình & nội dung cửa hàng.
        bank_bin / bank_account_no / bank_account_name là dữ liệu CÔNG KHAI
        (khách cần đọc để dựng VietQR), không phải secret → read cho tất cả. */
-    match /settings/store {
+    match /settings/{docId} {
       allow read:  if true;
       allow write: if isAdmin();
+    }
+
+    /* careers/{careerId} — Tin tuyển dụng DHHShop do Admin biên tập & đăng bài */
+    match /careers/{careerId} {
+      allow read:  if true;
+      allow create, update: if isAdmin()
+                            && request.resource.data.title is string
+                            && request.resource.data.title.size() > 0;
+      allow delete: if isAdmin();
+    }
+
+    /* stores/{storeId} — Quản lý danh sách cửa hàng / chi nhánh theo §6.1 */
+    match /stores/{storeId} {
+      allow read:  if isStaff();
+      allow create, update: if isAdmin()
+                            && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0;
+      allow delete: if isAdmin();
     }
 
     /* delivery_zones/{zoneId} — docID = {city}_{district} chống trùng vùng */
@@ -148,6 +170,7 @@ service cloud.firestore {
       allow read:   if true;
       allow create: if isStaff() && validProduct();
       allow update: if isStaff() && validProduct();
+      /* Cho phép Seller và Admin (isStaff()) xoá sản phẩm khỏi hệ thống */
       allow delete: if isStaff();
     }
 
@@ -234,6 +257,8 @@ service cloud.firestore {
                           - request.resource.data.stock_reserved;
 
       allow update: if isStaff() && validStock() && availableFollowsDelta();
+      /* Cho phép Seller và Admin (isStaff()) xoá tồn kho tương ứng */
+      allow delete: if isStaff();
     }
 
     /* stock_movements/{auto} — nhật ký mọi biến động tồn.
@@ -267,13 +292,13 @@ service cloud.firestore {
     match /users/{uid}/carts/active {
 
       allow read:   if signedIn() && (isSelf(uid) || isStaff());
-      allow create, update: if isSelf(uid) && isCustomer();
+      allow create, update: if signedIn() && isSelf(uid);
       allow delete: if signedIn() && (isSelf(uid) || isStaff());
 
       /* items/{productId} — docID = productId chống trùng dòng hàng */
       match /items/{productId} {
         allow read:   if signedIn() && (isSelf(uid) || isStaff());
-        allow create, update: if isSelf(uid) && isCustomer()
+        allow create, update: if signedIn() && isSelf(uid)
                               && request.resource.data.quantity is int
                               && request.resource.data.quantity > 0
                               && request.resource.data.created_at == now();
@@ -354,7 +379,7 @@ service cloud.firestore {
       allow list: if isStaff()
                   || (signedIn() && resource.data.user_id == request.auth.uid);
 
-      allow create: if isSelf(request.auth.uid) && isCustomer()
+      allow create: if signedIn() && isSelf(request.auth.uid)
                     && request.resource.data.user_id == request.auth.uid
                     && request.resource.data.status == 'pending'
                     && request.resource.data.payment_status == 'unpaid'
@@ -374,7 +399,7 @@ service cloud.firestore {
                             && resource.data.status == 'pending'
                             && request.resource.data.status == 'canceled')
                          /* seller / admin vận hành đơn theo state machine */
-                      || (isStaff()
+                      || isAdmin() || (isStaff()
                             && validTransition(resource.data.status,
                                                request.resource.data.status))
                        );
@@ -387,7 +412,7 @@ service cloud.firestore {
          đơn không bị sửa sau lưu. */
       match /items/{productId} {
         allow read: if signedIn() && (orderUserId() == request.auth.uid || isStaff());
-        allow create: if isCustomer() && orderUserIdAfter() == request.auth.uid
+        allow create: if signedIn() && orderUserIdAfter() == request.auth.uid
                       && orderAfter().data.status == 'pending'
                       && request.resource.data.product_name is string
                       && request.resource.data.unit_price is number

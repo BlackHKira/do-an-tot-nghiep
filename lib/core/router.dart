@@ -25,91 +25,105 @@ import '../features/catalog/category_screen.dart';
 import '../features/catalog/home_screen.dart';
 import '../features/catalog/product_detail_screen.dart';
 import '../features/chat/chat_screen.dart';
+import '../features/info/info_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
+import '../features/admin/admin_break_glass_screen.dart';
+import '../features/admin/admin_dashboard_screen.dart';
+import '../features/admin/admin_audit_logs_screen.dart';
+import '../features/admin/admin_content_screen.dart';
+import '../features/admin/admin_settings_screen.dart';
+import '../features/admin/admin_stores_screen.dart';
+import '../features/admin/admin_users_screen.dart';
+import '../features/seller/seller_inventory_screen.dart';
+import '../features/seller/seller_orders_screen.dart';
+import '../features/seller/seller_products_screen.dart';
+import '../features/seller/seller_revenue_screen.dart';
+import '../features/seller/seller_shell.dart';
 import '../features/shell/customer_shell.dart';
 import '../models/user_profile.dart';
 import 'firebase_providers.dart';
 import 'route_guard_policy.dart';
 
-/// Stream trạng thái guard — tách riêng để `GoRouterRefreshStream` lắng nghe
-/// được (Riverpod 3 không cho `.stream` trên StreamProvider).
-final routeGuardStreamProvider = Provider<Stream<RouteGuardDecision>>((ref) {
-  final auth = ref.watch(firebaseAuthProvider);
-  return auth.authStateChanges().asyncExpand((user) {
-    if (user == null) {
-      return Stream.value(const RouteGuardDecision.signedOut());
-    }
-    return ref
-        .watch(firestoreProvider)
-        .collection('users')
-        .doc(user.uid)
-        .snapshots()
-        .map((doc) => RouteGuardDecision.signedIn(
-              UserProfile.fromFirestore(user.uid, doc.data() ?? {}).role,
-            ));
-  })
-      // `snapshots()` phát lỗi (mất mạng, chặn quyền, hết quota) thì
-      // `asyncExpand` truyền lỗi lên và stream guard CHẾT VĨNH VIỄN — không còn
-      // redirect nữa mà không có báo lỗi gì, đúng triệu chứng "bấm Đăng nhập
-      // không có sự kiện". `handleError` nuốt lỗi, giữ nguyên quyết định cũ;
-      // `authStateChanges()` vẫn sống nên lần emit sau tự hồi.
-      .handleError((Object error) {
-    assert(() {
-      debugPrint('routeGuard: lỗi khi đọc users/: $error');
-      return true;
-    }());
-  });
-});
-
-/// Trạng thái guard cho người đang dùng app.
-final StreamProvider<RouteGuardDecision> routeGuardProvider =
-    StreamProvider<RouteGuardDecision>((ref) {
-  return ref.watch(routeGuardStreamProvider);
-});
-
-/// Cầu nối Stream -> ChangeNotifier để go_router tự chạy lại redirect.
-class GoRouterRefreshStream extends ChangeNotifier {
-  GoRouterRefreshStream(Stream<dynamic> stream) {
-    _subscription = stream.listen((_) => notifyListeners());
+/// Quản lý trạng thái phân quyền (Route Guard) tập trung, đồng bộ và phản ứng tức thì.
+class RouteGuardNotifier extends ChangeNotifier {
+  RouteGuardNotifier(this.ref) {
+    final auth = ref.watch(firebaseAuthProvider);
+    _authSub = auth.authStateChanges().listen((user) {
+      _docSub?.cancel();
+      _docSub = null;
+      if (user == null) {
+        _decision = const RouteGuardDecision.signedOut();
+        notifyListeners();
+        return;
+      }
+      _docSub = ref
+          .watch(firestoreProvider)
+          .collection('users')
+          .doc(user.uid)
+          .snapshots()
+          .listen(
+        (doc) {
+          _decision = RouteGuardDecision.signedIn(
+            UserProfile.fromFirestore(user.uid, doc.data() ?? {}).role,
+          );
+          notifyListeners();
+        },
+        onError: (Object error) {
+          assert(() {
+            debugPrint('routeGuard: lỗi khi đọc users/: $error');
+            return true;
+          }());
+        },
+      );
+    });
   }
 
-  late final StreamSubscription<dynamic> _subscription;
+  final Ref ref;
+  StreamSubscription<dynamic>? _authSub;
+  StreamSubscription<dynamic>? _docSub;
+  RouteGuardDecision _decision = const RouteGuardDecision.unknown();
+
+  RouteGuardDecision get decision => _decision;
 
   @override
   void dispose() {
-    _subscription.cancel();
+    _docSub?.cancel();
+    _authSub?.cancel();
     super.dispose();
   }
 }
 
+final routeGuardNotifierProvider = Provider<RouteGuardNotifier>((ref) {
+  final notifier = RouteGuardNotifier(ref);
+  ref.onDispose(notifier.dispose);
+  return notifier;
+});
+
+final routeGuardProvider = Provider<RouteGuardDecision>((ref) {
+  final notifier = ref.watch(routeGuardNotifierProvider);
+  return notifier.decision;
+});
+
 final routerProvider = Provider<GoRouter>((ref) {
   const policy = RouteGuardPolicy();
-  final refresh =
-      GoRouterRefreshStream(ref.watch(routeGuardStreamProvider));
-  ref.onDispose(refresh.dispose);
+  final guardNotifier = ref.watch(routeGuardNotifierProvider);
 
   // Link đặt lại mật khẩu từ email đến ở dạng
   // `https://site/?oobCode=XXX&mode=resetPassword&apiKey=...`. App KHÔNG bật
   // `usePathUrlStrategy` nên nó dùng hash routing: go_router chỉ thấy vị trí
   // `/`, còn `oobCode` nằm ở query thật của URL. Vì vậy phải tự bắt, nếu không
   // bấm link sẽ chỉ ra trang chủ.
-  //
-  // Chỉ đọc một lần lúc khởi động: ngay sau lần điều hướng đầu tiên, go_router
-  // đưa cả path lẫn query vào phần hash, nên `Uri.base.queryParameters` trống.
   final urlOobCode =
       kIsWeb ? Uri.base.queryParameters['oobCode'] : null;
   final resetLink =
       (urlOobCode == null || urlOobCode.isEmpty) ? null : urlOobCode;
 
-  // Cờ chặn bắt lại: nếu không, mỗi lần khách bấm "Về trang đăng nhập" ở màn
-  // đặt lại mật khẩu lại bị ném ngược về `/reset-password` — vì `resetLink` vẫn
-  // còn giá trị trong closure.
   var resetLinkHandled = false;
 
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: refresh,
+    refreshListenable: guardNotifier,
     redirect: (context, state) {
       if (!resetLinkHandled &&
           resetLink != null &&
@@ -118,8 +132,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/reset-password?oobCode=${Uri.encodeQueryComponent(resetLink)}';
       }
 
-      final decision = ref.read(routeGuardProvider).value ??
-          const RouteGuardDecision.unknown();
+      final decision = guardNotifier.decision;
       return policy.redirect(
         decision: decision,
         location: state.matchedLocation,
@@ -188,6 +201,83 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/chat',
             builder: (context, state) => const ChatScreen(),
+          ),
+          GoRoute(
+            path: '/info',
+            redirect: (context, state) => '/info/about',
+          ),
+          GoRoute(
+            path: '/info/:topic',
+            builder: (context, state) {
+              final topic = state.pathParameters['topic'] ?? 'about';
+              return InfoScreen(
+                key: ValueKey(topic),
+                topicId: topic,
+              );
+            },
+          ),
+        ],
+      ),
+      // Phân hệ Người bán (Seller Panel)
+      ShellRoute(
+        builder: (context, state, child) => SellerShell(child: child),
+        routes: [
+          GoRoute(
+            path: '/seller',
+            redirect: (context, state) => '/seller/dashboard',
+          ),
+          GoRoute(
+            path: '/seller/dashboard',
+            builder: (context, state) => const AdminDashboardScreen(),
+          ),
+          GoRoute(
+            path: '/seller/orders',
+            builder: (context, state) => const SellerOrdersScreen(),
+          ),
+          GoRoute(
+            path: '/seller/products',
+            builder: (context, state) => const SellerProductsScreen(),
+          ),
+          GoRoute(
+            path: '/seller/inventory',
+            builder: (context, state) => const SellerInventoryScreen(),
+          ),
+          GoRoute(
+            path: '/seller/revenue',
+            builder: (context, state) => const SellerRevenueScreen(),
+          ),
+          // Các phân hệ Quản trị viên (Admin Panel §6.1)
+          GoRoute(
+            path: '/admin',
+            redirect: (context, state) => '/admin/dashboard',
+          ),
+          GoRoute(
+            path: '/admin/dashboard',
+            builder: (context, state) => const AdminDashboardScreen(),
+          ),
+          GoRoute(
+            path: '/admin/users',
+            builder: (context, state) => const AdminUsersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/stores',
+            builder: (context, state) => const AdminStoresScreen(),
+          ),
+          GoRoute(
+            path: '/admin/break-glass',
+            builder: (context, state) => const AdminBreakGlassScreen(),
+          ),
+          GoRoute(
+            path: '/admin/content',
+            builder: (context, state) => const AdminContentScreen(),
+          ),
+          GoRoute(
+            path: '/admin/settings',
+            builder: (context, state) => const AdminSettingsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/audit-logs',
+            builder: (context, state) => const AdminAuditLogsScreen(),
           ),
         ],
       ),

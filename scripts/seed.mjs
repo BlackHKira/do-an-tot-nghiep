@@ -220,6 +220,7 @@ async function seedDemoUsers() {
       gender: u.gender,
       role: u.role,
       is_active: true,
+      ...(u.role === 'admin' ? { is_super_admin: true } : {}),
       created_at: now(),
       updated_at: now(),
     });

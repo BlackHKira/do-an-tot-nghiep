@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:do_an_tot_nghiem/core/auth_providers.dart';
 import 'package:do_an_tot_nghiem/core/theme.dart';
@@ -41,6 +42,10 @@ Future<void> _pumpAuthDark(WidgetTester tester, {required bool isLogin}) async {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('Màn đăng nhập / đăng ký — bố cục cột trái', () {
     // Cột trái trước đây là `Column` trần trong `SafeArea`, không cuộn được:
     // bản đăng ký dài hơn khung nhìn nên RenderFlex tràn 72px ở trình duyệt.

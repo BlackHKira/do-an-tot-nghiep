@@ -80,10 +80,22 @@ class CartNotifier extends Notifier<Map<String, int>> {
     ref.read(cartSelectionProvider.notifier).prune([productId]);
   }
 
+  /// Xoá nhiều dòng được chọn (ví dụ: Xoá các mục đã chọn trong giỏ)
+  void removeMultiple(List<String> targets) {
+    if (targets.isEmpty) return;
+    final next = Map<String, int>.from(state)
+      ..removeWhere((id, _) => targets.contains(id));
+    state = next;
+    for (final id in targets) {
+      _sync(() => ref.read(cartRepositoryProvider).removeEntry(id));
+    }
+    ref.read(cartSelectionProvider.notifier).prune(targets);
+  }
+
   /// Xoa nhieu dong mot luc (banner het hhang, xoa tat ca).
   void removeAllOutOfStock(List<CartLine> lines) {
     final targets =
-        lines.where((l) => !l.inStock).map((l) => l.productId).toList();
+        lines.where((l) => !l.inStock).map((l) => l.cartKey).toList();
     if (targets.isEmpty) return;
     final next = Map<String, int>.from(state)
       ..removeWhere((id, _) => targets.contains(id));
@@ -186,20 +198,64 @@ final cartSelectionProvider =
     AsyncNotifierProvider<CartSelectionNotifier, Set<String>>(
         CartSelectionNotifier.new);
 
+/// Build cart key cho san pham voi cac bien the/tuy chon duoc chon.
+String buildCartKey(String productId, [Map<String, String>? options]) {
+  if (options == null || options.isEmpty) return productId;
+  final sortedKeys = options.keys.toList()..sort();
+  final parts = sortedKeys
+      .where((k) => options[k] != null && options[k]!.trim().isNotEmpty)
+      .map((k) => '${Uri.encodeComponent(k)}=${Uri.encodeComponent(options[k]!.trim())}')
+      .join('&');
+  return parts.isEmpty ? productId : '$productId::$parts';
+}
+
+/// Trich xuat productId goc tu cartKey.
+String getBaseProductId(String cartKey) {
+  final idx = cartKey.indexOf('::');
+  return idx == -1 ? cartKey : cartKey.substring(0, idx);
+}
+
+/// Trich xuat danh sach options tu cartKey.
+Map<String, String> getCartKeyOptions(String cartKey) {
+  final idx = cartKey.indexOf('::');
+  if (idx == -1) return const <String, String>{};
+  final raw = cartKey.substring(idx + 2);
+  final map = <String, String>{};
+  for (final part in raw.split('&')) {
+    final eq = part.indexOf('=');
+    if (eq != -1) {
+      try {
+        final k = Uri.decodeComponent(part.substring(0, eq));
+        final v = Uri.decodeComponent(part.substring(eq + 1));
+        map[k] = v;
+      } catch (_) {}
+    }
+  }
+  return map;
+}
+
 /// Mot dong gio hang da phan giai ten/gia/tong — dung chung cho UI va
 /// provider tinh tien. Nam o day de selection provider thay duoc khi gio doi.
 class CartLine {
   const CartLine({
+    String? cartKey,
     required this.productId,
     required this.quantity,
     required this.product,
     required this.stockAvailable,
-  });
+    this.selectedOptions = const <String, String>{},
+    this.priceDiff = 0,
+    this.customImageData,
+  }) : cartKey = cartKey ?? productId;
 
+  final String cartKey;
   final String productId;
   final int quantity;
   final Product? product;
   final int stockAvailable;
+  final Map<String, String> selectedOptions;
+  final double priceDiff;
+  final String? customImageData;
 
   bool get inStock => stockAvailable > 0;
 
@@ -207,7 +263,11 @@ class CartLine {
   int get effectiveQuantity =>
       inStock && quantity > stockAvailable ? stockAvailable : quantity;
 
-  num get lineTotal => (product?.price ?? 0) * effectiveQuantity;
+  double get unitPrice => (product?.price ?? 0) + priceDiff;
+
+  num get lineTotal => unitPrice * effectiveQuantity;
+
+  String get selectedOptionsSummary => selectedOptions.values.join(' • ');
 }
 
 /// So luong dang chon tren man chi tiet san pham — tach khoi gio de khach tang

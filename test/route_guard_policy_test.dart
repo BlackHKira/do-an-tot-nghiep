@@ -88,7 +88,8 @@ void main() {
 
     test('admin vao duoc panel admin', () {
       expect(policy.redirect(decision: admin, location: '/admin'), isNull);
-      expect(policy.redirect(decision: admin, location: '/seller'), '/admin');
+      // Admin là super admin: cũng mở được panel seller để vận hành toàn hệ thống.
+      expect(policy.redirect(decision: admin, location: '/seller'), isNull);
     });
 
     test('dang o /login thi ve trang chu (seller/admin ve panel cua ho)', () {

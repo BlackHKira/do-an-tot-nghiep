@@ -30,7 +30,86 @@ Future<void> pumpStoreColumn(
   await tester.pumpAndSettle();
 }
 
+/// Bọc toàn bộ WebFooter với `settings/store` giả lập.
+Future<void> pumpWebFooter(
+  WidgetTester tester, {
+  required Map<String, dynamic>? storeData,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storeSettingsProvider.overrideWith(
+          (ref) => Stream.value(
+            storeData == null ? null : StoreSettings.fromFirestore(storeData),
+          ),
+        ),
+      ],
+      child: const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: WebFooter()),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  group('WebFooter', () {
+    testWidgets('không chứa chuỗi 100 sản phẩm thật và đồ án chuyên ngành',
+        (tester) async {
+      await pumpWebFooter(
+        tester,
+        storeData: const {
+          'name': 'DHHShop',
+          'phone': '0886976868',
+        },
+      );
+
+      // Đã xoá bỏ hoàn toàn theo yêu cầu người dùng
+      expect(find.textContaining('100 sản phẩm thật'), findsNothing);
+      expect(find.textContaining('đồ án chuyên ngành'), findsNothing);
+      expect(find.textContaining('kho thật'), findsNothing);
+    });
+
+    testWidgets('hiển thị mô tả chân trang và copyright động khi admin cấu hình',
+        (tester) async {
+      await pumpWebFooter(
+        tester,
+        storeData: const {
+          'name': 'DHHShop Store',
+          'footer_description': 'Chuyên cung cấp thiết bị chính hãng bảo hành 24 tháng.',
+          'copyright': '© 2026 DHHShop Store Inc. All rights reserved.',
+        },
+      );
+
+      expect(
+        find.text('Chuyên cung cấp thiết bị chính hãng bảo hành 24 tháng.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('© 2026 DHHShop Store Inc. All rights reserved.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('đồ án'), findsNothing);
+    });
+
+    testWidgets('admin có thể ẩn khung bản đồ và ẩn badge cam kết',
+        (tester) async {
+      await pumpWebFooter(
+        tester,
+        storeData: const {
+          'show_map': false,
+          'footer_badge': '',
+        },
+      );
+
+      expect(find.text('📍 Vị trí cửa hàng'), findsNothing);
+      expect(find.text('Bản đồ sẽ được cập nhật.'), findsNothing);
+      expect(find.text('🛡 Hàng chính hãng · tem bảo hành'), findsNothing);
+    });
+  });
+
   group('StoreInfoColumn', () {
     testWidgets('đọc địa chỉ, điện thoại, giờ mở cửa từ settings/store',
         (tester) async {

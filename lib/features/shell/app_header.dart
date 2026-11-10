@@ -99,6 +99,26 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
   /// `null` = chưa chọn (xem tất cả). Rỗng = chọn "Tất cả danh mục".
   String? _categoryId;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    try {
+      final uri = GoRouterState.of(context).uri;
+      if (uri.path == '/category') {
+        final q = uri.queryParameters['q'] ?? '';
+        final cat = uri.queryParameters['cat'];
+        if (_controller.text != q) {
+          _controller.text = q;
+        }
+        if (_categoryId != cat) {
+          _categoryId = cat;
+        }
+      }
+    } catch (_) {
+      // Khi chạy test không dùng GoRouter (vd MaterialApp(home: CustomerShell(...)))
+    }
+  }
+
   void _submit(String? categoryId) {
     final query = _controller.text.trim();
     final params = <String, String>{};
@@ -106,7 +126,9 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
     if (categoryId != null && categoryId.isNotEmpty) {
       params['cat'] = categoryId;
     }
-    context.go('/category?${Uri(queryParameters: params).query}');
+    try {
+      context.go('/category?${Uri(queryParameters: params).query}');
+    } catch (_) {}
   }
 
   @override
@@ -121,11 +143,12 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
 
     // Danh mục đang chọn có thể không còn trong kho mới (đổi danh mục chẳng
     // hạn) — lỡ thì `value` không khớp item nào và DropdownButton ném assert.
-    // Rút về `null` nghĩa là xem tất cả, cũng khớp với dữ liệu đang có.
+    // Rút về `''` nghĩa là xem tất cả, cũng khớp với dữ liệu đang có.
     final selected = _categoryId != null &&
+            _categoryId!.isNotEmpty &&
             categories.any((c) => c.id == _categoryId)
-        ? _categoryId
-        : null;
+        ? _categoryId!
+        : '';
 
     return SizedBox(
       width: 560,
@@ -162,9 +185,9 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                       fontWeight: FontWeight.w600,
                     )),
                 items: [
-                  DropdownMenuItem(
-                    value: selected ?? '',
-                    child: const Text('Tất cả danh mục',
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Tất cả danh mục',
                         style: TextStyle(
                           fontSize: 14,
                           color: Color(0xFF0F172A),
@@ -185,7 +208,15 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                       ),
                     ),
                 ],
-                onChanged: (value) => setState(() => _categoryId = value),
+                onChanged: (value) {
+                  final newCat = (value != null && value.isNotEmpty) ? value : null;
+                  setState(() => _categoryId = newCat);
+                  try {
+                    if (GoRouterState.of(context).matchedLocation == '/category') {
+                      _submit(newCat);
+                    }
+                  } catch (_) {}
+                },
               ),
             ),
           ),
@@ -198,7 +229,7 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                 child: TextField(
                   controller: _controller,
                   textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _submit(selected),
+                  onSubmitted: (_) => _submit(selected.isEmpty ? null : selected),
                   cursorColor: _brand700,
                   style: const TextStyle(
                     fontSize: 14,
@@ -247,7 +278,7 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
             borderRadius:
                 const BorderRadius.horizontal(right: Radius.circular(9)),
             child: InkWell(
-              onTap: () => _submit(selected),
+              onTap: () => _submit(selected.isEmpty ? null : selected),
               child: const SizedBox(
                 width: 60,
                 height: 44,
@@ -324,39 +355,6 @@ class WebCategoryNav extends StatelessWidget {
         runSpacing: 7,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // Nút mở menu bay (mega menu) — tạm mở màn danh mục.
-          Material(
-            color: _ink1,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              onTap: () => context.go('/category'),
-              borderRadius: BorderRadius.circular(8),
-              child: const SizedBox(
-                height: 40,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 15),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('☰',
-                          style: TextStyle(
-                              color: Colors.white, fontSize: 12.5)),
-                      SizedBox(width: 7),
-                      Text(
-                        'DANH MỤC SẢN PHẨM',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
           for (final category in categories)
             _CategoryNavButton(category: category),
         ],
@@ -377,23 +375,23 @@ class _CategoryNavButton extends StatelessWidget {
         '/category?cat=${Uri.encodeComponent(category.id)}',
       ),
       borderRadius: BorderRadius.circular(8),
-      // KHÔNG đặt `alignment` ở đây. Container có alignment mà không có
-      // width/height sẽ giãn hết bề rộng cho — trong `Wrap` nghĩa là mỗi
-      // danh mục một dòng, hàng cao lệch ~440px và đẩy hết nội dung màn ra
-      // ngoài khung nhìn. Bỏ alignment thì Container ôm sát chữ, đúng như
-      // nút ☰ ngay bên cạnh (dùng Row + MainAxisSize.min).
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Text(
-          // Nhãn nav viết hoa — schema chưa có nhãn riêng nên dùng name.
-          category.name.toUpperCase(),
-          style: const TextStyle(
-            color: _ink1,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.1,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              // Nhãn nav viết hoa — schema chưa có nhãn riêng nên dùng name.
+              category.name.toUpperCase(),
+              style: const TextStyle(
+                color: _ink1,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.1,
+              ),
+            ),
+          ],
         ),
       ),
     );

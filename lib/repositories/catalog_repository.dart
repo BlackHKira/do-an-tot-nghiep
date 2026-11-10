@@ -10,6 +10,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/format.dart';
 import '../models/category.dart';
 import '../models/inventory_stock.dart';
 import '../models/product.dart';
@@ -20,6 +21,42 @@ class CatalogRepository {
   CatalogRepository(this._firestore);
 
   final FirebaseFirestore _firestore;
+
+  static const Duration _searchCacheTtl = Duration(minutes: 5);
+  List<Product>? _cachedCatalogProducts;
+  DateTime? _catalogCacheTime;
+
+  /// Xoá bộ nhớ đệm tìm kiếm sản phẩm (gọi khi Seller thêm/sửa sản phẩm hoặc người dùng bấm Thử lại).
+  void invalidateProductCache() {
+    _cachedCatalogProducts = null;
+    _catalogCacheTime = null;
+  }
+
+  /// Tải danh sách sản phẩm phục vụ tìm kiếm với cơ chế In-Memory Cache (TTL 5 phút)
+  /// để tránh đọc lại 200+ doc Firestore mỗi lần người dùng gõ từ khóa mới.
+  Future<List<Product>> fetchAllProducts({
+    int limit = 200,
+    bool forceRefresh = false,
+  }) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedCatalogProducts != null &&
+        _catalogCacheTime != null &&
+        now.difference(_catalogCacheTime!) < _searchCacheTtl) {
+      return _cachedCatalogProducts!;
+    }
+
+    final snapshot = await _firestore.collection('products').limit(limit).get();
+    final list = snapshot.docs
+        .map((doc) => Product.fromFirestore(doc.id, doc.data()))
+        .where((p) => p.isAvailable)
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    _cachedCatalogProducts = list;
+    _catalogCacheTime = now;
+    return list;
+  }
 
   /// Collection `categories` — danh mục hiển thị trên storefront.
   Stream<List<Category>> categoriesStream() {
@@ -90,25 +127,36 @@ class CatalogRepository {
     });
   }
 
-  /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — tổng hợp các sản phẩm trong memorý.
-  /// Giới hạn [limit] doc của Firestore; client-side filter theo keyword.
-  Future<List<Product>> searchProducts(String query, {int limit = 100}) async {
-    final snapshot = await _firestore
-        .collection('products')
-        .limit(limit)
-        .get();
-    final lower = query.toLowerCase();
-    if (lower.isEmpty) {
-      return snapshot.docs
-          .map((doc) => Product.fromFirestore(doc.id, doc.data()))
-          .toList();
+  /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — sử dụng bộ nhớ đệm [fetchAllProducts]
+  /// và chuẩn hoá tiếng Việt không dấu ([normalizeSearch]) để lọc tức thì ở client.
+  Future<List<Product>> searchProducts(
+    String query, {
+    int limit = 200,
+    bool forceRefresh = false,
+  }) async {
+    final allProducts = await fetchAllProducts(
+      limit: limit,
+      forceRefresh: forceRefresh,
+    );
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      return allProducts;
     }
-    return snapshot.docs
-        .map((doc) => Product.fromFirestore(doc.id, doc.data()))
-        .where((p) =>
-            p.name.toLowerCase().contains(lower) ||
-            p.sku.toLowerCase().contains(lower))
-        .toList();
+    final lower = trimmed.toLowerCase();
+    final normQuery = normalizeSearch(trimmed);
+
+    return allProducts.where((p) {
+      final nameLower = p.name.toLowerCase();
+      final skuLower = p.sku.toLowerCase();
+      if (nameLower.contains(lower) || skuLower.contains(lower)) {
+        return true;
+      }
+      if (normQuery.isNotEmpty) {
+        return normalizeSearch(p.name).contains(normQuery) ||
+            normalizeSearch(p.sku).contains(normQuery);
+      }
+      return false;
+    }).toList();
   }
 
   Stream<String?> productImageStream(String productId) {
@@ -119,7 +167,7 @@ class CatalogRepository {
         .map((doc) => doc.data()?['image_data'] as String?);
   }
 
-/// Chi tiết một sản phẩm.
+  /// Chi tiết một sản phẩm.
   Future<Product?> fetchProduct(String productId) async {
     final doc = await _firestore.collection('products').doc(productId).get();
     if (!doc.exists) return null;
