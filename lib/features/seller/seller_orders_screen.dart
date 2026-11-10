@@ -17,7 +17,6 @@ import '../../core/format.dart';
 import '../../core/image_cache_helper.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
-import '../../repositories/seller_repository.dart';
 import 'seller_providers.dart';
 
 enum _OrderTimePreset {
@@ -51,7 +50,6 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
 
   // Trạng thái đã bấm "Áp dụng" (dùng để lọc danh sách)
   String _appliedQuery = '';
-  _OrderTimePreset _appliedPreset = _OrderTimePreset.allTime;
   DateTime? _appliedStartDate;
   DateTime? _appliedEndDate;
   OrderStatus? _appliedStatus;
@@ -138,7 +136,6 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
     setState(() {
       _appliedQuery = _searchController.text.trim();
       _appliedStatus = _pendingStatus;
-      _appliedPreset = _pendingPreset;
       _appliedStartDate = _pendingStartDate;
       _appliedEndDate = _pendingEndDate;
       _currentPage = 1;
@@ -154,7 +151,6 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
       _pendingEndDate = null;
       _pendingStatus = null;
       _appliedQuery = '';
-      _appliedPreset = _OrderTimePreset.allTime;
       _appliedStartDate = null;
       _appliedEndDate = null;
       _appliedStatus = null;

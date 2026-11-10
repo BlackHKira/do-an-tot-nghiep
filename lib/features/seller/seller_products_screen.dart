@@ -14,9 +14,7 @@
 // 11. Xuất danh sách ra file Excel (.csv UTF-8 BOM) & Nhập sản phẩm hàng loạt từ file Excel kèm file mẫu
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1211,8 +1209,8 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Đã xoá thành công ${result.deletedCount} sản phẩm' +
-                  (result.skippedNames.isNotEmpty ? ' (Bỏ qua ${result.skippedNames.length} sp có giữ chỗ)' : ''),
+              'Đã xoá thành công ${result.deletedCount} sản phẩm'
+              '${result.skippedNames.isNotEmpty ? ' (Bỏ qua ${result.skippedNames.length} sp có giữ chỗ)' : ''}',
             ),
             backgroundColor: const Color(0xFFDC2626),
           ),
@@ -1888,7 +1886,7 @@ class _ProductDetailDialogState extends ConsumerState<_ProductDetailDialog> {
                                   children: opt.choices.map((c) {
                                     final diffText = c.priceDiff == 0
                                         ? 'Giá gốc'
-                                        : (c.priceDiff > 0 ? '+${currencyFormat.format(c.priceDiff)}' : '${currencyFormat.format(c.priceDiff)}');
+                                        : (c.priceDiff > 0 ? '+${currencyFormat.format(c.priceDiff)}' : currencyFormat.format(c.priceDiff));
                                     return Chip(
                                       backgroundColor: Colors.white,
                                       side: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -3173,11 +3171,6 @@ class _ImportProductsDialogState extends ConsumerState<_ImportProductsDialog> {
   }
 
   void _downloadTemplateFile() {
-    const templateContent =
-        'Tên sản phẩm,Mã SKU,Mã danh mục,Giá bán,Tồn kho,Mô tả,Ảnh URL hoặc Base64\n'
-        'Laptop Dell XPS 14 9440,XPS14-U7,laptop,52990000,10,Màn hình 3.2K OLED 120Hz Core Ultra 7,\n'
-        'Điện thoại ASUS ROG Phone 7,ROG-P7-256,phone,18990000,15,Snapdragon 8 Gen 2 Pin 6000mAh,\n';
-
     CsvExporter.exportCsv(
       filename: 'Mau_Nhap_San_Pham.csv',
       headers: ['Tên sản phẩm', 'Mã SKU', 'Mã danh mục', 'Giá bán', 'Tồn kho', 'Mô tả', 'Ảnh URL hoặc Base64'],

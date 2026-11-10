@@ -168,7 +168,7 @@ void main() {
       await container.read(cartSelectionProvider.notifier).selectAll(['g1']);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Thanh toán'));
+      await tester.tap(find.byKey(const ValueKey('cart-checkout-button')));
       await tester.pumpAndSettle();
 
       expect(navigations, hasLength(1));

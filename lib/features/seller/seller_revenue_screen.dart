@@ -62,7 +62,6 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
 
   // Trạng thái đã bấm "Áp dụng" (đang dùng để lọc dữ liệu)
   String _appliedQuery = '';
-  _QuickTimePreset _appliedPreset = _QuickTimePreset.last30Days;
   DateTime? _appliedStartDate;
   DateTime? _appliedEndDate;
 
@@ -163,7 +162,6 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
   void _applyFilters() {
     setState(() {
       _appliedQuery = _searchController.text.trim();
-      _appliedPreset = _pendingPreset;
       _appliedStartDate = _pendingStartDate;
       _appliedEndDate = _pendingEndDate;
       _currentPage = 1;
@@ -181,7 +179,6 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
       _pendingStartDate = start;
       _pendingEndDate = end;
       _appliedQuery = '';
-      _appliedPreset = _QuickTimePreset.last30Days;
       _appliedStartDate = start;
       _appliedEndDate = end;
       _activeTab = _RevenueTab.all;

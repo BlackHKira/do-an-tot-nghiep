@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../catalog/catalog_providers.dart';
 import '../catalog/widgets/product_card.dart';
 import '../shell/web_footer.dart';
@@ -77,7 +76,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             );
           }
 
-          final selectedLines = ref.watch(selectedCartLinesProvider);
           final selectedSubtotal = ref.watch(cartSelectedSubtotalProvider);
           final selectedCount = ref.watch(cartSelectedCountProvider);
 
@@ -454,13 +452,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Tạm tính ($selectedCount sản phẩm đã chọn)',
-                style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              Expanded(
+                child: Text(
+                  'Tạm tính ($selectedCount sản phẩm đã chọn)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                ),
               ),
-              Text(
-                formatPrice(subtotal),
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              const SizedBox(width: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  formatPrice(subtotal),
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                ),
               ),
             ],
           ),
@@ -470,16 +476,24 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Giảm giá voucher',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              const Expanded(
+                child: Text(
+                  'Giảm giá voucher',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                ),
               ),
-              Text(
-                discount > 0 ? '- ${formatPrice(discount)}' : '0₫',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: discount > 0 ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+              const SizedBox(width: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  discount > 0 ? '- ${formatPrice(discount)}' : '0₫',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: discount > 0 ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                  ),
                 ),
               ),
             ],
@@ -490,18 +504,26 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Ước tính phí giao hàng',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              const Expanded(
+                child: Text(
+                  'Ước tính phí giao hàng',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                ),
               ),
-              Text(
-                selectedCount == 0
-                    ? '0₫'
-                    : (shipping == 0 ? 'Miễn phí' : formatPrice(shipping)),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: shipping == 0 && selectedCount > 0 ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
+              const SizedBox(width: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  selectedCount == 0
+                      ? '0₫'
+                      : (shipping == 0 ? 'Miễn phí' : formatPrice(shipping)),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: shipping == 0 && selectedCount > 0 ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
@@ -513,33 +535,43 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           // Tổng thanh toán
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Tổng thanh toán',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+              const Expanded(
+                child: Text(
+                  'Tổng thanh toán',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatPrice(total),
-                    style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1D4ED8),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatPrice(total),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1D4ED8),
+                        ),
+                      ),
                     ),
-                  ),
-                  if (discount > 0)
-                    Text(
-                      '(Tiết kiệm ${formatPrice(discount)} so với giá gốc)',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                ],
+                    if (discount > 0)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '(Tiết kiệm ${formatPrice(discount)} so với giá gốc)',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -550,6 +582,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
+              key: const ValueKey('cart-checkout-button'),
               onPressed: selectedCount > 0
                   ? () => context.push('/checkout')
                   : null,
@@ -663,7 +696,7 @@ class _EmptyCart extends StatelessWidget {
             ),
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.storefront_outlined, size: 18),
-            label: const Text('Tiếp tục mua sắm'),
+            label: const Text('Mua sắm ngay'),
           ),
         ],
       ),
@@ -739,6 +772,13 @@ final cartSelectedSubtotalProvider = Provider<num>((ref) {
   return ref
       .watch(selectedCartLinesProvider)
       .fold<num>(0, (sum, line) => sum + line.lineTotal);
+});
+
+/// Tạm tính toàn bộ giỏ hàng (chưa trừ voucher / phí ship).
+final cartSubtotalProvider = Provider<num>((ref) {
+  return ref.watch(cartLinesProvider).value?.fold<num>(
+          0, (sum, line) => sum + line.lineTotal) ??
+      0;
 });
 
 final cartSelectedCountProvider = Provider<int>((ref) {
