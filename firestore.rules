@@ -30,6 +30,13 @@ service cloud.firestore {
     function isStaff()    { return role() in ['seller', 'admin']; }
 
     function validRole(r) { return r in ['customer', 'seller', 'admin']; }
+    function isRootAdminDoc(data) {
+      return ('is_super_admin' in data && data.is_super_admin == true)
+          || ('email' in data && data.email == 'admin@demo.com');
+    }
+    function isCallerRootAdmin() {
+      return isAdmin() && isRootAdminDoc(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
 
 
     /* ═══════════════════════════════════════════
@@ -60,14 +67,11 @@ service cloud.firestore {
          khách chỉ sửa được hồ sơ của chính mình và KHÔNG đổi được role.
          Không dùng isStaff() ở đây — nếu có, seller sẽ tự nâng mình
          (hoặc nâng bất kỳ ai) lên admin. Đây là leo thang đặc quyền. */
-      allow update: if isAdmin()
-                    || (isSelf(uid)
-                        && signedIn()
-                        && request.resource.data.role == resource.data.role);
+      allow update: if (isSelf(uid) && signedIn() && request.resource.data.role == resource.data.role && request.resource.data.is_active == resource.data.is_active)
+                    || (isAdmin() && !isSelf(uid) && !isRootAdminDoc(resource.data) && (resource.data.role != 'admin' || isCallerRootAdmin()) && (request.resource.data.role != 'admin' || isCallerRootAdmin()));
 
-      /* Không cho xoá tài khoản — dùng is_active = false để khoá, giữ lại
-         lịch sử đơn và audit log. Admin xoá được khi thật sự cần. */
-      allow delete: if isAdmin();
+      /* Bảo vệ xoá tài khoản user: không tự xoá, không xoá Root Admin, Admin phụ không xoá Admin khác. */
+      allow delete: if isAdmin() && !isSelf(uid) && !isRootAdminDoc(resource.data) && (resource.data.role != 'admin' || isCallerRootAdmin());
     }
 
     /* users/{uid}/addresses/{addrId} — sổ địa chỉ riêng của khách */
@@ -166,6 +170,7 @@ service cloud.firestore {
       allow read:   if true;
       allow create: if isStaff() && validProduct();
       allow update: if isStaff() && validProduct();
+      /* Cho phép Seller và Admin (isStaff()) xoá sản phẩm khỏi hệ thống */
       allow delete: if isStaff();
     }
 
@@ -252,6 +257,8 @@ service cloud.firestore {
                           - request.resource.data.stock_reserved;
 
       allow update: if isStaff() && validStock() && availableFollowsDelta();
+      /* Cho phép Seller và Admin (isStaff()) xoá tồn kho tương ứng */
+      allow delete: if isStaff();
     }
 
     /* stock_movements/{auto} — nhật ký mọi biến động tồn.

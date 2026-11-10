@@ -20,6 +20,12 @@ final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   return CatalogRepository(ref.watch(firestoreProvider));
 });
 
+/// Bộ nhớ đệm danh sách sản phẩm phục vụ tìm kiếm toàn cục — tải 1 lần và tái sử dụng
+/// cho mọi truy vấn từ khóa thay vì gọi `.get()` 200 doc mỗi lần gõ phím.
+final allCatalogProductsProvider = FutureProvider<List<Product>>((ref) {
+  return ref.watch(catalogRepositoryProvider).fetchAllProducts();
+});
+
 /// Danh mục sản phẩm (11 danh mục lớn theo đặc tả).
 final categoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(catalogRepositoryProvider).categoriesStream();
@@ -134,9 +140,12 @@ final categoryProductsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
   });
 });
 
-/// Tìm kiếm sản phẩm theo từ khóa (GĐ2.1) — fetch 1 lần rồi filter client-side.
+/// Tìm kiếm sản phẩm theo từ khóa (GĐ2.1) — sử dụng cache từ `CatalogRepository`
+/// để lọc tức thì trên RAM, không tải lại Firestore mỗi lần đổi từ khoá.
 final productSearchFutureProvider =
     FutureProvider.family<List<Product>, String>((ref, query) async {
+  // Đảm bảo cache catalog được khởi tạo và quản lý vòng đời qua allCatalogProductsProvider
+  await ref.watch(allCatalogProductsProvider.future);
   return ref.watch(catalogRepositoryProvider).searchProducts(query);
 });
 

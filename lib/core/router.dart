@@ -38,6 +38,7 @@ import '../features/admin/admin_users_screen.dart';
 import '../features/seller/seller_inventory_screen.dart';
 import '../features/seller/seller_orders_screen.dart';
 import '../features/seller/seller_products_screen.dart';
+import '../features/seller/seller_revenue_screen.dart';
 import '../features/seller/seller_shell.dart';
 import '../features/shell/customer_shell.dart';
 import '../models/user_profile.dart';
@@ -240,6 +241,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/seller/inventory',
             builder: (context, state) => const SellerInventoryScreen(),
+          ),
+          GoRoute(
+            path: '/seller/revenue',
+            builder: (context, state) => const SellerRevenueScreen(),
           ),
           // Các phân hệ Quản trị viên (Admin Panel §6.1)
           GoRoute(

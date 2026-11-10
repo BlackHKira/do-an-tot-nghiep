@@ -30,28 +30,32 @@ class CustomerShell extends ConsumerWidget {
     final isWeb = width >= 900;
 
     if (isWeb) {
-      return Scaffold(
-        body: Column(
-          children: [
-            const WebTopBar(),
-            const WebHeader(),
-            Expanded(child: child),
-            // KHÔNG gắn `WebFooter` ở đây. Nó sẽ bị ghim đáy khung nhìn,
-            // chiếm mất phần lớn nội dung, và màn nào đã tự có footer ở cuối
-            // thì hiện hai cái. Footer thuộc từng màn — xem web_footer.dart.
-          ],
+      return SelectionArea(
+        child: Scaffold(
+          body: Column(
+            children: [
+              const WebTopBar(),
+              const WebHeader(),
+              Expanded(child: child),
+              // KHÔNG gắn `WebFooter` ở đây. Nó sẽ bị ghim đáy khung nhìn,
+              // chiếm mất phần lớn nội dung, và màn nào đã tự có footer ở cuối
+              // thì hiện hai cái. Footer thuộc từng màn — xem web_footer.dart.
+            ],
+          ),
         ),
       );
     }
 
-    return Scaffold(
-      body: Column(
-        children: [
-          const MobileAppHeader(),
-          Expanded(child: child),
-        ],
+    return SelectionArea(
+      child: Scaffold(
+        body: Column(
+          children: [
+            const MobileAppHeader(),
+            Expanded(child: child),
+          ],
+        ),
+        drawer: const CategoryDrawer(),
       ),
-      drawer: const CategoryDrawer(),
     );
   }
 }

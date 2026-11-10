@@ -27,10 +27,11 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width < 640;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isMobile ? 14 : 24),
         children: [
           // Header
           Row(
@@ -41,13 +42,15 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                   children: [
                     const Row(
                       children: [
-                        Text(
-                          'Quản lý Tuyển dụng & Nội dung',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.5,
+                        Expanded(
+                          child: Text(
+                            'Quản lý Tuyển dụng & Nội dung',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                              letterSpacing: -0.5,
+                            ),
                           ),
                         ),
                       ],
@@ -392,45 +395,47 @@ class _CareersManagementSectionState
           children: [
             // Top action bar & stats
             Container(
-              padding: const EdgeInsets.all(18),
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
-              child: Row(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
                 children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _StatBadge(
-                          label: 'Tất cả',
-                          count: totalCount,
-                          isSelected: _filterStatus == 'all',
-                          color: const Color(0xFF0F172A),
-                          onTap: () => setState(() => _filterStatus = 'all'),
-                        ),
-                        _StatBadge(
-                          label: 'Đang tuyển',
-                          count: activeCount,
-                          isSelected: _filterStatus == 'active',
-                          color: AppColors.ok,
-                          onTap: () => setState(() => _filterStatus = 'active'),
-                        ),
-                        _StatBadge(
-                          label: 'Tạm dừng',
-                          count: pausedCount,
-                          isSelected: _filterStatus == 'paused',
-                          color: const Color(0xFFD97706),
-                          onTap: () => setState(() => _filterStatus = 'paused'),
-                        ),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _StatBadge(
+                        label: 'Tất cả',
+                        count: totalCount,
+                        isSelected: _filterStatus == 'all',
+                        color: const Color(0xFF0F172A),
+                        onTap: () => setState(() => _filterStatus = 'all'),
+                      ),
+                      _StatBadge(
+                        label: 'Đang tuyển',
+                        count: activeCount,
+                        isSelected: _filterStatus == 'active',
+                        color: AppColors.ok,
+                        onTap: () => setState(() => _filterStatus = 'active'),
+                      ),
+                      _StatBadge(
+                        label: 'Tạm dừng',
+                        count: pausedCount,
+                        isSelected: _filterStatus == 'paused',
+                        color: const Color(0xFFD97706),
+                        onTap: () => setState(() => _filterStatus = 'paused'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: () => _showCareerDialog(),
                     icon: const Icon(Icons.add_rounded, size: 20),
@@ -630,13 +635,148 @@ class _CareerAdminCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final titleAndMeta = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              career.title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: career.isActive
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFF64748B),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Text(
+                career.pay,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1D4ED8),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: career.isActive
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: career.isActive
+                      ? const Color(0xFFA7F3D0)
+                      : const Color(0xFFFDE68A),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: career.isActive
+                          ? AppColors.ok
+                          : const Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    career.isActive
+                        ? 'Đang tuyển dụng'
+                        : 'Tạm dừng nhận hồ sơ',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: career.isActive
+                          ? const Color(0xFF047857)
+                          : const Color(0xFFB45309),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (career.updatedAt != null)
+              Text(
+                'Cập nhật: ${formatDateTime(career.updatedAt!)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+
+    final actionControls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          career.isActive ? 'Nhận hồ sơ' : 'Tạm dừng',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: career.isActive ? AppColors.ok : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Switch(
+          value: career.isActive,
+          activeThumbColor: AppColors.ok,
+          onChanged: (val) {
+            onToggleStatus(val ? 'active' : 'paused');
+          },
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          icon: const Icon(Icons.edit_outlined,
+              size: 20, color: Color(0xFF475569)),
+          tooltip: 'Chỉnh sửa tin',
+          onPressed: onEdit,
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline_rounded,
+              size: 20, color: AppColors.err),
+          tooltip: 'Xóa bài đăng',
+          onPressed: onDelete,
+        ),
+      ],
+    );
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: career.isActive ? const Color(0xFFE2E8F0) : const Color(0xFFF1F5F9),
+          color: career.isActive
+              ? const Color(0xFFE2E8F0)
+              : const Color(0xFFF1F5F9),
         ),
         boxShadow: const [
           BoxShadow(
@@ -650,146 +790,24 @@ class _CareerAdminCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Row 1: Title, Pay, Status Badge, Actions
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          career.title,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: career.isActive
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFBFDBFE)),
-                          ),
-                          child: Text(
-                            career.pay,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1D4ED8),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: career.isActive
-                                ? const Color(0xFFECFDF5)
-                                : const Color(0xFFFFFBEB),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: career.isActive
-                                  ? const Color(0xFFA7F3D0)
-                                  : const Color(0xFFFDE68A),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: career.isActive
-                                      ? AppColors.ok
-                                      : const Color(0xFFD97706),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                career.isActive
-                                    ? 'Đang tuyển dụng'
-                                    : 'Tạm dừng nhận hồ sơ',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: career.isActive
-                                      ? const Color(0xFF047857)
-                                      : const Color(0xFFB45309),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (career.updatedAt != null) ...[
-                          const SizedBox(width: 10),
-                          Text(
-                            'Cập nhật: ${formatDateTime(career.updatedAt!)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Status Toggle Switch
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    career.isActive ? 'Nhận hồ sơ' : 'Tạm dừng',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: career.isActive
-                          ? AppColors.ok
-                          : const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Switch(
-                    value: career.isActive,
-                    activeThumbColor: AppColors.ok,
-                    onChanged: (val) {
-                      onToggleStatus(val ? 'active' : 'paused');
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined,
-                        size: 20, color: Color(0xFF475569)),
-                    tooltip: 'Chỉnh sửa tin',
-                    onPressed: onEdit,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        size: 20, color: AppColors.err),
-                    tooltip: 'Xóa bài đăng',
-                    onPressed: onDelete,
-                  ),
-                ],
-              ),
-            ],
-          ),
+          if (isMobile) ...[
+            titleAndMeta,
+            const SizedBox(height: 8),
+            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: actionControls,
+            ),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: titleAndMeta),
+                const SizedBox(width: 12),
+                actionControls,
+              ],
+            ),
           const SizedBox(height: 12),
 
           // Description
@@ -807,7 +825,10 @@ class _CareerAdminCard extends StatelessWidget {
 
           // Requirements
           if (career.requirements.isNotEmpty) ...[
-            const Row(
+            const Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'YÊU CẦU ỨNG VIÊN:',
@@ -818,7 +839,6 @@ class _CareerAdminCard extends StatelessWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-                SizedBox(width: 8),
                 Text(
                   '(Bấm vào mục để đổi giữa ✓ Được làm và ✗ Không nên có)',
                   style: TextStyle(

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "594463240617",
+    "project_id": "hddshop-bea07",
+    "storage_bucket": "hddshop-bea07.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:594463240617:android:6c2e6c919d97142710d4b8",
+        "android_client_info": {
+          "package_name": "com.dhhshop.do_an_tot_nghiem"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCb0eEN4lRi6gLMsGO1bhTfpRJDJTrsao0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

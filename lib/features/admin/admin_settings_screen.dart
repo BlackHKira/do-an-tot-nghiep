@@ -40,10 +40,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isMobile ? 14 : 24),
         children: [
           // Header
           Row(
@@ -52,30 +53,26 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const Text(
-                          'Cấu hình Hệ thống & Audit Log',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Cấu hình Hệ thống & Audit Log',
+                      style: TextStyle(
+                        fontSize: isMobile ? 20 : 24,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                        letterSpacing: -0.5,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Quản lý cấu hình cửa hàng, tài khoản thanh toán VietQR và tra cứu bằng chứng nhật ký kiểm toán toàn hệ thống.',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           // Tab Switcher
           Container(
@@ -87,13 +84,13 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             child: Row(
               children: [
                 _TabButton(
-                  title: 'Cấu hình Hệ thống & VietQR',
+                  title: isMobile ? 'Cấu hình & VietQR' : 'Cấu hình Hệ thống & VietQR',
                   icon: Icons.tune_rounded,
                   isSelected: _activeTab == 0,
                   onTap: () => setState(() => _activeTab = 0),
                 ),
                 _TabButton(
-                  title: 'Nhật ký Audit Log Toàn hệ thống',
+                  title: isMobile ? 'Nhật ký Audit Log' : 'Nhật ký Audit Log Toàn hệ thống',
                   icon: Icons.history_edu_rounded,
                   isSelected: _activeTab == 1,
                   onTap: () => setState(() => _activeTab = 1),
@@ -101,7 +98,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           // Tab View
           if (_activeTab == 0)
@@ -146,13 +143,17 @@ class _TabButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 18, color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B)),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                  ),
                 ),
               ),
             ],
@@ -205,8 +206,10 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
           _isLoaded = true;
         }
 
+        final isMobile = MediaQuery.sizeOf(context).width < 640;
+
         return Container(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(isMobile ? 16 : 24),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
@@ -217,36 +220,45 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
             children: [
               // Banner liên kết sang Quản lý Tuyển dụng & Nội dung
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: Row(
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(Icons.post_add_rounded, color: Color(0xFF1D4ED8)),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Quản lý Tuyển dụng & Nội dung Giới thiệu (CMS)',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E3A8A),
-                            ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.post_add_rounded, color: Color(0xFF1D4ED8)),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text(
+                                'Quản lý Tuyển dụng & Nội dung Giới thiệu (CMS)',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E3A8A),
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Đăng tin tuyển dụng nhân viên, ngừng tuyển và biên tập cam kết chất lượng DHHShop.',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF3B82F6)),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Đăng tin tuyển dụng nhân viên, ngừng tuyển và biên tập cam kết chất lượng DHHShop.',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF3B82F6)),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
@@ -262,107 +274,181 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
                 ),
               ),
               const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.storefront_rounded, color: Color(0xFF0F172A), size: 22),
                   SizedBox(width: 10),
-                  Text('1. Thông tin Cửa hàng Trực tuyến',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A))),
+                  Expanded(
+                    child: Text(
+                      '1. Thông tin Cửa hàng Trực tuyến',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A)),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Tên thương hiệu *', border: OutlineInputBorder()),
+              if (isMobile) ...[
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Tên thương hiệu *', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phoneCtrl,
+                  decoration: const InputDecoration(labelText: 'Hotline bán hàng / CSKH *', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _addressCtrl,
+                  decoration: const InputDecoration(labelText: 'Địa chỉ kho / trụ sở chính *', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _hoursCtrl,
+                        decoration: const InputDecoration(labelText: 'Khung giờ phục vụ *', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneCtrl,
-                      decoration: const InputDecoration(labelText: 'Hotline bán hàng / CSKH *', border: OutlineInputBorder()),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _feeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Phí giao chuẩn (₫) *', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _addressCtrl,
-                      decoration: const InputDecoration(labelText: 'Địa chỉ kho / trụ sở chính *', border: OutlineInputBorder()),
+                  ],
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(labelText: 'Tên thương hiệu *', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _hoursCtrl,
-                      decoration: const InputDecoration(labelText: 'Khung giờ phục vụ *', border: OutlineInputBorder()),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextField(
+                        controller: _phoneCtrl,
+                        decoration: const InputDecoration(labelText: 'Hotline bán hàng / CSKH *', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _feeCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Phí giao hàng chuẩn (VNĐ) *', border: OutlineInputBorder()),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _addressCtrl,
+                        decoration: const InputDecoration(labelText: 'Địa chỉ kho / trụ sở chính *', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _hoursCtrl,
+                        decoration: const InputDecoration(labelText: 'Khung giờ phục vụ *', border: OutlineInputBorder()),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _feeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Phí giao hàng chuẩn (VNĐ) *', border: OutlineInputBorder()),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 24),
 
               const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.qr_code_2_rounded, color: Color(0xFF2563EB), size: 22),
                   SizedBox(width: 10),
-                  Text('2. Cấu hình Cổng thanh toán VietQR (Công khai cho khách quét mã)',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A))),
+                  Expanded(
+                    child: Text(
+                      '2. Cấu hình Cổng thanh toán VietQR (Công khai cho khách quét mã)',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A)),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _bankBinCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Mã BIN ngân hàng (6 số) *',
-                        hintText: 'VD: 970422 (MB), 970436 (VCB)',
-                        border: OutlineInputBorder(),
+              if (isMobile) ...[
+                TextField(
+                  controller: _bankBinCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Mã BIN ngân hàng (6 số) *',
+                    hintText: 'VD: 970422 (MB), 970436 (VCB)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bankNoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Số tài khoản nhận tiền *',
+                    hintText: 'Số tài khoản...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bankNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên chủ tài khoản (In hoa không dấu) *',
+                    hintText: 'VD: DHH SHOP CO LTD',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _bankBinCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Mã BIN ngân hàng (6 số) *',
+                          hintText: 'VD: 970422 (MB), 970436 (VCB)',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextField(
-                      controller: _bankNoCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Số tài khoản nhận tiền *',
-                        hintText: 'Số tài khoản...',
-                        border: OutlineInputBorder(),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextField(
+                        controller: _bankNoCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Số tài khoản nhận tiền *',
+                          hintText: 'Số tài khoản...',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextField(
-                      controller: _bankNameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tên chủ tài khoản (In hoa không dấu) *',
-                        hintText: 'VD: DHH SHOP CO LTD',
-                        border: OutlineInputBorder(),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextField(
+                        controller: _bankNameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Tên chủ tài khoản (In hoa không dấu) *',
+                          hintText: 'VD: DHH SHOP CO LTD',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 24),
 
               TextField(
@@ -545,17 +631,21 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
   @override
   Widget build(BuildContext context) {
     final zonesAsync = ref.watch(adminDeliveryZonesStreamProvider);
+    final isMobile = MediaQuery.sizeOf(context).width < 640;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.local_shipping_outlined, color: Color(0xFF16A34A), size: 22),
             SizedBox(width: 10),
-            Text(
-              '3. Bảng phí vận chuyển theo Khu vực (delivery_zones)',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A)),
+            Expanded(
+              child: Text(
+                '3. Bảng phí vận chuyển theo Khu vực (delivery_zones)',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF0F172A)),
+              ),
             ),
           ],
         ),
@@ -572,63 +662,126 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _cityCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Tỉnh / Thành phố *',
-                    hintText: 'VD: Hà Nội',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
+          child: isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _cityCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Tỉnh / Thành phố *',
+                        hintText: 'VD: Hà Nội',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _districtCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Quận / Huyện *',
+                              hintText: 'VD: Cầu Giấy',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _feeCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Phí giao (₫) *',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (_editingZoneId != null) ...[
+                          TextButton(onPressed: _resetForm, child: const Text('Huỷ')),
+                          const SizedBox(width: 6),
+                        ],
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brand600,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                          onPressed: _isSaving ? null : _saveZone,
+                          icon: Icon(_editingZoneId == null ? Icons.add : Icons.save_outlined, size: 18),
+                          label: Text(_editingZoneId == null ? 'Thêm vùng' : 'Cập nhật'),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _cityCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Tỉnh / Thành phố *',
+                          hintText: 'VD: Hà Nội',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _districtCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Quận / Huyện *',
+                          hintText: 'VD: Cầu Giấy',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _feeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Phí giao (VNĐ) *',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (_editingZoneId != null) ...[
+                      TextButton(onPressed: _resetForm, child: const Text('Huỷ')),
+                      const SizedBox(width: 6),
+                    ],
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.brand600,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      onPressed: _isSaving ? null : _saveZone,
+                      icon: Icon(_editingZoneId == null ? Icons.add : Icons.save_outlined, size: 18),
+                      label: Text(_editingZoneId == null ? 'Thêm vùng' : 'Cập nhật'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _districtCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Quận / Huyện *',
-                    hintText: 'VD: Cầu Giấy',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _feeCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Phí giao (VNĐ) *',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (_editingZoneId != null) ...[
-                TextButton(onPressed: _resetForm, child: const Text('Huỷ')),
-                const SizedBox(width: 6),
-              ],
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brand600,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                ),
-                onPressed: _isSaving ? null : _saveZone,
-                icon: Icon(_editingZoneId == null ? Icons.add : Icons.save_outlined, size: 18),
-                label: Text(_editingZoneId == null ? 'Thêm vùng' : 'Cập nhật'),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 14),
         zonesAsync.when(

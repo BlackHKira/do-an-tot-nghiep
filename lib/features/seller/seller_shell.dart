@@ -137,61 +137,63 @@ class SellerShell extends ConsumerWidget {
       );
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: isNarrow
-          ? AppBar(
-              backgroundColor: const Color(0xFF0F172A),
-              foregroundColor: Colors.white,
-              title: Row(
-                children: [
-                  Icon(
-                    isAdmin ? Icons.admin_panel_settings_rounded : Icons.storefront,
-                    color: isAdmin ? const Color(0xFF8B5CF6) : AppColors.brand600,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isAdmin ? 'Kênh Quản Trị' : 'Kênh Người Bán',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+    return SelectionArea(
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        appBar: isNarrow
+            ? AppBar(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                title: Row(
+                  children: [
+                    Icon(
+                      isAdmin ? Icons.admin_panel_settings_rounded : Icons.storefront,
+                      color: isAdmin ? const Color(0xFF8B5CF6) : AppColors.brand600,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      isAdmin ? 'Kênh Quản Trị' : 'Kênh Người Bán',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                  ],
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: 'Về trang Cửa hàng',
+                    icon: const Icon(Icons.store, color: Colors.white70),
+                    onPressed: () => context.go('/'),
                   ),
                 ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Về trang Cửa hàng',
-                  icon: const Icon(Icons.store, color: Colors.white70),
-                  onPressed: () => context.go('/'),
-                ),
-              ],
-            )
-          : null,
-      drawer: isNarrow
-          ? Drawer(
-              backgroundColor: const Color(0xFF0F172A),
-              child: _buildSidebarContent(context, ref, currentPath, profileAsync),
-            )
-          : null,
-      body: Row(
-        children: [
-          if (!isNarrow)
-            SizedBox(
-              width: 260,
-              child: Material(
-                color: const Color(0xFF0F172A),
-                elevation: 4,
-                child: _buildSidebarContent(
-                  context,
-                  ref,
-                  currentPath,
-                  profileAsync,
+              )
+            : null,
+        drawer: isNarrow
+            ? Drawer(
+                backgroundColor: const Color(0xFF0F172A),
+                child: _buildSidebarContent(context, ref, currentPath, profileAsync),
+              )
+            : null,
+        body: Row(
+          children: [
+            if (!isNarrow)
+              SizedBox(
+                width: 260,
+                child: Material(
+                  color: const Color(0xFF0F172A),
+                  elevation: 4,
+                  child: _buildSidebarContent(
+                    context,
+                    ref,
+                    currentPath,
+                    profileAsync,
+                  ),
                 ),
               ),
+            Expanded(
+              child: child,
             ),
-          Expanded(
-            child: child,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -321,6 +323,13 @@ class SellerShell extends ConsumerWidget {
                 label: 'Quản lý Tồn kho',
                 isActive: currentPath.startsWith('/seller/inventory'),
                 onTap: () => context.go('/seller/inventory'),
+              ),
+              const SizedBox(height: 6),
+              _SidebarNavItem(
+                icon: Icons.monetization_on_rounded,
+                label: 'Quản lý Doanh thu',
+                isActive: currentPath.startsWith('/seller/revenue'),
+                onTap: () => context.go('/seller/revenue'),
               ),
 
               // CÁC NHÓM QUYỀN SYSTEM ADMIN (§6.1)

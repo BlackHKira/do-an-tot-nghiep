@@ -1,6 +1,8 @@
 // lib/features/catalog/category_screen.dart
 // Danh sách sản phẩm theo danh mục / tìm kiếm chuẩn CellphoneS (GĐ 2.1).
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,7 @@ class CategoryScreen extends ConsumerStatefulWidget {
 
 class _CategoryScreenState extends ConsumerState<CategoryScreen> {
   late final TextEditingController _searchController;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -42,11 +45,21 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
+  void _onSearchChanged(String raw) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      _submitSearch(raw);
+    });
+  }
+
   void _submitSearch(String raw) {
+    _searchDebounce?.cancel();
     final q = raw.trim();
     final cat = GoRouterState.of(context).uri.queryParameters['cat'];
     final params = <String, String>{};
@@ -115,7 +128,11 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
                   // 2. Ô tìm kiếm: Chỉ hiện khi ở mobile hoặc trong test độc lập (tránh lặp lại với Header web)
                   if (!isWebWithHeader) ...[
-                    _SearchBar(controller: _searchController, onSubmit: _submitSearch),
+                    _SearchBar(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      onSubmit: _submitSearch,
+                    ),
                     const SizedBox(height: 12),
                   ],
 
@@ -191,10 +208,15 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 }
 
 class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.controller, required this.onSubmit});
+  const _SearchBar({
+    required this.controller,
+    required this.onSubmit,
+    this.onChanged,
+  });
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmit;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +226,7 @@ class _SearchBar extends StatelessWidget {
           child: TextField(
             controller: controller,
             textInputAction: TextInputAction.search,
+            onChanged: onChanged,
             onSubmitted: onSubmit,
             decoration: InputDecoration(
               hintText: 'Tìm theo tên / SKU sản phẩm',
@@ -424,6 +447,8 @@ class _ResultsBody extends ConsumerWidget {
         detail: '$e',
         onRetry: () {
           if (hasQuery) {
+            ref.read(catalogRepositoryProvider).invalidateProductCache();
+            ref.invalidate(allCatalogProductsProvider);
             ref.invalidate(productSearchFutureProvider(query!));
             ref.invalidate(productSearchItemsProvider(query!));
           }

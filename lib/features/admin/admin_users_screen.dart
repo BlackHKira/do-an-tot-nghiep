@@ -52,14 +52,31 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           ),
         ),
         data: (users) {
+          final currentAuthUser = FirebaseAuth.instance.currentUser;
+          final currentAdminUid = currentAuthUser?.uid ?? '';
+          final currentAdminEmail = currentAuthUser?.email ?? '';
+          final callerProfile = users
+              .where((u) => u.uid == currentAdminUid)
+              .firstOrNull;
+          final isCallerRootAdmin = (callerProfile?.isRootAdmin ?? false) ||
+              currentAdminEmail.trim().toLowerCase() == 'admin@demo.com';
+
           final totalCount = users.length;
           final customerCount = users.where((u) => u.role == UserRole.customer).length;
           final sellerCount = users.where((u) => u.role == UserRole.seller).length;
           final adminCount = users.where((u) => u.role == UserRole.admin).length;
           final lockedCount = users.where((u) => !u.isActive).length;
 
+          // Sắp xếp đưa Super Admin gốc lên đầu danh sách quản trị
+          final sortedUsers = [...users]..sort((a, b) {
+              if (a.isRootAdmin != b.isRootAdmin) {
+                return a.isRootAdmin ? -1 : 1;
+              }
+              return a.email.compareTo(b.email);
+            });
+
           // Lọc danh sách
-          final filtered = users.where((u) {
+          final filtered = sortedUsers.where((u) {
             final q = _searchQuery.toLowerCase();
             final matchText = u.email.toLowerCase().contains(q) ||
                 u.displayName.toLowerCase().contains(q) ||
@@ -74,8 +91,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             return true;
           }).toList();
 
+          final isMobile = MediaQuery.sizeOf(context).width < 600;
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(isMobile ? 14 : 24),
             children: [
               // Header
               Row(
@@ -85,23 +103,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const Text(
-                              'Quản lý Người dùng & Phân quyền',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          'Quản lý Người dùng & Phân quyền',
+                          style: TextStyle(
+                            fontSize: isMobile ? 20 : 24,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                            letterSpacing: -0.5,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         const Text(
                           'Khóa/mở khóa tài khoản, gán vai trò nhân viên và nâng quyền Khách hàng ↔ Người bán ↔ Quản trị viên.',
-                          style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -230,7 +244,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Users Table
+              // Users Table / Mobile Cards
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -247,35 +261,45 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           ),
                         ),
                       )
-                    : Column(
-                        children: [
-                          // Header Row
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-                              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                            ),
-                            child: const Row(
-                              children: [
-                                Expanded(flex: 3, child: Text('NGƯỜI DÙNG / EMAIL', style: _colStyle)),
-                                Expanded(flex: 2, child: Text('SỐ ĐIỆN THOẠI', style: _colStyle)),
-                                Expanded(flex: 2, child: Text('VAI TRÒ (ROLE)', style: _colStyle)),
-                                Expanded(flex: 2, child: Text('TRẠNG THÁI', style: _colStyle)),
-                                SizedBox(width: 170, child: Text('THAO TÁC', style: _colStyle)),
-                              ],
-                            ),
-                          ),
-                          // User Rows
-                          for (int i = 0; i < filtered.length; i++)
-                            _UserTableRow(
-                              user: filtered[i],
-                              isLast: i == filtered.length - 1,
-                              onChangeRole: () => _openChangeRoleDialog(filtered[i]),
-                              onToggleActive: () => _openToggleActiveDialog(filtered[i]),
-                            ),
-                        ],
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isCompact = constraints.maxWidth < 740;
+                          return Column(
+                            children: [
+                              if (!isCompact)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                                    border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Expanded(flex: 3, child: Text('NGƯỜI DÙNG / EMAIL', style: _colStyle)),
+                                      Expanded(flex: 2, child: Text('SỐ ĐIỆN THOẠI', style: _colStyle)),
+                                      Expanded(flex: 2, child: Text('VAI TRÒ (ROLE)', style: _colStyle)),
+                                      Expanded(flex: 2, child: Text('TRẠNG THÁI', style: _colStyle)),
+                                      SizedBox(width: 170, child: Text('THAO TÁC', style: _colStyle)),
+                                    ],
+                                  ),
+                                ),
+                              for (int i = 0; i < filtered.length; i++)
+                                _UserTableRow(
+                                  user: filtered[i],
+                                  isLast: i == filtered.length - 1,
+                                  isCompact: isCompact,
+                                  currentAdminUid: currentAdminUid,
+                                  isCallerRootAdmin: isCallerRootAdmin,
+                                  onChangeRole: () => _openChangeRoleDialog(
+                                    filtered[i],
+                                    isCallerRootAdmin: isCallerRootAdmin,
+                                  ),
+                                  onToggleActive: () => _openToggleActiveDialog(filtered[i]),
+                                ),
+                            ],
+                          );
+                        },
                       ),
               ),
             ],
@@ -292,7 +316,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     letterSpacing: 0.5,
   );
 
-  void _openChangeRoleDialog(UserProfile user) {
+  void _openChangeRoleDialog(
+    UserProfile user, {
+    required bool isCallerRootAdmin,
+  }) {
     UserRole selectedRole = user.role;
     final reasonCtrl = TextEditingController();
 
@@ -338,10 +365,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     const SizedBox(height: 8),
                     _RoleOption(
                       role: UserRole.admin,
-                      title: 'Admin (Quản trị viên toàn hệ thống)',
-                      desc: 'Toàn quyền: phân quyền, cửa hàng, break-glass, audit log.',
+                      title: isCallerRootAdmin
+                          ? 'Admin (Quản trị viên toàn hệ thống)'
+                          : 'Admin (Chỉ Super Admin gốc được bổ nhiệm)',
+                      desc: isCallerRootAdmin
+                          ? 'Toàn quyền: phân quyền, cửa hàng, break-glass, audit log.'
+                          : 'Bạn đang là Admin được cấp quyền nên chỉ được phân quyền Customer ↔ Seller.',
                       isSelected: selectedRole == UserRole.admin,
-                      onTap: () => setDialogState(() => selectedRole = UserRole.admin),
+                      onTap: isCallerRootAdmin
+                          ? () => setDialogState(() => selectedRole = UserRole.admin)
+                          : () {},
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -618,29 +651,289 @@ class _UserTableRow extends StatelessWidget {
   const _UserTableRow({
     required this.user,
     required this.isLast,
+    this.isCompact = false,
+    required this.currentAdminUid,
+    required this.isCallerRootAdmin,
     required this.onChangeRole,
     required this.onToggleActive,
   });
 
   final UserProfile user;
   final bool isLast;
+  final bool isCompact;
+  final String currentAdminUid;
+  final bool isCallerRootAdmin;
   final VoidCallback onChangeRole;
   final VoidCallback onToggleActive;
 
   @override
   Widget build(BuildContext context) {
-    final roleColor = switch (user.role) {
-      UserRole.admin => const Color(0xFF8B5CF6),
-      UserRole.seller => const Color(0xFF059669),
-      UserRole.customer => const Color(0xFF2563EB),
-    };
+    final isSelf = user.uid == currentAdminUid;
+    final isRootTarget = user.isRootAdmin;
+    final isPeerAdminBlocked =
+        !isRootTarget && !isSelf && user.role == UserRole.admin && !isCallerRootAdmin;
+
+    final roleColor = isRootTarget
+        ? const Color(0xFFD97706)
+        : switch (user.role) {
+            UserRole.admin => const Color(0xFF8B5CF6),
+            UserRole.seller => const Color(0xFF059669),
+            UserRole.customer => const Color(0xFF2563EB),
+          };
 
     final roleBg = roleColor.withOpacity(0.12);
-    final roleText = switch (user.role) {
-      UserRole.admin => 'ADMIN (Quản trị)',
-      UserRole.seller => 'SELLER (Nhân viên)',
-      UserRole.customer => 'CUSTOMER (Khách)',
-    };
+    final roleText = isRootTarget
+        ? '👑 SUPER ADMIN (Gốc)'
+        : switch (user.role) {
+            UserRole.admin => 'ADMIN (Quản trị)',
+            UserRole.seller => 'SELLER (Nhân viên)',
+            UserRole.customer => 'CUSTOMER (Khách)',
+          };
+
+    if (isCompact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: user.isActive ? Colors.transparent : const Color(0xFFFEF2F2),
+          border: isLast ? null : const Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: roleBg,
+                  child: Text(
+                    user.displayName.isNotEmpty
+                        ? user.displayName[0].toUpperCase()
+                        : (user.email.isNotEmpty ? user.email[0].toUpperCase() : 'U'),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: roleColor, fontSize: 14),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user.displayName.isNotEmpty
+                                  ? user.displayName
+                                  : user.email.split('@').first,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Color(0xFF0F172A),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (isSelf) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE0E7FF),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'Bạn',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF4338CA),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        user.email,
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: user.isActive ? const Color(0xFFECFDF5) : const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: user.isActive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        user.isActive ? 'Hoạt động' : 'Đã khóa',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: user.isActive ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: roleBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        roleText,
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: roleColor),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.phone_outlined, size: 13.5, color: Color(0xFF94A3B8)),
+                        const SizedBox(width: 4),
+                        Text(
+                          user.phone.isNotEmpty ? user.phone : 'Chưa cập nhật',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: user.phone.isNotEmpty ? const Color(0xFF334155) : const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (isRootTarget)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.verified_user_rounded, size: 15, color: Color(0xFFB45309)),
+                        SizedBox(width: 5),
+                        Text(
+                          'Bảo vệ gốc',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (isSelf)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: const Text(
+                      'Đang đăng nhập',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  )
+                else if (isPeerAdminBlocked)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3E8FF),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFD8B4FE)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_outlined, size: 15, color: Color(0xFF6B21A8)),
+                        SizedBox(width: 5),
+                        Text(
+                          'Đồng cấp Admin',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF6B21A8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        ),
+                        onPressed: onChangeRole,
+                        icon: const Icon(Icons.manage_accounts_rounded, size: 16, color: Color(0xFF4338CA)),
+                        label: const Text('Quyền', style: TextStyle(fontSize: 12, color: Color(0xFF4338CA), fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                        padding: const EdgeInsets.all(6),
+                        style: IconButton.styleFrom(
+                          backgroundColor: user.isActive ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        ),
+                        onPressed: onToggleActive,
+                        icon: Icon(
+                          user.isActive ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
+                          size: 17,
+                          color: user.isActive ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -670,10 +963,40 @@ class _UserTableRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        user.displayName.isNotEmpty ? user.displayName : user.email.split('@').first,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0F172A)),
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user.displayName.isNotEmpty
+                                  ? user.displayName
+                                  : user.email.split('@').first,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Color(0xFF0F172A),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (isSelf) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE0E7FF),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'Bạn',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF4338CA),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       Text(
                         user.email,
@@ -758,40 +1081,126 @@ class _UserTableRow extends StatelessWidget {
           // Actions
           SizedBox(
             width: 170,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Tooltip(
-                  message: 'Phân quyền tài khoản',
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            child: isRootTarget
+                ? Align(
+                    alignment: Alignment.centerRight,
+                    child: Tooltip(
+                      message:
+                          'Tài khoản Super Admin gốc (Root) bất khả xâm phạm — không ai được phép khóa hoặc hạ quyền.',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified_user_rounded, size: 15, color: Color(0xFFB45309)),
+                            SizedBox(width: 5),
+                            Text(
+                              'Bảo vệ gốc',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    onPressed: onChangeRole,
-                    icon: const Icon(Icons.manage_accounts_rounded, size: 16, color: Color(0xFF4338CA)),
-                    label: const Text('Quyền', style: TextStyle(fontSize: 12, color: Color(0xFF4338CA), fontWeight: FontWeight.w600)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
-                  child: IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: user.isActive ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                    ),
-                    onPressed: onToggleActive,
-                    icon: Icon(
-                      user.isActive ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
-                      size: 17,
-                      color: user.isActive ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                  )
+                : isSelf
+                    ? Align(
+                        alignment: Alignment.centerRight,
+                        child: Tooltip(
+                          message:
+                              'Không thể tự khóa hoặc tự hạ quyền của chính tài khoản đang đăng nhập.',
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: const Text(
+                              'Đang đăng nhập',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : isPeerAdminBlocked
+                        ? Align(
+                            alignment: Alignment.centerRight,
+                            child: Tooltip(
+                              message:
+                                  'Chỉ Super Admin gốc (admin@demo.com) mới có quyền khóa hoặc thay đổi vai trò của Quản trị viên khác.',
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF3E8FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFD8B4FE)),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.shield_outlined, size: 15, color: Color(0xFF6B21A8)),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'Đồng cấp Admin',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF6B21A8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Tooltip(
+                                message: 'Phân quyền tài khoản',
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  ),
+                                  onPressed: onChangeRole,
+                                  icon: const Icon(Icons.manage_accounts_rounded, size: 16, color: Color(0xFF4338CA)),
+                                  label: const Text('Quyền', style: TextStyle(fontSize: 12, color: Color(0xFF4338CA), fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+                                child: IconButton(
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: user.isActive ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  ),
+                                  onPressed: onToggleActive,
+                                  icon: Icon(
+                                    user.isActive ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
+                                    size: 17,
+                                    color: user.isActive ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
           ),
         ],
       ),

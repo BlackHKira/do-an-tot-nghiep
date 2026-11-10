@@ -50,6 +50,11 @@ class StockMovement {
         return 'Điều chỉnh kho';
       case 'return':
         return 'Hoàn trả kho';
+      case 'reserve':
+        return 'Giữ chỗ đơn hàng';
+      case 'release':
+        return 'Huỷ giữ chỗ';
+      case 'sale_online':
       case 'order_confirm':
         return 'Xuất bán đơn hàng';
       case 'audit_override':

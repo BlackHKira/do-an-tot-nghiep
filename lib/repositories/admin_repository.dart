@@ -41,6 +41,63 @@ class AdminRepository {
           ..sort((a, b) => a.email.compareTo(b.email)));
   }
 
+  /// Kiểm tra phân cấp bảo vệ tài khoản Quản trị viên:
+  /// 1. Không Admin nào được phép tự khóa hoặc tự hạ quyền của chính mình.
+  /// 2. Tài khoản Super Admin gốc (`admin@demo.com` hoặc `is_super_admin: true`) là bất khả xâm phạm.
+  /// 3. Một Admin phụ (Admin 2, Admin 3...) KHÔNG được phép khóa hay đổi quyền của một Admin khác,
+  ///    và chỉ Super Admin gốc mới được phép cấp hoặc thu hồi quyền `admin`.
+  Future<void> _verifyAdminHierarchyPermission({
+    required String targetUid,
+    required String targetEmail,
+    required String adminUid,
+    required String adminEmail,
+    UserRole? newRole,
+  }) async {
+    if (targetUid == adminUid) {
+      throw StateError(
+        'Bạn không thể tự khóa hoặc tự thay đổi vai trò của chính tài khoản đang đăng nhập!',
+      );
+    }
+
+    final targetSnap = await _db.collection('users').doc(targetUid).get();
+    final targetData = targetSnap.data() ?? const <String, dynamic>{};
+    final targetProfile = UserProfile.fromFirestore(
+      targetUid,
+      {
+        ...targetData,
+        if (!targetData.containsKey('email')) 'email': targetEmail,
+      },
+    );
+
+    if (targetProfile.isRootAdmin) {
+      throw StateError(
+        'Tài khoản Super Admin gốc (${targetProfile.email}) được bảo vệ tuyệt đối, không ai có quyền khóa hoặc hạ quyền!',
+      );
+    }
+
+    final callerSnap = await _db.collection('users').doc(adminUid).get();
+    final callerData = callerSnap.data() ?? const <String, dynamic>{};
+    final callerProfile = UserProfile.fromFirestore(
+      adminUid,
+      {
+        ...callerData,
+        if (!callerData.containsKey('email')) 'email': adminEmail,
+      },
+    );
+
+    if (targetProfile.role == UserRole.admin && !callerProfile.isRootAdmin) {
+      throw StateError(
+        'Bạn là Quản trị viên được cấp quyền nên không được phép khóa hoặc thay đổi quyền của Quản trị viên khác (${targetProfile.email}). Chỉ Super Admin gốc mới có quyền này!',
+      );
+    }
+
+    if (newRole == UserRole.admin && !callerProfile.isRootAdmin) {
+      throw StateError(
+        'Chỉ Super Admin gốc (admin@demo.com) mới có thẩm quyền bổ nhiệm thêm Quản trị viên (Admin) mới!',
+      );
+    }
+  }
+
   /// Khóa hoặc mở khóa tài khoản người dùng (is_active) + ghi audit_logs
   Future<void> toggleUserActive({
     required String targetUid,
@@ -50,6 +107,13 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
   }) async {
+    await _verifyAdminHierarchyPermission(
+      targetUid: targetUid,
+      targetEmail: targetEmail,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+    );
+
     final nextActive = !currentActive;
     final action = nextActive ? 'user.unlock' : 'user.lock';
 
@@ -87,6 +151,14 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
   }) async {
+    await _verifyAdminHierarchyPermission(
+      targetUid: targetUid,
+      targetEmail: targetEmail,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      newRole: newRole,
+    );
+
     final batch = _db.batch();
     final userRef = _db.collection('users').doc(targetUid);
     batch.update(userRef, {

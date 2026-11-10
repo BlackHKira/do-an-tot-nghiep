@@ -113,8 +113,8 @@ class _ProductBody extends ConsumerWidget {
     final related = relatedAsync.value ?? const <CatalogItem>[];
 
     final gallery = [
-      _GalleryImage(product: product),
-      ...related.take(4).map((i) => _GalleryImage(product: i.product)),
+      _GalleryImage(product: product, cacheWidth: 800),
+      ...related.take(4).map((i) => _GalleryImage(product: i.product, cacheWidth: 200)),
     ];
 
     final galleryWidget = _Gallery(
@@ -391,13 +391,14 @@ class _Gallery extends StatelessWidget {
 /// Một ô ảnh — `products` chỉ có một ảnh base64 nên các ô còn lại lấy ảnh
 /// của sản phẩm cùng nhóm, đúng cách prototype dựng gallery.
 class _GalleryImage extends StatelessWidget {
-  const _GalleryImage({required this.product});
+  const _GalleryImage({required this.product, this.cacheWidth = 800});
+  final int cacheWidth;
 
   final Product product;
 
   @override
   Widget build(BuildContext context) {
-    return ProductImage(product: product);
+    return ProductImage(product: product, cacheWidth: cacheWidth);
   }
 }
 

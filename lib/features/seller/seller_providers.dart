@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../core/format.dart';
 import '../../models/order.dart';
 import '../../models/stock_movement.dart';
 import '../../repositories/seller_repository.dart';
@@ -58,11 +59,13 @@ final sellerOrderSearchQueryProvider =
     NotifierProvider<OrderSearchQueryNotifier, String>(
         OrderSearchQueryNotifier.new);
 
-/// Stream danh sách đơn hàng đã được lọc theo tab và từ khóa.
+/// Stream danh sách đơn hàng đã được lọc theo tab và từ khóa (hỗ trợ cả tiếng Việt không dấu).
 final filteredSellerOrdersProvider = Provider<AsyncValue<List<Order>>>((ref) {
   final ordersAsync = ref.watch(sellerOrdersStreamProvider);
   final filterStatus = ref.watch(sellerOrderFilterStatusProvider);
-  final query = ref.watch(sellerOrderSearchQueryProvider).trim().toLowerCase();
+  final rawQuery = ref.watch(sellerOrderSearchQueryProvider).trim();
+  final query = rawQuery.toLowerCase();
+  final normQuery = normalizeSearch(rawQuery);
 
   return ordersAsync.whenData((orders) {
     return orders.where((order) {
@@ -73,7 +76,10 @@ final filteredSellerOrdersProvider = Provider<AsyncValue<List<Order>>>((ref) {
         final matchesCode = order.id.toLowerCase().contains(query) ||
             order.shortCode.toLowerCase().contains(query);
         final matchesRecipient =
-            order.shipping.receiverName.toLowerCase().contains(query);
+            order.shipping.receiverName.toLowerCase().contains(query) ||
+                (normQuery.isNotEmpty &&
+                    normalizeSearch(order.shipping.receiverName)
+                        .contains(normQuery));
         final matchesPhone =
             order.shipping.phone.toLowerCase().contains(query);
         if (!matchesCode && !matchesRecipient && !matchesPhone) {
@@ -115,22 +121,88 @@ final sellerProductCategoryFilterProvider =
     NotifierProvider<ProductCategoryFilterNotifier, String?>(
         ProductCategoryFilterNotifier.new);
 
-/// Stream danh sách sản phẩm đã lọc theo danh mục và từ khóa.
+/// Enum bộ lọc trạng thái kinh doanh / tồn kho của sản phẩm
+enum SellerProductStatusFilter {
+  all('Tất cả trạng thái'),
+  available('Đang bán'),
+  hidden('Tạm ẩn'),
+  outOfStock('Hết hàng'),
+  lowStock('Sắp hết hàng (≤ 5)');
+
+  const SellerProductStatusFilter(this.label);
+  final String label;
+}
+
+/// Notifier lưu trạng thái lọc sản phẩm
+class ProductStatusFilterNotifier extends Notifier<SellerProductStatusFilter> {
+  @override
+  SellerProductStatusFilter build() => SellerProductStatusFilter.all;
+
+  @override
+  set state(SellerProductStatusFilter value) => super.state = value;
+  void set(SellerProductStatusFilter value) => super.state = value;
+}
+
+/// Bộ lọc trạng thái sản phẩm đang chọn
+final sellerProductStatusFilterProvider =
+    NotifierProvider<ProductStatusFilterNotifier, SellerProductStatusFilter>(
+        ProductStatusFilterNotifier.new);
+
+/// Provider thống kê tổng số lượng đã bán của từng sản phẩm (theo các phiếu xuất sale_online)
+final productSalesCountMapProvider = Provider<Map<String, int>>((ref) {
+  final movementsAsync = ref.watch(stockMovementsStreamProvider);
+  return movementsAsync.maybeWhen(
+    data: (movements) {
+      final map = <String, int>{};
+      for (final m in movements) {
+        if (m.type == 'sale_online') {
+          map[m.productId] = (map[m.productId] ?? 0) + m.quantity.abs();
+        }
+      }
+      return map;
+    },
+    orElse: () => const <String, int>{},
+  );
+});
+
+/// Stream danh sách sản phẩm đã lọc theo danh mục, trạng thái và từ khóa (hỗ trợ tiếng Việt không dấu).
 final filteredSellerProductsProvider =
     Provider<AsyncValue<List<SellerStockItem>>>((ref) {
   final productsAsync = ref.watch(sellerProductsStreamProvider);
   final categoryFilter = ref.watch(sellerProductCategoryFilterProvider);
-  final query = ref.watch(sellerProductSearchQueryProvider).trim().toLowerCase();
+  final statusFilter = ref.watch(sellerProductStatusFilterProvider);
+  final rawQuery = ref.watch(sellerProductSearchQueryProvider).trim();
+  final query = rawQuery.toLowerCase();
+  final normQuery = normalizeSearch(rawQuery);
 
   return productsAsync.whenData((products) {
     return products.where((item) {
       if (categoryFilter != null && item.categoryId != categoryFilter) {
         return false;
       }
+      switch (statusFilter) {
+        case SellerProductStatusFilter.all:
+          break;
+        case SellerProductStatusFilter.available:
+          if (!item.isAvailable) return false;
+          break;
+        case SellerProductStatusFilter.hidden:
+          if (item.isAvailable) return false;
+          break;
+        case SellerProductStatusFilter.outOfStock:
+          if (!item.isOutOfStock) return false;
+          break;
+        case SellerProductStatusFilter.lowStock:
+          if (!item.isLowStock) return false;
+          break;
+      }
       if (query.isNotEmpty) {
-        final matchesName = item.productName.toLowerCase().contains(query);
+        final matchesName = item.productName.toLowerCase().contains(query) ||
+            (normQuery.isNotEmpty &&
+                normalizeSearch(item.productName).contains(normQuery));
         final matchesSku = item.sku.toLowerCase().contains(query);
-        if (!matchesName && !matchesSku) return false;
+        final matchesId = item.productId.toLowerCase().contains(query);
+        if (!matchesName && !matchesSku && !matchesId) return false;
       }
       return true;
     }).toList();

@@ -1,63 +1,613 @@
 // lib/features/cart/cart_screen.dart
-// Gio hang: danh sach san pham, tang/giam so luong (cham tran kho), xoa,
-// tam tien + nut "Thanh toan" sang /checkout.
+// Giỏ hàng (Cart Screen) — Danh sách sản phẩm, tăng/giảm số lượng, chọn sản phẩm,
+// mã giảm giá voucher, và Cột Tóm tắt đơn hàng / Thanh toán hiển thị bên phải (2 cột trên Web).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../catalog/catalog_providers.dart';
 import '../catalog/widgets/product_card.dart';
 import '../shell/web_footer.dart';
 import 'cart_controller.dart';
 
-class CartScreen extends ConsumerWidget {
+class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final lines = ref.watch(cartLinesProvider);
+  ConsumerState<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends ConsumerState<CartScreen> {
+  final TextEditingController _voucherController =
+      TextEditingController(text: 'DHHFLASH2026');
+  bool _isVoucherApplied = true;
+  final num _voucherDiscountAmount = 100000; // Giảm 100.000₫ khi áp dụng mã
+
+  @override
+  void dispose() {
+    _voucherController.dispose();
+    super.dispose();
+  }
+
+  void _applyVoucher() {
+    final code = _voucherController.text.trim();
+    if (code.isEmpty) {
+      setState(() => _isVoucherApplied = false);
+      return;
+    }
+    setState(() => _isVoucherApplied = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Đã áp dụng mã giảm giá "$code" (-${formatPrice(_voucherDiscountAmount)}) thành công!'),
+        backgroundColor: const Color(0xFF16A34A),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _removeVoucher() {
+    setState(() {
+      _isVoucherApplied = false;
+      _voucherController.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final linesAsync = ref.watch(cartLinesProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= 960;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
-      body: lines.when(
+      body: linesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => _CartError(detail: '$e'),
-        data: (lines) => ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-          children: [
-            if (lines.isEmpty)
-              const SizedBox(height: 420, child: _EmptyCart())
-            else ...[
-              const _SelectAllHeader(),
-              if (lines.any((l) => !l.inStock)) ...[
-                _OutOfStockBanner(
-                  names: lines
-                      .where((l) => !l.inStock)
-                      .map((l) => l.product?.name ?? l.productId)
-                      .toList(),
-                  onRemoveAll: () => ref
-                      .read(cartProvider.notifier)
-                      .removeAllOutOfStock(lines),
-                ),
-                const SizedBox(height: 10),
+        data: (lines) {
+          if (lines.isEmpty) {
+            return ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              children: const [
+                SizedBox(height: 480, child: _EmptyCart()),
+                SizedBox(height: 24),
+                WebFooter(),
               ],
-              for (final line in lines) ...[
-                _CartRow(
-                  line: line,
-                  selected: (ref.watch(cartSelectionProvider).value ??
-                          const <String>{})
-                      .contains(line.cartKey),
+            );
+          }
+
+          final selectedLines = ref.watch(selectedCartLinesProvider);
+          final selectedSubtotal = ref.watch(cartSelectedSubtotalProvider);
+          final selectedCount = ref.watch(cartSelectedCountProvider);
+
+          final discount = _isVoucherApplied && selectedCount > 0
+              ? (_voucherDiscountAmount > selectedSubtotal ? selectedSubtotal : _voucherDiscountAmount)
+              : 0;
+
+          // Phí giao hàng ước tính (Mặc định 30.000₫ nếu có chọn mua, đơn trên 5tr miễn phí ship)
+          final estimatedShipping = selectedCount == 0
+              ? 0
+              : (selectedSubtotal >= 5000000 ? 0 : 30000);
+
+          final finalTotal = (selectedSubtotal - discount + estimatedShipping) < 0
+              ? 0
+              : (selectedSubtotal - discount + estimatedShipping);
+
+          return ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1240),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 1. Breadcrumb dẫn hướng
+                        _buildBreadcrumb(lines.length),
+                        const SizedBox(height: 16),
+
+                        // 2. Nội dung chính: 2 Cột trên màn hình rộng / 1 Cột trên màn hình nhỏ
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Cột TRÁI (Danh sách sản phẩm + Voucher)
+                              Expanded(
+                                flex: 7,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildSelectAllHeader(lines),
+                                    const SizedBox(height: 12),
+                                    if (lines.any((l) => !l.inStock)) ...[
+                                      _OutOfStockBanner(
+                                        names: lines
+                                            .where((l) => !l.inStock)
+                                            .map((l) => l.product?.name ?? l.productId)
+                                            .toList(),
+                                        onRemoveAll: () => ref
+                                            .read(cartProvider.notifier)
+                                            .removeAllOutOfStock(lines),
+                                      ),
+                                      const SizedBox(height: 12),
+                                    ],
+                                    ...lines.map((line) {
+                                      final isSelected = (ref.watch(cartSelectionProvider).value ?? const <String>{})
+                                          .contains(line.cartKey);
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: _CartItemCard(line: line, selected: isSelected),
+                                      );
+                                    }),
+                                    const SizedBox(height: 4),
+                                    _buildVoucherCard(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 20),
+
+                              // Cột PHẢI (Tóm tắt đơn hàng & Nút Thanh toán cố định bên phải)
+                              Expanded(
+                                flex: 4,
+                                child: _buildSummarySidebar(
+                                  selectedCount: selectedCount,
+                                  subtotal: selectedSubtotal,
+                                  discount: discount,
+                                  shipping: estimatedShipping,
+                                  total: finalTotal,
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          // Giao diện điện thoại / màn hình hẹp
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildSelectAllHeader(lines),
+                              const SizedBox(height: 12),
+                              if (lines.any((l) => !l.inStock)) ...[
+                                _OutOfStockBanner(
+                                  names: lines
+                                      .where((l) => !l.inStock)
+                                      .map((l) => l.product?.name ?? l.productId)
+                                      .toList(),
+                                  onRemoveAll: () => ref
+                                      .read(cartProvider.notifier)
+                                      .removeAllOutOfStock(lines),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              ...lines.map((line) {
+                                final isSelected = (ref.watch(cartSelectionProvider).value ?? const <String>{})
+                                    .contains(line.cartKey);
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _CartItemCard(line: line, selected: isSelected),
+                                );
+                              }),
+                              const SizedBox(height: 4),
+                              _buildVoucherCard(),
+                              const SizedBox(height: 16),
+                              _buildSummarySidebar(
+                                selectedCount: selectedCount,
+                                subtotal: selectedSubtotal,
+                                discount: discount,
+                                shipping: estimatedShipping,
+                                total: finalTotal,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
-              ],
-              _CartSummary(lines: lines),
+              ),
+              const SizedBox(height: 16),
+              const WebFooter(),
             ],
-            const SizedBox(height: 20),
-            const WebFooter(),
-          ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBreadcrumb(int totalCount) {
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        InkWell(
+          onTap: () => context.go('/'),
+          child: const Text(
+            'Trang chủ',
+            style: TextStyle(fontSize: 13.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
+          ),
         ),
+        const Text(' / ', style: TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8))),
+        Text(
+          'Giỏ hàng của tôi ($totalCount sản phẩm)',
+          style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSelectAllHeader(List<CartLine> lines) {
+    final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
+    final selectableIds = lines
+        .where((l) => l.inStock && l.product != null)
+        .map((l) => l.cartKey)
+        .toList();
+    final selectedCount = selectableIds.where(selection.contains).length;
+
+    final bool? triState;
+    if (selectableIds.isEmpty) {
+      triState = false;
+    } else if (selectedCount == selectableIds.length) {
+      triState = true;
+    } else if (selectedCount == 0) {
+      triState = false;
+    } else {
+      triState = null;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: selectableIds.isEmpty
+                ? null
+                : () => ref
+                    .read(cartSelectionProvider.notifier)
+                    .selectAll(triState == true ? const [] : selectableIds),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: triState,
+                  tristate: true,
+                  activeColor: const Color(0xFF1D4ED8),
+                  onChanged: selectableIds.isEmpty
+                      ? null
+                      : (_) => ref
+                          .read(cartSelectionProvider.notifier)
+                          .selectAll(triState == true ? const [] : selectableIds),
+                ),
+                Text(
+                  'Chọn tất cả (${lines.length} sản phẩm)',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: selectedCount == 0
+                ? null
+                : () {
+                    final selectedTargets = selection.toList();
+                    ref.read(cartProvider.notifier).removeMultiple(selectedTargets);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Đã xoá ${selectedTargets.length} mục đã chọn khỏi giỏ hàng'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+            child: const Text(
+              'Xóa các mục đã chọn',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFDC2626),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVoucherCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 480;
+
+          final labelWidget = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text('🎟️', style: TextStyle(fontSize: 18)),
+              SizedBox(width: 8),
+              Text(
+                'Mã giảm giá DHHShop:',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+              ),
+            ],
+          );
+
+          final inputWidget = Expanded(
+            child: TextField(
+              controller: _voucherController,
+              decoration: InputDecoration(
+                hintText: 'Nhập mã giảm giá...',
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+              ),
+            ),
+          );
+
+          final buttonWidget = ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _isVoucherApplied ? const Color(0xFF1D4ED8) : const Color(0xFF0F172A),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: _isVoucherApplied ? _removeVoucher : _applyVoucher,
+            icon: Icon(_isVoucherApplied ? Icons.check : Icons.local_offer_outlined, size: 16),
+            label: Text(
+              _isVoucherApplied ? 'Đã áp dụng ✔' : 'Áp dụng',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          );
+
+          if (isCompact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                labelWidget,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(
+                      controller: _voucherController,
+                      decoration: InputDecoration(
+                        hintText: 'Nhập mã...',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    )),
+                    const SizedBox(width: 8),
+                    buttonWidget,
+                  ],
+                ),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              labelWidget,
+              const SizedBox(width: 12),
+              inputWidget,
+              const SizedBox(width: 10),
+              buttonWidget,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSummarySidebar({
+    required int selectedCount,
+    required num subtotal,
+    required num discount,
+    required num shipping,
+    required num total,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tóm tắt đơn hàng',
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Tạm tính
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Tạm tính ($selectedCount sản phẩm đã chọn)',
+                style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              ),
+              Text(
+                formatPrice(subtotal),
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Giảm giá voucher
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Giảm giá voucher',
+                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              ),
+              Text(
+                discount > 0 ? '- ${formatPrice(discount)}' : '0₫',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: discount > 0 ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Phí giao hàng
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Ước tính phí giao hàng',
+                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              ),
+              Text(
+                selectedCount == 0
+                    ? '0₫'
+                    : (shipping == 0 ? 'Miễn phí' : formatPrice(shipping)),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: shipping == 0 && selectedCount > 0 ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          const SizedBox(height: 16),
+
+          // Tổng thanh toán
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Tổng thanh toán',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatPrice(total),
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                  ),
+                  if (discount > 0)
+                    Text(
+                      '(Tiết kiệm ${formatPrice(discount)} so với giá gốc)',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Nút TIẾN HÀNH ĐẶT HÀNG
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: selectedCount > 0
+                  ? () => context.push('/checkout')
+                  : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1D4ED8),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 2,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: const [
+                  Text(
+                    'TIẾN HÀNH ĐẶT HÀNG',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.3),
+                  ),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 18),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // Cam kết / Tiêu chuẩn mua sắm
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF16A34A)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Được kiểm tra hàng trước khi nhận',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF15803D), fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF16A34A)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Hỗ trợ thanh toán VietQR hoặc COD tại nhà',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF15803D), fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -92,21 +642,28 @@ class _EmptyCart extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.shopping_cart_outlined, size: 56, color: Color(0xFF94A3B8)),
-          const SizedBox(height: 12),
+          const Icon(Icons.shopping_cart_outlined, size: 64, color: Color(0xFF94A3B8)),
+          const SizedBox(height: 14),
           const Text(
             'Giỏ hàng của bạn đang trống',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Thêm sản phẩm để bắt đầu mua sắm',
-            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            'Chưa có sản phẩm nào được thêm vào giỏ hàng.',
+            style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
           ),
-          const SizedBox(height: 18),
-          ElevatedButton(
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1D4ED8),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             onPressed: () => context.go('/'),
-            child: const Text('Mua sắm ngay'),
+            icon: const Icon(Icons.storefront_outlined, size: 18),
+            label: const Text('Tiếp tục mua sắm'),
           ),
         ],
       ),
@@ -114,7 +671,7 @@ class _EmptyCart extends StatelessWidget {
   }
 }
 
-/// Provider gop cart voi thong tin san pham + ton kho (doc 1 doc/productId).
+/// Provider gộp cart với thông tin sản phẩm + tồn kho.
 final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
   final cart = ref.watch(cartProvider);
   if (cart.isEmpty) return AsyncValue.data(const <CartLine>[]);
@@ -170,14 +727,6 @@ final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
   return AsyncValue.data(lines);
 });
 
-/// Tam tien = tong lineTotal (chua phi van chuyen — tinh o /checkout).
-final cartSubtotalProvider = Provider<num>((ref) {
-  return ref.watch(cartLinesProvider).value?.fold<num>(
-          0, (sum, line) => sum + line.lineTotal) ??
-      0;
-});
-
-/// Cac dong duoc chon (chap nhan trang thai loading cua selection provider).
 final selectedCartLinesProvider = Provider<List<CartLine>>((ref) {
   final lines = ref.watch(cartLinesProvider).value ?? const <CartLine>[];
   final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
@@ -186,14 +735,12 @@ final selectedCartLinesProvider = Provider<List<CartLine>>((ref) {
       .toList();
 });
 
-/// Tam tien CHI tinh phan da chon — so sanh voi subtotal cu (tat ca dong).
 final cartSelectedSubtotalProvider = Provider<num>((ref) {
   return ref
       .watch(selectedCartLinesProvider)
       .fold<num>(0, (sum, line) => sum + line.lineTotal);
 });
 
-/// So san pham dang chon (de hien "Da chon x/y").
 final cartSelectedCountProvider = Provider<int>((ref) {
   final lines = ref.watch(cartLinesProvider).value ?? const <CartLine>[];
   final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
@@ -202,8 +749,8 @@ final cartSelectedCountProvider = Provider<int>((ref) {
       .length;
 });
 
-class _CartRow extends ConsumerWidget {
-  const _CartRow({required this.line, required this.selected});
+class _CartItemCard extends ConsumerWidget {
+  const _CartItemCard({required this.line, required this.selected});
 
   final CartLine line;
   final bool selected;
@@ -212,46 +759,69 @@ class _CartRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final product = line.product;
     final outOfStock = !line.inStock;
+
+    // Giả định giá niêm yết cũ để hiển thị gạch ngang tham khảo nếu có
+    final originalPrice = (line.unitPrice * 1.15).round();
+
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: outOfStock ? const Color(0xFFF8FAFC) : Colors.white,
         border: Border.all(color: const Color(0xFFE2E8F0)),
         borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.015),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Checkbox chon mua — het hhang khong cho tick.
-          Checkbox(
-            key: ValueKey('cart-checkbox-${line.cartKey}'),
-            value: selected && !outOfStock,
-            tristate: false,
-            onChanged: outOfStock
-                ? null
-                : (_) =>
-                    ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
+          // Checkbox chọn mua
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Checkbox(
+              key: ValueKey('cart-checkbox-${line.cartKey}'),
+              value: selected && !outOfStock,
+              tristate: false,
+              activeColor: const Color(0xFF1D4ED8),
+              onChanged: outOfStock
+                  ? null
+                  : (_) => ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
+            ),
           ),
+
+          // Ảnh sản phẩm thumbnail
           GestureDetector(
             onTap: outOfStock
                 ? null
-                : () =>
-                    ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
+                : () => ref.read(cartSelectionProvider.notifier).toggle(line.cartKey),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 72,
-                height: 72,
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: product == null
                     ? const ColoredBox(color: Color(0xFFF1F5F9))
                     : ProductImage(
                         product: product,
                         customImageData: line.customImageData,
+                        cacheWidth: 160,
                       ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 14),
+
+          // Thông tin sản phẩm & Biến thể & Giá
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,40 +831,48 @@ class _CartRow extends ConsumerWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
                     color: Color(0xFF0F172A),
+                    height: 1.35,
                   ),
                 ),
-                if (line.selectedOptions.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Text(
-                      line.selectedOptionsSummary,
+                const SizedBox(height: 4),
+                if (line.selectedOptions.isNotEmpty)
+                  Text(
+                    'Phân loại: ${line.selectedOptionsSummary}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  )
+                else
+                  const Text(
+                    'Phân loại: Tiêu chuẩn • Bảo hành chính hãng',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                const SizedBox(height: 8),
+
+                // Dòng giá
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      product == null ? '---' : formatPrice(line.unitPrice),
                       style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF475569),
-                        fontWeight: FontWeight.w500,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1D4ED8),
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  product == null
-                      ? 'Vui lòng xóa sản phẩm này khỏi giỏ'
-                      : formatPrice(line.unitPrice),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF64748B),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(
+                      formatPrice(originalPrice),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        decoration: TextDecoration.lineThrough,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
                 ),
                 if (!line.inStock && product != null) ...[
                   const SizedBox(height: 4),
@@ -307,40 +885,35 @@ class _CartRow extends ConsumerWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _Stepper(
-                      quantity: line.effectiveQuantity,
-                      enabledDecrease: line.quantity > 1,
-                      enabledIncrease: line.inStock &&
-                          line.quantity < line.stockAvailable,
-                      onDecrease: () => ref
-                          .read(cartProvider.notifier)
-                          .setQuantity(line.cartKey, line.quantity - 1),
-                      onIncrease: () => ref
-                          .read(cartProvider.notifier)
-                          .setQuantity(line.cartKey, line.quantity + 1),
-                    ),
-                    const Spacer(),
-                    Text(
-                      formatPrice(line.lineTotal),
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFB91C1C),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      key: ValueKey('cart-delete-${line.cartKey}'),
-                      onPressed: () =>
-                          ref.read(cartProvider.notifier).remove(line.cartKey),
-                      icon: const Icon(Icons.delete_outline, size: 20),
-                      color: const Color(0xFF94A3B8),
-                      tooltip: 'Xoá',
-                    ),
-                  ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Bộ tăng giảm số lượng & Nút Xoá
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Stepper(
+                  quantity: line.effectiveQuantity,
+                  enabledDecrease: line.quantity > 1,
+                  enabledIncrease: line.inStock && line.quantity < line.stockAvailable,
+                  onDecrease: () => ref
+                      .read(cartProvider.notifier)
+                      .setQuantity(line.cartKey, line.quantity - 1),
+                  onIncrease: () => ref
+                      .read(cartProvider.notifier)
+                      .setQuantity(line.cartKey, line.quantity + 1),
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  key: ValueKey('cart-delete-${line.cartKey}'),
+                  onPressed: () => ref.read(cartProvider.notifier).remove(line.cartKey),
+                  icon: const Icon(Icons.delete_outline, size: 21),
+                  color: const Color(0xFF94A3B8),
+                  tooltip: 'Xoá khỏi giỏ',
                 ),
               ],
             ),
@@ -370,7 +943,8 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: const Color(0xFFF8FAFC),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -381,13 +955,13 @@ class _Stepper extends StatelessWidget {
             enabled: enabledDecrease,
             onPressed: onDecrease,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Text(
               '$quantity',
               style: const TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.bold,
                 color: Color(0xFF0F172A),
               ),
             ),
@@ -417,168 +991,14 @@ class _StepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      borderRadius: BorderRadius.circular(6),
       onTap: enabled ? onPressed : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Icon(
           icon,
-          size: 16,
-          color: enabled ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
-        ),
-      ),
-    );
-  }
-}
-
-class _CartSummary extends ConsumerWidget {
-  const _CartSummary({required this.lines});
-
-  final List<CartLine> lines;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Chi tinh phan da chon — khong tinh dong bo chon / het hang.
-    final subtotal = ref.watch(cartSelectedSubtotalProvider);
-    final selectedCount = ref.watch(cartSelectedCountProvider);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          if (lines.isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                selectedCount == 0
-                    ? 'Chưa chọn sản phẩm nào'
-                    : 'Đã chọn $selectedCount/${lines.length} sản phẩm',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Tạm tính',
-                style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
-              ),
-              Text(
-                formatPrice(subtotal),
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Phí vận chuyển được tính ở bước thanh toán',
-              style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              // Het hhang khong the tick — chi can kiem tra da chon gi chua.
-              onPressed: selectedCount > 0
-                  ? () => context.push('/checkout')
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1D4ED8),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
-                ),
-              ),
-              child: const Text(
-                'Thanh toán',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          if (lines.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => ref.read(cartProvider.notifier).clear(),
-              child: const Text(
-                'Xoá tất cả',
-                style: TextStyle(fontSize: 13, color: Color(0xFFB91C1C)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Hang "Chon tat ca" voi checkbox 3 trang thai (day / mot phan / trong).
-class _SelectAllHeader extends ConsumerWidget {
-  const _SelectAllHeader();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final lines = ref.watch(cartLinesProvider).value ?? const <CartLine>[];
-    final selection = ref.watch(cartSelectionProvider).value ?? const <String>{};
-    // Chi nhung dong con hang moi duoc tick — het hang luon bo qua.
-    final selectableIds = lines
-        .where((l) => l.inStock && l.product != null)
-        .map((l) => l.cartKey)
-        .toList();
-    final selectedSelectable =
-        selectableIds.where(selection.contains).length;
-
-    final bool? triState;
-    if (selectableIds.isEmpty) {
-      triState = false;
-    } else if (selectedSelectable == selectableIds.length) {
-      triState = true;
-    } else if (selectedSelectable == 0) {
-      triState = false;
-    } else {
-      triState = null; // indeterminate
-    }
-
-    return InkWell(
-      onTap: selectableIds.isEmpty
-          ? null
-          : () => ref
-              .read(cartSelectionProvider.notifier)
-              .selectAll(triState == true ? const [] : selectableIds),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Checkbox(
-              value: triState,
-              tristate: true,
-              onChanged: selectableIds.isEmpty
-                  ? null
-                  : (_) => ref
-                      .read(cartSelectionProvider.notifier)
-                      .selectAll(triState == true ? const [] : selectableIds),
-            ),
-            Text(
-              'Chọn tất cả (${selectableIds.length})',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-          ],
+          size: 15,
+          color: enabled ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
         ),
       ),
     );

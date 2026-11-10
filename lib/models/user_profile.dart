@@ -27,6 +27,7 @@ class UserProfile {
   final String phone;
   final String email;
   final bool isActive;
+  final bool isSuperAdminField;
 
   const UserProfile({
     required this.uid,
@@ -35,7 +36,15 @@ class UserProfile {
     this.phone = '',
     this.email = '',
     this.isActive = true,
+    this.isSuperAdminField = false,
   });
+
+  /// Kiểm tra tài khoản có phải là Super Admin gốc (Root Admin) hay không.
+  /// Tài khoản gốc `admin@demo.com` hoặc có cờ `is_super_admin: true` sẽ được
+  /// bảo vệ bất khả xâm phạm (không ai được xoá, khoá hoặc hạ quyền).
+  bool get isRootAdmin =>
+      role == UserRole.admin &&
+      (isSuperAdminField || email.trim().toLowerCase() == 'admin@demo.com');
 
   factory UserProfile.fromFirestore(String uid, Map<String, dynamic> data) {
     return UserProfile(
@@ -45,6 +54,7 @@ class UserProfile {
       phone: data['phone'] as String? ?? '',
       email: data['email'] as String? ?? '',
       isActive: data['is_active'] as bool? ?? true,
+      isSuperAdminField: data['is_super_admin'] as bool? ?? false,
     );
   }
 }

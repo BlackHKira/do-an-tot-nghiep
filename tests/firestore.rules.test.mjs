@@ -78,11 +78,12 @@ async function seedRoles() {
       'http://' + host +
       '/v1/projects/' + PROJECT_ID +
       '/databases/(default)/documents/users/' + uid +
-      '?updateMask.fieldPaths=role&updateMask.fieldPaths=is_active';
+      '?updateMask.fieldPaths=role&updateMask.fieldPaths=is_active&updateMask.fieldPaths=is_super_admin';
     const body = JSON.stringify({
       fields: {
         role: { stringValue: role },
         is_active: { booleanValue: true },
+        ...(role === 'admin' ? { is_super_admin: { booleanValue: true } } : {}),
       },
     });
     const res = await fetch(url, {
@@ -142,6 +143,16 @@ describe('users/{uid}', () => {
   it('seller đọc doc chính mình', async () => {
     await expectSucceeds(C('seller').firestore().doc('users/' + SELLER.uid).get());
   });
+  it('sub-admin không được khóa hoặc hạ quyền super-admin gốc', async () => {
+    // Root Admin nâng customer-001 lên làm sub-admin (is_super_admin không có)
+    await expectSucceeds(C('admin').firestore().doc('users/' + CUSTOMER.uid).update({ role: 'admin' }));
+    // Sub-admin (CUSTOMER.uid nay có role='admin') thử khóa hoặc hạ quyền Root Admin -> phải bị chặn
+    await expectFails(C('customer').firestore().doc('users/' + ADMIN.uid).update({ role: 'customer' }));
+    await expectFails(C('customer').firestore().doc('users/' + ADMIN.uid).update({ is_active: false }));
+    await expectFails(C('customer').firestore().doc('users/' + ADMIN.uid).delete());
+    // Trong khi Root Admin vẫn có quyền thu hồi quyền của sub-admin về customer
+    await expectSucceeds(C('admin').firestore().doc('users/' + CUSTOMER.uid).update({ role: 'customer' }));
+  });
 });
 
 // ─── products ────────────────────────────────────────────────
@@ -165,6 +176,17 @@ describe('products', () => {
   it('ai cũng đọc được', async () => {
     await C('seller').firestore().doc('products/xread').set(PRODUCT);
     await expectSucceeds(C('anon').firestore().doc('products/xread').get());
+  });
+  it('seller và admin xoá được sản phẩm, customer/guest bị chặn', async () => {
+    // Seller xoá được sản phẩm
+    await C('seller').firestore().doc('products/xdel-seller').set(PRODUCT);
+    await expectFails(C('anon').firestore().doc('products/xdel-seller').delete());
+    await expectFails(C('customer').firestore().doc('products/xdel-seller').delete());
+    await expectSucceeds(C('seller').firestore().doc('products/xdel-seller').delete());
+
+    // Admin xoá được sản phẩm
+    await C('seller').firestore().doc('products/xdel-admin').set(PRODUCT);
+    await expectSucceeds(C('admin').firestore().doc('products/xdel-admin').delete());
   });
 });
 
@@ -192,6 +214,16 @@ describe('inventory', () => {
     const { serverTimestamp } = await import('firebase/firestore');
     await C('seller').firestore().doc('inventory/xread').set({ ...INVENTORY, updated_at: serverTimestamp() });
     await expectSucceeds(C('anon').firestore().doc('inventory/xread').get());
+  });
+  it('seller và admin xoá được tồn kho, customer/guest bị chặn', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await C('seller').firestore().doc('inventory/xdel-inv').set({ ...INVENTORY, updated_at: serverTimestamp() });
+    await expectFails(C('anon').firestore().doc('inventory/xdel-inv').delete());
+    await expectFails(C('customer').firestore().doc('inventory/xdel-inv').delete());
+    await expectSucceeds(C('seller').firestore().doc('inventory/xdel-inv').delete());
+
+    await C('seller').firestore().doc('inventory/xdel-inv2').set({ ...INVENTORY, updated_at: serverTimestamp() });
+    await expectSucceeds(C('admin').firestore().doc('inventory/xdel-inv2').delete());
   });
 });
 

@@ -1,10 +1,17 @@
 // lib/features/admin/admin_dashboard_screen.dart
-// Màn hình Bảng điều khiển & Thống kê kinh doanh / hệ thống (Admin & Seller Dashboard).
+// Màn hình Bảng điều khiển & Thống kê kinh doanh (dùng chung cho Admin & Seller).
 // Phục vụ đặc tả §6.1 & Checklist GĐ 2.4:
-// - Thống kê doanh thu theo thời gian, số lượng đơn hàng theo trạng thái
-// - Thống kê tỷ lệ hoàn tất đơn, phương thức thanh toán COD vs VietQR
+// - KPI: Doanh thu đã thu / chờ thu, tổng đơn, sản phẩm đang bán, cảnh báo kho
+// - Biểu đồ doanh thu theo ngày/tháng (đã thu vs chờ thu)
+// - Phân bố trạng thái đơn hàng, phương thức thanh toán COD vs VietQR
 // - Top sản phẩm bán chạy và cảnh báo tồn kho thấp cần nhập hàng
-// - Danh sách đơn hàng mới nhất cần xử lý realtime
+// - Danh sách đơn hàng đang chờ xử lý realtime
+//
+// Quy ước tính doanh thu thống nhất với màn Quản lý Doanh thu (/seller/revenue):
+// - Không tính đơn Đã huỷ hoặc Đã hoàn tiền
+// - "Đã thu"  = đơn Đã giao / Hoàn tất hoặc đã thanh toán (VietQR đã xác nhận)
+// - "Chờ thu" = các đơn hợp lệ còn lại (đang xử lý)
+// - Doanh thu đơn = Tổng giá trị đơn − Phí vận chuyển nội địa
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,15 +19,37 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../models/order.dart';
-import '../../models/user_profile.dart';
-import '../../repositories/admin_repository.dart';
 import '../../repositories/seller_repository.dart';
 import '../seller/seller_providers.dart';
 
-/// Provider danh sách người dùng cho thống kê
-final _dashboardUsersProvider = StreamProvider<List<UserProfile>>((ref) {
-  return ref.watch(adminRepositoryProvider).allUsersStream();
-});
+/// Bộ lọc thời gian của Dashboard.
+enum _DashboardRange {
+  today('Hôm nay'),
+  last7Days('7 ngày qua'),
+  last30Days('30 ngày qua'),
+  allTime('Toàn thời gian');
+
+  const _DashboardRange(this.label);
+  final String label;
+}
+
+// ─── Quy tắc tính doanh thu (thống nhất với màn Quản lý Doanh thu) ───────────
+
+bool _isValidRevenueOrder(Order o) =>
+    o.status != OrderStatus.canceled && o.paymentStatus != PaymentStatus.refunded;
+
+bool _isPaidOrder(Order o) =>
+    _isValidRevenueOrder(o) &&
+    (o.status == OrderStatus.delivered ||
+        o.status == OrderStatus.completed ||
+        o.paymentStatus == PaymentStatus.paid);
+
+num _netRevenue(Order o) {
+  final net = o.total - o.deliveryFee;
+  return net >= 0 ? net : o.subtotal;
+}
+
+DateTime _startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -30,14 +59,29 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
-  // Bộ lọc thời gian: 0: Tất cả, 1: Hôm nay, 2: 7 ngày qua, 3: 30 ngày qua
-  int _timeFilterIndex = 0;
+  // Mặc định xem 30 ngày gần nhất (giống màn Quản lý Doanh thu)
+  _DashboardRange _range = _DashboardRange.last30Days;
+
+  /// Mốc bắt đầu của khoảng thời gian đang chọn (null = toàn thời gian).
+  DateTime? get _rangeStart {
+    final today = _startOfDay(DateTime.now());
+    switch (_range) {
+      case _DashboardRange.today:
+        return today;
+      case _DashboardRange.last7Days:
+        return today.subtract(const Duration(days: 6));
+      case _DashboardRange.last30Days:
+        return today.subtract(const Duration(days: 29));
+      case _DashboardRange.allTime:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final ordersAsync = ref.watch(sellerOrdersStreamProvider);
     final productsAsync = ref.watch(sellerProductsStreamProvider);
-    final usersAsync = ref.watch(_dashboardUsersProvider);
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -63,75 +107,47 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
         data: (allOrders) {
           final allProducts = productsAsync.value ?? const <SellerStockItem>[];
-          final allUsers = usersAsync.value ?? const <UserProfile>[];
 
-          // Lọc đơn theo thời gian đã chọn
-          final now = DateTime.now();
-          final filteredOrders = allOrders.where((order) {
-            if (_timeFilterIndex == 0) return true;
-            if (order.createdAt == null) return false;
-            final diff = now.difference(order.createdAt!);
-            if (_timeFilterIndex == 1) {
-              return diff.inHours < 24 && order.createdAt!.day == now.day;
-            }
-            if (_timeFilterIndex == 2) {
-              return diff.inDays <= 7;
-            }
-            if (_timeFilterIndex == 3) {
-              return diff.inDays <= 30;
-            }
-            return true;
-          }).toList();
+          // Lọc đơn theo khoảng thời gian đã chọn
+          final start = _rangeStart;
+          final filteredOrders = start == null
+              ? allOrders
+              : allOrders
+                  .where((o) => o.createdAt != null && !o.createdAt!.isBefore(start))
+                  .toList();
 
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(isMobile ? 14 : 24),
             children: [
-              // Header & Time Range Selector
-              _buildHeader(context),
+              _buildHeader(),
               const SizedBox(height: 20),
 
-              // KPI Metric Cards
-              _buildMetricCards(
-                orders: filteredOrders,
-                allProducts: allProducts,
-                allUsers: allUsers,
-              ),
-              const SizedBox(height: 24),
+              // 4 thẻ KPI
+              _buildMetricCards(orders: filteredOrders, allProducts: allProducts),
+              const SizedBox(height: 20),
 
-              // Order Status Pipeline & Payment Breakdown
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: _buildOrderStatusPipeline(filteredOrders),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    flex: 2,
-                    child: _buildPaymentMethodCard(filteredOrders),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
+              // Biểu đồ doanh thu theo thời gian
+              _RevenueChartCard(orders: allOrders, range: _range),
+              const SizedBox(height: 20),
 
-              // 2 Cột: Top sản phẩm bán chạy & Cảnh báo tồn kho thấp
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _buildBestSellersCard(filteredOrders, allProducts),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: _buildLowStockAlertCard(allProducts),
-                  ),
-                ],
+              // Trạng thái đơn & Hình thức thanh toán
+              _twoColumns(
+                left: _buildOrderStatusPipeline(filteredOrders),
+                right: _buildPaymentMethodCard(filteredOrders),
+                leftFlex: 3,
+                rightFlex: 2,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // Danh sách đơn hàng mới nhất
-              _buildRecentOrdersCard(context, filteredOrders),
+              // Top bán chạy & Cảnh báo tồn kho thấp
+              _twoColumns(
+                left: _buildBestSellersCard(filteredOrders),
+                right: _buildLowStockAlertCard(allProducts),
+              ),
+              const SizedBox(height: 20),
+
+              // Đơn hàng đang chờ xử lý (không phụ thuộc bộ lọc thời gian)
+              _buildPendingOrdersCard(allOrders),
             ],
           );
         },
@@ -139,10 +155,35 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
-  /// Tiêu đề Dashboard và bộ lọc thời gian
-  Widget _buildHeader(BuildContext context) {
-    const filterLabels = ['Toàn thời gian', 'Hôm nay', '7 ngày qua', '30 ngày qua'];
+  /// Hai cột cạnh nhau trên màn rộng, tự xếp dọc trên màn hẹp (mobile/tablet).
+  Widget _twoColumns({
+    required Widget left,
+    required Widget right,
+    int leftFlex = 1,
+    int rightFlex = 1,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 900) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [left, const SizedBox(height: 20), right],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: leftFlex, child: left),
+            const SizedBox(width: 20),
+            Expanded(flex: rightFlex, child: right),
+          ],
+        );
+      },
+    );
+  }
 
+  /// Tiêu đề Dashboard và bộ lọc thời gian
+  Widget _buildHeader() {
     return Wrap(
       spacing: 16,
       runSpacing: 12,
@@ -153,6 +194,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
@@ -167,195 +209,181 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Text(
-                  'Tổng Quan & Thống Kê',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                    letterSpacing: -0.5,
+                const Flexible(
+                  child: Text(
+                    'Tổng Quan & Thống Kê',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.5,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             const Text(
-              'Báo cáo doanh thu, tình hình vận hành đơn hàng, luân chuyển kho và chỉ số kinh doanh realtime.',
+              'Doanh thu, tình hình xử lý đơn hàng, tồn kho và chỉ số kinh doanh realtime.',
               style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
             ),
           ],
         ),
 
-        // Bộ lọc thời gian Segmented
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE2E8F0),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (int i = 0; i < filterLabels.length; i++)
-                InkWell(
-                  onTap: () => setState(() => _timeFilterIndex = i),
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: _timeFilterIndex == i ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(7),
-                      boxShadow: _timeFilterIndex == i
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      filterLabels[i],
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight:
-                            _timeFilterIndex == i ? FontWeight.w700 : FontWeight.w500,
-                        color: _timeFilterIndex == i
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFF64748B),
+        // Bộ lọc thời gian dạng Segmented (cuộn ngang được trên màn hẹp)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final r in _DashboardRange.values)
+                  InkWell(
+                    onTap: () => setState(() => _range = r),
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: _range == r ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                        boxShadow: _range == r
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.08),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Text(
+                        r.label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: _range == r ? FontWeight.w700 : FontWeight.w500,
+                          color: _range == r
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFF64748B),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  /// 4 Thẻ KPI chính
+  /// 4 Thẻ KPI chính (bấm vào để đi tới màn quản lý tương ứng)
   Widget _buildMetricCards({
     required List<Order> orders,
     required List<SellerStockItem> allProducts,
-    required List<UserProfile> allUsers,
   }) {
-    // 1. Doanh thu: chỉ tính đơn completed hoặc delivered hoặc đã paid
-    final revenueOrders = orders.where((o) =>
-        o.status == OrderStatus.completed ||
-        o.status == OrderStatus.delivered ||
-        o.paymentStatus == PaymentStatus.paid);
-    final totalRevenue = revenueOrders.fold<num>(0, (sum, o) => sum + o.total);
+    // 1. Doanh thu (cùng công thức màn Quản lý Doanh thu)
+    num paidRevenue = 0;
+    num unpaidRevenue = 0;
+    int paidCount = 0;
+    int unpaidCount = 0;
+    for (final o in orders) {
+      if (!_isValidRevenueOrder(o)) continue;
+      if (_isPaidOrder(o)) {
+        paidRevenue += _netRevenue(o);
+        paidCount++;
+      } else {
+        unpaidRevenue += _netRevenue(o);
+        unpaidCount++;
+      }
+    }
 
     // 2. Đơn hàng
     final totalOrders = orders.length;
     final pendingOrders = orders.where((o) => o.status == OrderStatus.pending).length;
+    final canceledOrders = orders.where((o) => o.status == OrderStatus.canceled).length;
+    final cancelRate = totalOrders == 0 ? 0 : (canceledOrders / totalOrders * 100).round();
 
     // 3. Sản phẩm
     final activeProducts = allProducts.where((p) => p.isAvailable).length;
+    final hiddenProducts = allProducts.length - activeProducts;
 
     // 4. Cảnh báo kho
-    final lowStockCount =
-        allProducts.where((p) => p.stockAvailable <= 5 && p.stockAvailable > 0).length;
-    final outOfStockCount = allProducts.where((p) => p.stockAvailable == 0).length;
+    final lowStockCount = allProducts.where((p) => p.isLowStock).length;
+    final outOfStockCount = allProducts.where((p) => p.isOutOfStock).length;
+    final hasStockIssue = (lowStockCount + outOfStockCount) > 0;
+
+    final items = [
+      _MetricCardData(
+        title: 'Doanh Thu Đã Thu',
+        value: formatPrice(paidRevenue),
+        subtext: 'Chờ thu: ${formatPrice(unpaidRevenue)} · $unpaidCount đơn',
+        tooltip: 'Doanh thu (đã trừ phí ship) của $paidCount đơn đã giao / đã thanh toán.\n'
+            'Không tính đơn đã huỷ hoặc hoàn tiền.',
+        icon: Icons.payments_rounded,
+        accentColor: const Color(0xFF10B981),
+        bgColor: const Color(0xFFECFDF5),
+        route: '/seller/revenue',
+      ),
+      _MetricCardData(
+        title: 'Tổng Đơn Hàng',
+        value: '$totalOrders đơn',
+        subtext: pendingOrders > 0
+            ? '$pendingOrders đơn đang chờ duyệt'
+            : 'Không có đơn chờ duyệt · Huỷ $cancelRate%',
+        subtextColor: pendingOrders > 0 ? const Color(0xFFD97706) : null,
+        icon: Icons.receipt_long_rounded,
+        accentColor: const Color(0xFF3B82F6),
+        bgColor: const Color(0xFFEFF6FF),
+        route: '/seller/orders',
+      ),
+      _MetricCardData(
+        title: 'Sản Phẩm Đang Bán',
+        value: '$activeProducts SP',
+        subtext: hiddenProducts > 0
+            ? 'Tổng ${allProducts.length} SP · $hiddenProducts đang tạm ẩn'
+            : 'Tất cả ${allProducts.length} SP đang mở bán',
+        icon: Icons.inventory_2_rounded,
+        accentColor: const Color(0xFF8B5CF6),
+        bgColor: const Color(0xFFF5F3FF),
+        route: '/seller/products',
+      ),
+      _MetricCardData(
+        title: 'Cảnh Báo Kho',
+        value: '${lowStockCount + outOfStockCount} mặt hàng',
+        subtext: hasStockIssue
+            ? '$outOfStockCount hết hàng · $lowStockCount sắp hết (≤ 5)'
+            : 'Tồn kho ổn định',
+        subtextColor: hasStockIssue ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+        icon: Icons.warning_amber_rounded,
+        accentColor: hasStockIssue ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+        bgColor: hasStockIssue ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+        route: '/seller/inventory',
+      ),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 900;
-        final cardWidth = isNarrow
-            ? (constraints.maxWidth - 12) / 2
-            : (constraints.maxWidth - 36) / 4;
-
-        final items = [
-          _MetricCardData(
-            title: 'Doanh Thu Hợp Lệ',
-            value: formatPrice(totalRevenue),
-            subtext: '${revenueOrders.length} đơn đã giao / thanh toán',
-            icon: Icons.payments_rounded,
-            accentColor: const Color(0xFF10B981),
-            bgColor: const Color(0xFFECFDF5),
-          ),
-          _MetricCardData(
-            title: 'Tổng Đơn Hàng',
-            value: '$totalOrders đơn',
-            subtext: pendingOrders > 0
-                ? '$pendingOrders đơn chờ duyệt ngay'
-                : 'Đã xử lý hết đơn mới',
-            subtextColor: pendingOrders > 0 ? const Color(0xFFD97706) : null,
-            icon: Icons.receipt_long_rounded,
-            accentColor: const Color(0xFF3B82F6),
-            bgColor: const Color(0xFFEFF6FF),
-          ),
-          _MetricCardData(
-            title: 'Sản Phẩm Đang Bán',
-            value: '${allProducts.length} SP',
-            subtext: '$activeProducts sản phẩm đang bật bán',
-            icon: Icons.inventory_2_rounded,
-            accentColor: const Color(0xFF8B5CF6),
-            bgColor: const Color(0xFFF5F3FF),
-          ),
-          _MetricCardData(
-            title: 'Cảnh Báo Kho',
-            value: '${lowStockCount + outOfStockCount} mặt hàng',
-            subtext: outOfStockCount > 0
-                ? '$outOfStockCount hết hàng, $lowStockCount sắp hết'
-                : (lowStockCount > 0
-                    ? '$lowStockCount mặt hàng tồn ≤ 5'
-                    : 'Tồn kho ổn định'),
-            subtextColor: (lowStockCount + outOfStockCount) > 0
-                ? const Color(0xFFEF4444)
-                : const Color(0xFF10B981),
-            icon: Icons.warning_amber_rounded,
-            accentColor: (lowStockCount + outOfStockCount) > 0
-                ? const Color(0xFFEF4444)
-                : const Color(0xFF10B981),
-            bgColor: (lowStockCount + outOfStockCount) > 0
-                ? const Color(0xFFFEF2F2)
-                : const Color(0xFFECFDF5),
-          ),
-        ];
+        final w = constraints.maxWidth;
+        final columns = w < 520 ? 1 : (w < 900 ? 2 : 4);
+        final cardWidth = (w - 12 * (columns - 1)) / columns;
 
         return Wrap(
           spacing: 12,
           runSpacing: 12,
           children: items
-              .map(
-                (item) => SizedBox(
-                  width: cardWidth,
-                  child: _MetricCard(data: item),
-                ),
-              )
+              .map((item) => SizedBox(width: cardWidth, child: _MetricCard(data: item)))
               .toList(),
         );
       },
     );
   }
 
-  /// Khối phân bố trạng thái đơn hàng (Fulfillment Pipeline)
-  Widget _buildOrderStatusPipeline(List<Order> orders) {
-    final total = orders.isEmpty ? 1 : orders.length;
-
-    final counts = <OrderStatus, int>{
-      for (final s in OrderStatus.values) s: 0,
-    };
-    for (final o in orders) {
-      counts[o.status] = (counts[o.status] ?? 0) + 1;
-    }
-
-    final statusColors = {
-      OrderStatus.pending: const Color(0xFFF59E0B),
-      OrderStatus.confirmed: const Color(0xFF3B82F6),
-      OrderStatus.packing: const Color(0xFF6366F1),
-      OrderStatus.shipped: const Color(0xFF0284C7),
-      OrderStatus.delivered: const Color(0xFF10B981),
-      OrderStatus.completed: const Color(0xFF059669),
-      OrderStatus.canceled: const Color(0xFFEF4444),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
+  BoxDecoration get _cardDecoration => BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
@@ -366,36 +394,78 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             offset: const Offset(0, 2),
           ),
         ],
-      ),
+      );
+
+  Widget _cardTitle({
+    required IconData icon,
+    required Color color,
+    required String title,
+    Widget? trailing,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
+      ],
+    );
+  }
+
+  /// Khối phân bố trạng thái đơn hàng (Fulfillment Pipeline)
+  Widget _buildOrderStatusPipeline(List<Order> orders) {
+    final total = orders.isEmpty ? 1 : orders.length;
+
+    final counts = <OrderStatus, int>{for (final s in OrderStatus.values) s: 0};
+    for (final o in orders) {
+      counts[o.status] = (counts[o.status] ?? 0) + 1;
+    }
+
+    const statusColors = {
+      OrderStatus.pending: Color(0xFFF59E0B),
+      OrderStatus.confirmed: Color(0xFF3B82F6),
+      OrderStatus.packing: Color(0xFF6366F1),
+      OrderStatus.shipped: Color(0xFF0284C7),
+      OrderStatus.delivered: Color(0xFF10B981),
+      OrderStatus.completed: Color(0xFF059669),
+      OrderStatus.canceled: Color(0xFFEF4444),
+    };
+
+    final successCount =
+        (counts[OrderStatus.delivered] ?? 0) + (counts[OrderStatus.completed] ?? 0);
+    final successRate = orders.isEmpty ? 0 : (successCount / total * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.alt_route_rounded, color: Color(0xFF4F46E5), size: 20),
-              const SizedBox(width: 8),
-              const Text(
-                'Quy Trình Xử Lý Đơn Hàng (6 Bước + Hủy)',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
+          _cardTitle(
+            icon: Icons.alt_route_rounded,
+            color: const Color(0xFF4F46E5),
+            title: 'Trạng Thái Đơn Hàng',
+            trailing: Text(
+              'Tổng: ${orders.length} đơn',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
               ),
-              const Spacer(),
-              Text(
-                'Tổng: ${orders.length} đơn',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
 
-          // Thanh tiến trình phân đoạn màu đa sắc
+          // Thanh tiến trình phân đoạn màu
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: SizedBox(
@@ -406,21 +476,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     if ((counts[status] ?? 0) > 0)
                       Expanded(
                         flex: counts[status]!,
-                        child: Container(
-                          color: statusColors[status],
-                        ),
+                        child: Container(color: statusColors[status]),
                       ),
                   if (orders.isEmpty)
-                    Expanded(
-                      child: Container(color: const Color(0xFFE2E8F0)),
-                    ),
+                    Expanded(child: Container(color: const Color(0xFFE2E8F0))),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 18),
 
-          // Danh sách chi tiết từng trạng thái
           Wrap(
             spacing: 16,
             runSpacing: 10,
@@ -435,10 +500,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -462,19 +524,37 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               );
             }).toList(),
           ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Tỷ lệ giao thành công: $successRate% · Đã huỷ: ${counts[OrderStatus.canceled]} đơn',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF475569),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  /// Khối phân loại phương thức thanh toán (COD vs VietQR)
+  /// Khối phân loại phương thức thanh toán (chỉ tính đơn không bị huỷ)
   Widget _buildPaymentMethodCard(List<Order> orders) {
+    final validOrders = orders.where(_isValidRevenueOrder).toList();
+
     int codCount = 0;
     int qrCount = 0;
     num codRevenue = 0;
     num qrRevenue = 0;
-
-    for (final o in orders) {
+    for (final o in validOrders) {
       if (o.paymentMethod == PaymentMethod.bankTransfer) {
         qrCount++;
         qrRevenue += o.total;
@@ -484,192 +564,140 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       }
     }
 
-    final totalOrders = orders.isEmpty ? 1 : orders.length;
-    final codPercent = (codCount / totalOrders * 100).round();
-    final qrPercent = (qrCount / totalOrders * 100).round();
+    final totalOrders = validOrders.isEmpty ? 1 : validOrders.length;
+    final codRatio = validOrders.isEmpty ? 0.0 : codCount / totalOrders;
+    final qrRatio = validOrders.isEmpty ? 0.0 : qrCount / totalOrders;
+
+    Widget methodTile({
+      required IconData icon,
+      required String label,
+      required num revenue,
+      required int count,
+      required double ratio,
+      required Color fg,
+      required Color bg,
+      required Color border,
+    }) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: fg, size: 26),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+                      ),
+                      Text(
+                        formatPrice(revenue),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: fg.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '$count đơn (${(ratio * 100).round()}%)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                backgroundColor: Colors.white,
+                valueColor: AlwaysStoppedAnimation(fg),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.pie_chart_rounded, color: Color(0xFF0284C7), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Hình Thức Thanh Toán',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
+          _cardTitle(
+            icon: Icons.pie_chart_rounded,
+            color: const Color(0xFF0284C7),
+            title: 'Hình Thức Thanh Toán',
           ),
-          const SizedBox(height: 18),
-
-          // VietQR
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.qr_code_2_rounded, color: Color(0xFF2563EB), size: 28),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Chuyển khoản VietQR',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E3A8A),
-                        ),
-                      ),
-                      Text(
-                        formatPrice(qrRevenue),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF3B82F6),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '$qrCount đơn ($qrPercent%)',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1E3A8A),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 4),
+          const Text(
+            'Không tính đơn đã huỷ / hoàn tiền',
+            style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+          ),
+          const SizedBox(height: 14),
+          methodTile(
+            icon: Icons.qr_code_2_rounded,
+            label: 'Chuyển khoản VietQR',
+            revenue: qrRevenue,
+            count: qrCount,
+            ratio: qrRatio,
+            fg: const Color(0xFF1D4ED8),
+            bg: const Color(0xFFEFF6FF),
+            border: const Color(0xFFBFDBFE),
           ),
           const SizedBox(height: 12),
-
-          // COD
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.local_shipping_rounded,
-                    color: Color(0xFF059669), size: 28),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Tiền mặt khi nhận (COD)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF064E3B),
-                        ),
-                      ),
-                      Text(
-                        formatPrice(codRevenue),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF10B981),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '$codCount đơn ($codPercent%)',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF064E3B),
-                  ),
-                ),
-              ],
-            ),
+          methodTile(
+            icon: Icons.local_shipping_rounded,
+            label: 'Tiền mặt khi nhận (COD)',
+            revenue: codRevenue,
+            count: codCount,
+            ratio: codRatio,
+            fg: const Color(0xFF047857),
+            bg: const Color(0xFFF0FDF4),
+            border: const Color(0xFFBBF7D0),
           ),
         ],
       ),
     );
   }
 
-  /// Top sản phẩm được mua nhiều nhất
-  Widget _buildBestSellersCard(
-    List<Order> orders,
-    List<SellerStockItem> allProducts,
-  ) {
-    // Tổng hợp số lượng mua theo tên sản phẩm từ firstItemName và itemCount
+  /// Top sản phẩm được đặt nhiều nhất (theo sản phẩm chính của đơn không huỷ)
+  Widget _buildBestSellersCard(List<Order> orders) {
     final productSales = <String, int>{};
     for (final o in orders) {
-      if (o.status != OrderStatus.canceled && o.firstItemName.isNotEmpty) {
-        productSales[o.firstItemName] =
-            (productSales[o.firstItemName] ?? 0) + (o.itemCount > 0 ? o.itemCount : 1);
+      if (_isValidRevenueOrder(o) && o.firstItemName.isNotEmpty) {
+        productSales[o.firstItemName] = (productSales[o.firstItemName] ?? 0) + 1;
       }
     }
 
-    final sortedItems = productSales.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final topList = sortedItems.take(5).toList();
+    final topList = (productSales.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .take(5)
+        .toList();
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.local_fire_department_rounded,
-                  color: Color(0xFFEA580C), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Sản Phẩm Đặt Mua Nhiều Nhất',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
+          _cardTitle(
+            icon: Icons.local_fire_department_rounded,
+            color: const Color(0xFFEA580C),
+            title: 'Sản Phẩm Đặt Mua Nhiều Nhất',
           ),
           const SizedBox(height: 16),
           if (topList.isEmpty)
@@ -736,7 +764,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '${item.value} lượt đặt',
+                        '${item.value} đơn',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -761,48 +789,26 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded,
-                  color: Color(0xFFDC2626), size: 20),
-              const SizedBox(width: 8),
-              const Text(
-                'Cảnh Báo Tồn Kho Thấp (≤ 5)',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
+          _cardTitle(
+            icon: Icons.warning_amber_rounded,
+            color: const Color(0xFFDC2626),
+            title: 'Cảnh Báo Tồn Kho Thấp (≤ 5)',
+            trailing: TextButton(
+              onPressed: () => context.go('/seller/inventory'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => context.go('/seller/inventory'),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Xem tất cả kho →',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
+              child: const Text(
+                'Xem kho →',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           if (displayItems.isEmpty)
@@ -815,7 +821,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
               ),
             )
-          else
+          else ...[
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -843,10 +849,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           ),
                           Text(
                             'SKU: ${item.sku} · Giá: ${formatPrice(item.price)}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF64748B),
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -855,19 +860,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isZero
-                            ? const Color(0xFFFEE2E2)
-                            : const Color(0xFFFEF3C7),
+                        color: isZero ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isZero ? 'HẾT HÀNG (0)' : 'Còn ${item.stockAvailable}',
+                        isZero ? 'HẾT HÀNG' : 'Còn ${item.stockAvailable}',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: isZero
-                              ? const Color(0xFFDC2626)
-                              : const Color(0xFFB45309),
+                          color: isZero ? const Color(0xFFDC2626) : const Color(0xFFB45309),
                         ),
                       ),
                     ),
@@ -875,58 +876,52 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 );
               },
             ),
+            if (lowStockItems.length > displayItems.length) ...[
+              const SizedBox(height: 10),
+              Text(
+                '+ ${lowStockItems.length - displayItems.length} mặt hàng khác cần nhập thêm',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+              ),
+            ],
+          ],
         ],
       ),
     );
   }
 
-  /// Danh sách đơn hàng mới nhất
-  Widget _buildRecentOrdersCard(BuildContext context, List<Order> orders) {
-    final recent = orders.take(6).toList();
+  /// Danh sách đơn hàng đang chờ xử lý (chưa giao xong và chưa huỷ)
+  Widget _buildPendingOrdersCard(List<Order> allOrders) {
+    const activeStatuses = {
+      OrderStatus.pending,
+      OrderStatus.confirmed,
+      OrderStatus.packing,
+      OrderStatus.shipped,
+    };
+    final activeOrders = allOrders.where((o) => activeStatuses.contains(o.status)).toList();
+    final recent = activeOrders.take(6).toList();
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.schedule_rounded, color: Color(0xFF4F46E5), size: 20),
-              const SizedBox(width: 8),
-              const Text(
-                'Đơn Hàng Gần Đây Cần Xử Lý',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
+          _cardTitle(
+            icon: Icons.schedule_rounded,
+            color: const Color(0xFF4F46E5),
+            title: 'Đơn Hàng Đang Chờ Xử Lý (${activeOrders.length})',
+            trailing: TextButton(
+              onPressed: () => context.go('/seller/orders'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => context.go('/seller/orders'),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Xem toàn bộ đơn hàng →',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
+              child: const Text(
+                'Xem tất cả →',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           if (recent.isEmpty)
@@ -934,7 +929,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(
                 child: Text(
-                  'Chưa có đơn hàng nào trong hệ thống.',
+                  'Không có đơn hàng nào cần xử lý. 🎉',
                   style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
                 ),
               ),
@@ -971,7 +966,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
                                     order.shortCode,
@@ -981,8 +979,24 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                       color: Color(0xFF0F172A),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   _StatusChip(status: order.status),
+                                  if (order.awaitingTransfer)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF7ED),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        'Chờ xác nhận CK',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFC2410C),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 2),
@@ -990,10 +1004,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 '${order.shipping.receiverName} (${order.shipping.phone}) · ${order.firstItemName.isNotEmpty ? order.firstItemName : '${order.itemCount} món'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF64748B),
-                                ),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -1011,13 +1022,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               ),
                             ),
                             Text(
-                              order.createdAt != null
-                                  ? formatDateTime(order.createdAt!)
-                                  : '',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF94A3B8),
-                              ),
+                              order.createdAt != null ? formatDateTime(order.createdAt!) : '',
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                             ),
                           ],
                         ),
@@ -1033,6 +1039,212 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 }
 
+/// Biểu đồ cột doanh thu theo thời gian (đã thu + chờ thu, xếp chồng).
+/// - Hôm nay / 7 ngày qua: 7 cột theo ngày
+/// - 30 ngày qua: 30 cột theo ngày
+/// - Toàn thời gian: 12 cột theo tháng
+class _RevenueChartCard extends StatelessWidget {
+  const _RevenueChartCard({required this.orders, required this.range});
+
+  final List<Order> orders;
+  final _DashboardRange range;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = _startOfDay(now);
+    final byMonth = range == _DashboardRange.allTime;
+    final bucketCount = byMonth ? 12 : (range == _DashboardRange.last30Days ? 30 : 7);
+
+    // Khởi tạo các mốc thời gian (bucket)
+    final buckets = <DateTime>[
+      for (int i = bucketCount - 1; i >= 0; i--)
+        byMonth ? DateTime(now.year, now.month - i) : today.subtract(Duration(days: i)),
+    ];
+    final paid = List<num>.filled(bucketCount, 0);
+    final unpaid = List<num>.filled(bucketCount, 0);
+
+    for (final o in orders) {
+      if (!_isValidRevenueOrder(o) || o.createdAt == null) continue;
+      final c = o.createdAt!;
+      final key = byMonth ? DateTime(c.year, c.month) : _startOfDay(c);
+      final idx = buckets.indexOf(key);
+      if (idx < 0) continue;
+      if (_isPaidOrder(o)) {
+        paid[idx] += _netRevenue(o);
+      } else {
+        unpaid[idx] += _netRevenue(o);
+      }
+    }
+
+    num maxValue = 0;
+    num totalPaid = 0;
+    num totalUnpaid = 0;
+    for (int i = 0; i < bucketCount; i++) {
+      final sum = paid[i] + unpaid[i];
+      if (sum > maxValue) maxValue = sum;
+      totalPaid += paid[i];
+      totalUnpaid += unpaid[i];
+    }
+
+    String two(int n) => n.toString().padLeft(2, '0');
+    String labelOf(DateTime d) =>
+        byMonth ? '${two(d.month)}/${d.year % 100}' : '${two(d.day)}/${two(d.month)}';
+    // Với 30 cột chỉ hiện nhãn cách quãng để không bị chồng chữ
+    final labelStep = bucketCount > 12 ? 5 : 1;
+
+    const paidColor = Color(0xFF10B981);
+    const unpaidColor = Color(0xFFFBBF24);
+    const chartHeight = 170.0;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.bar_chart_rounded, color: Color(0xFF2563EB), size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    byMonth
+                        ? 'Doanh Thu 12 Tháng Gần Nhất'
+                        : 'Doanh Thu $bucketCount Ngày Gần Nhất',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  _legend(paidColor, 'Đã thu: ${formatPrice(totalPaid)}'),
+                  _legend(unpaidColor, 'Chờ thu: ${formatPrice(totalUnpaid)}'),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (maxValue <= 0)
+            const SizedBox(
+              height: chartHeight,
+              child: Center(
+                child: Text(
+                  'Chưa có doanh thu trong khoảng thời gian này.',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: chartHeight + 22,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (int i = 0; i < bucketCount; i++)
+                    Expanded(
+                      child: Tooltip(
+                        message: '${byMonth ? 'Tháng' : 'Ngày'} ${labelOf(buckets[i])}\n'
+                            'Đã thu: ${formatPrice(paid[i])}\n'
+                            'Chờ thu: ${formatPrice(unpaid[i])}',
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: bucketCount > 12 ? 1.5 : 6),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      height: chartHeight * (unpaid[i] / maxValue),
+                                      color: unpaidColor,
+                                    ),
+                                    Container(
+                                      height: chartHeight * (paid[i] / maxValue),
+                                      color: paidColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (paid[i] + unpaid[i] == 0)
+                                Container(height: 2, color: const Color(0xFFE2E8F0)),
+                              const SizedBox(height: 6),
+                              SizedBox(
+                                height: 14,
+                                child: (i % labelStep == 0 || i == bucketCount - 1)
+                                    ? FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          labelOf(buckets[i]),
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (range == _DashboardRange.today) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Đang xem "Hôm nay" — biểu đồ hiển thị 7 ngày gần nhất để so sánh.',
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _legend(Color color, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF334155),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Dữ liệu thẻ KPI
 class _MetricCardData {
   const _MetricCardData({
@@ -1040,6 +1252,8 @@ class _MetricCardData {
     required this.value,
     required this.subtext,
     this.subtextColor,
+    this.tooltip,
+    this.route,
     required this.icon,
     required this.accentColor,
     required this.bgColor,
@@ -1049,6 +1263,8 @@ class _MetricCardData {
   final String value;
   final String subtext;
   final Color? subtextColor;
+  final String? tooltip;
+  final String? route;
   final IconData icon;
   final Color accentColor;
   final Color bgColor;
@@ -1061,7 +1277,7 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1079,14 +1295,35 @@ class _MetricCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                data.title,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        data.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                    if (data.tooltip != null) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: data.tooltip!,
+                        triggerMode: TooltipTriggerMode.tap,
+                        child: const Icon(
+                          Icons.help_outline_rounded,
+                          size: 15,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Container(
@@ -1100,13 +1337,17 @@ class _MetricCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            data.value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-              letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              data.value,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                letterSpacing: -0.5,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -1121,6 +1362,16 @@ class _MetricCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+
+    if (data.route == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => context.go(data.route!),
+        child: card,
       ),
     );
   }

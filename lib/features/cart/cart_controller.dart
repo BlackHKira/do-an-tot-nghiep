@@ -80,6 +80,18 @@ class CartNotifier extends Notifier<Map<String, int>> {
     ref.read(cartSelectionProvider.notifier).prune([productId]);
   }
 
+  /// Xoá nhiều dòng được chọn (ví dụ: Xoá các mục đã chọn trong giỏ)
+  void removeMultiple(List<String> targets) {
+    if (targets.isEmpty) return;
+    final next = Map<String, int>.from(state)
+      ..removeWhere((id, _) => targets.contains(id));
+    state = next;
+    for (final id in targets) {
+      _sync(() => ref.read(cartRepositoryProvider).removeEntry(id));
+    }
+    ref.read(cartSelectionProvider.notifier).prune(targets);
+  }
+
   /// Xoa nhieu dong mot luc (banner het hhang, xoa tat ca).
   void removeAllOutOfStock(List<CartLine> lines) {
     final targets =
