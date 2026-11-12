@@ -272,7 +272,7 @@ class ProductImage extends ConsumerWidget {
   }
 
   Widget _decode(String raw) {
-    final value = raw.trim();
+    final value = Base64ImageCache.normalizeImageInput(raw);
     if (value.isEmpty) return const _ImagePlaceholder();
 
     // 1. URL mạng trực tiếp.

@@ -81,19 +81,23 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
     }
 
     int newOffset = 0;
-    int digitCount = 0;
-    for (int i = 0; i < formattedText.length; i++) {
-      if (formattedText[i] == '-' && i == 0) {
-        newOffset = 1;
-        continue;
+    if (digitsBeforeCursor > 0) {
+      int digitCount = 0;
+      for (int i = 0; i < formattedText.length; i++) {
+        if (formattedText[i] == '-' && i == 0) {
+          newOffset = 1;
+          continue;
+        }
+        if (RegExp(r'\d').hasMatch(formattedText[i])) {
+          digitCount++;
+        }
+        newOffset = i + 1;
+        if (digitCount >= digitsBeforeCursor) {
+          break;
+        }
       }
-      if (RegExp(r'\d').hasMatch(formattedText[i])) {
-        digitCount++;
-      }
-      newOffset = i + 1;
-      if (digitCount >= digitsBeforeCursor) {
-        break;
-      }
+    } else if (isNegative) {
+      newOffset = 1;
     }
 
     return TextEditingValue(

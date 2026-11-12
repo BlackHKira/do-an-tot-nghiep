@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/customer_tier.dart';
 import '../../core/firebase_providers.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/user_profile.dart';
 import '../cart/cart_controller.dart';
@@ -273,6 +275,7 @@ class AccountScreen extends ConsumerWidget {
 
     final profile = profileAsync?.value;
     final addresses = addressesAsync?.value ?? const <SavedAddress>[];
+    final loyalty = ref.watch(currentCustomerLoyaltyProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -375,27 +378,63 @@ class AccountScreen extends ConsumerWidget {
                                   ),
                                 ],
                                 const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                        color: const Color(0xFFBFDBFE)),
-                                  ),
-                                  child: Text(
-                                    profile?.role == UserRole.admin
-                                        ? 'Quản trị viên'
-                                        : profile?.role == UserRole.seller
-                                            ? 'Người bán hàng'
-                                            : 'Khách hàng thân thiết',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.brand600,
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEFF6FF),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                            color: const Color(0xFFBFDBFE)),
+                                      ),
+                                      child: Text(
+                                        profile?.role == UserRole.admin
+                                            ? 'Quản trị viên'
+                                            : profile?.role == UserRole.seller
+                                                ? 'Người bán hàng'
+                                                : 'Khách hàng',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.brand600,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: loyalty.currentTier.bgColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                            color:
+                                                loyalty.currentTier.borderColor),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            loyalty.currentTier.badgeIcon,
+                                            size: 13,
+                                            color: loyalty.currentTier.color,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            loyalty.currentTier.label,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: loyalty.currentTier.color,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -421,6 +460,9 @@ class AccountScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    // Membership & Tier Progress Card
+                    _MembershipProgressCard(loyalty: loyalty),
                     const SizedBox(height: 20),
                     // Navigation Menu Card
                     Container(
@@ -487,7 +529,7 @@ class AccountScreen extends ConsumerWidget {
                               onTap: () => context.go(
                                 profile?.role == UserRole.admin
                                     ? '/admin/dashboard'
-                                    : '/seller/orders',
+                                    : '/seller/dashboard',
                               ),
                             ),
                           ],
@@ -562,53 +604,56 @@ class AccountScreen extends ConsumerWidget {
     Color? titleColor,
     String? badge,
   }) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: iconColor, size: 22),
-      ),
-      title: Row(
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: titleColor ?? const Color(0xFF0F172A),
-            ),
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
           ),
-          if (badge != null) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(10),
+          child: Icon(icon, color: iconColor, size: 22),
+        ),
+        title: Row(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: titleColor ?? const Color(0xFF0F172A),
               ),
-              child: Text(
-                badge,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brand600,
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  badge,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.brand600,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-      ),
-      trailing: const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
     );
   }
 }
@@ -1021,6 +1066,428 @@ class _AddressBookDialog extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// THẺ HẠNG THÀNH VIÊN & THANH TIẾN ĐỘ THĂNG HẠNG (LOYALTY PROGRESS BAR)
+// =============================================================================
+class _MembershipProgressCard extends StatelessWidget {
+  const _MembershipProgressCard({required this.loyalty});
+
+  final CustomerLoyaltyProgress loyalty;
+
+  void _openBenefitsModal(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => _TierBenefitsDialog(loyalty: loyalty),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tier = loyalty.currentTier;
+    final nextTier = loyalty.nextSpendTier;
+    final progressPct = (loyalty.bracketProgress * 100).round();
+
+    return Container(
+      key: const ValueKey('account-membership-card'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tier.borderColor, width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Header: Huy hiệu hạng hiện tại + Nút xem bảng quyền lợi
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: tier.gradientColors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(tier.badgeIcon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          'Hạng thành viên:',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tier.bgColor,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: tier.borderColor),
+                          ),
+                          child: Text(
+                            tier.label,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: tier.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Đã tích lũy: ${formatPrice(loyalty.validSpent)} (${loyalty.validOrders} đơn hợp lệ)',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('account-tier-benefits-btn'),
+                onPressed: () => _openBenefitsModal(context),
+                icon: const Icon(Icons.info_outline, size: 16),
+                label: const Text('Quyền lợi'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brand600,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // 2. Thanh tiến độ thăng hạng (Progress Bar)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  nextTier != null
+                      ? 'Tiến độ lên ${nextTier.label} (${formatPrice(nextTier.minSpent)})'
+                      : 'Đã đạt mốc cao nhất: VIP Kim Cương (50.000.000₫)',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$progressPct%',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: tier.color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              key: const ValueKey('account-tier-progress-bar'),
+              value: loyalty.bracketProgress,
+              minHeight: 10,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                nextTier?.color ?? tier.color,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // 3. Các mốc thăng hạng trực quan (0₫ -> Bạc 5tr -> Vàng 20tr -> VIP 50tr)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _buildMilestoneChip(
+                label: 'Thành viên (>0 đơn)',
+                reached: loyalty.totalOrders > 0,
+              ),
+              _buildMilestoneChip(
+                label: 'Hạng Bạc (5tr)',
+                reached: loyalty.validSpent >= 5000000,
+              ),
+              _buildMilestoneChip(
+                label: 'Hạng Vàng (20tr)',
+                reached: loyalty.validSpent >= 20000000,
+              ),
+              _buildMilestoneChip(
+                label: 'VIP Kim Cương (50tr)',
+                reached: loyalty.validSpent >= 50000000,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // 4. Thông báo số tiền còn thiếu để lên hạng tiếp theo + Đặc quyền hiện tại
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      nextTier != null
+                          ? Icons.trending_up_rounded
+                          : Icons.emoji_events_rounded,
+                      size: 18,
+                      color: nextTier != null
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFF7C3AED),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        loyalty.progressCalloutText,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '🎁 Đặc quyền hạng hiện tại: ${tier.benefitSummary}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMilestoneChip({required String label, required bool reached}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          reached ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 14,
+          color: reached ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: reached ? FontWeight.w700 : FontWeight.w500,
+            color: reached ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TierBenefitsDialog extends StatelessWidget {
+  const _TierBenefitsDialog({required this.loyalty});
+
+  final CustomerLoyaltyProgress loyalty;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text(
+        'Bảng Hạng Thành Viên & Đặc Quyền',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Tích lũy hiện tại của bạn: ${formatPrice(loyalty.validSpent)} (${loyalty.validOrders} đơn hợp lệ)',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF334155),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                loyalty.progressCalloutText,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 14),
+              for (final t in CustomerTier.values) ...[
+                _buildTierRow(t, isCurrent: t == loyalty.currentTier),
+                if (t != CustomerTier.values.last) const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brand600,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Đã hiểu'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTierRow(CustomerTier t, {required bool isCurrent}) {
+    final conditionText = t == CustomerTier.newbie
+        ? 'Tài khoản mới đăng ký'
+        : t == CustomerTier.member
+            ? 'Có từ 1 đơn hàng hợp lệ trở lên'
+            : 'Chi tiêu tích lũy từ ${formatPrice(t.minSpent)}';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isCurrent ? t.bgColor : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isCurrent ? t.color : const Color(0xFFE2E8F0),
+          width: isCurrent ? 1.5 : 1.0,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: t.bgColor,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(t.badgeIcon, color: t.color, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      t.label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.color,
+                      ),
+                    ),
+                    if (isCurrent)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.color,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'Hạng hiện tại',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Điều kiện: $conditionText',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Quyền lợi: ${t.benefitSummary}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

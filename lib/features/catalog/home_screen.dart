@@ -28,7 +28,7 @@ class HomeScreen extends ConsumerWidget {
     // Trang chủ KHÔNG tải toàn bộ catalog: mỗi danh mục tự lấy dải riêng của
     // nó ở [_CategoryRow]. Tải cả 500 sản phẩm là 26 MB ảnh base64, vượt trần
     // 10 MiB của Firestore — đó là lý do trang này từng trắng im lặng.
-    final categories = ref.watch(categoriesProvider);
+    final categories = ref.watch(activeCategoriesProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),

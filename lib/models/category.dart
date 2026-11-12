@@ -19,6 +19,15 @@ class Category {
   /// Danh mục cha (để dựng menu 2 cấp) — tuỳ chọn, schema chưa có.
   final String? parentId;
 
+  /// Bật/tắt hiển thị danh mục trên trang cửa hàng (mặc định true).
+  final bool isActive;
+
+  /// Mô tả ngắn danh mục cho trang quản trị — tuỳ chọn.
+  final String? description;
+
+  /// Ảnh thumbnail riêng của danh mục trong Firestore (URL hoặc Base64) — tuỳ chọn.
+  final String? imageData;
+
   const Category({
     required this.id,
     required this.name,
@@ -26,9 +35,15 @@ class Category {
     this.slug,
     this.icon,
     this.parentId,
+    this.isActive = true,
+    this.description,
+    this.imageData,
   });
 
   factory Category.fromFirestore(String id, Map<String, dynamic> data) {
+    final rawImg = (data['image_data'] as String?) ??
+        (data['image_url'] as String?) ??
+        (data['thumbnail'] as String?);
     return Category(
       id: id,
       name: data['name'] as String? ?? '',
@@ -36,6 +51,9 @@ class Category {
       slug: data['slug'] as String?,
       icon: data['icon'] as String?,
       parentId: data['parent_id'] as String?,
+      isActive: data['is_active'] as bool? ?? true,
+      description: data['description'] as String?,
+      imageData: (rawImg != null && rawImg.trim().isNotEmpty) ? rawImg.trim() : null,
     );
   }
 }

@@ -28,6 +28,7 @@ class UserProfile {
   final String email;
   final bool isActive;
   final bool isSuperAdminField;
+  final String? tierOverride;
 
   const UserProfile({
     required this.uid,
@@ -37,6 +38,7 @@ class UserProfile {
     this.email = '',
     this.isActive = true,
     this.isSuperAdminField = false,
+    this.tierOverride,
   });
 
   /// Kiểm tra tài khoản có phải là Super Admin gốc (Root Admin) hay không.
@@ -47,6 +49,7 @@ class UserProfile {
       (isSuperAdminField || email.trim().toLowerCase() == 'admin@demo.com');
 
   factory UserProfile.fromFirestore(String uid, Map<String, dynamic> data) {
+    final rawOverride = (data['tier_override'] as String?)?.trim();
     return UserProfile(
       uid: uid,
       role: UserRole.fromValue(data['role'] as String?),
@@ -55,6 +58,8 @@ class UserProfile {
       email: data['email'] as String? ?? '',
       isActive: data['is_active'] as bool? ?? true,
       isSuperAdminField: data['is_super_admin'] as bool? ?? false,
+      tierOverride:
+          (rawOverride != null && rawOverride.isNotEmpty) ? rawOverride : null,
     );
   }
 }

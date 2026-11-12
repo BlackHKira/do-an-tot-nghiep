@@ -47,9 +47,14 @@ class OrderRepository {
     required ShippingInfo shipping,
     required PaymentMethod paymentMethod,
     required num deliveryFee,
+    num discountAmount = 0,
+    InvoiceInfo? invoiceInfo,
   }) async {
     if (items.isEmpty) throw StateError('Đơn hàng không có sản phẩm');
-    final subtotal = items.fold<num>(0, (s, i) => s + i.lineTotal);
+    final rawSubtotal = items.fold<num>(0, (s, i) => s + i.lineTotal);
+    final subtotal = (rawSubtotal - discountAmount) > 0
+        ? (rawSubtotal - discountAmount)
+        : 0;
     final orderRef = _orders.doc(orderId);
     final batch = _db.batch();
 
@@ -70,6 +75,8 @@ class OrderRepository {
       'item_count': items.fold<int>(0, (s, i) => s + i.quantity),
       'first_item_name': items.first.productName,
       'created_at': FieldValue.serverTimestamp(),
+      if (invoiceInfo != null && invoiceInfo.required)
+        ...invoiceInfo.toFirestore(),
     });
     for (final item in items) {
       batch.set(orderRef.collection('items').doc(item.effectiveKey),

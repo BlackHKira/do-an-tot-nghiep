@@ -112,10 +112,28 @@ class _ProductBody extends ConsumerWidget {
     );
     final related = relatedAsync.value ?? const <CatalogItem>[];
 
-    final gallery = [
-      _GalleryImage(product: product, cacheWidth: 800),
-      ...related.take(4).map((i) => _GalleryImage(product: i.product, cacheWidth: 200)),
-    ];
+    final productImages = product.images.isNotEmpty
+        ? product.images
+        : (product.imageData != null && product.imageData!.trim().isNotEmpty
+            ? <String>[product.imageData!]
+            : const <String>[]);
+
+    final gallery = productImages.isNotEmpty
+        ? productImages
+            .map(
+              (img) => _GalleryImage(
+                product: product,
+                customImageData: img,
+                cacheWidth: 800,
+              ),
+            )
+            .toList()
+        : [
+            _GalleryImage(product: product, cacheWidth: 800),
+            ...related
+                .take(4)
+                .map((i) => _GalleryImage(product: i.product, cacheWidth: 200)),
+          ];
 
     final galleryWidget = _Gallery(
       gallery: gallery,
@@ -309,7 +327,7 @@ class _Breadcrumb extends StatelessWidget {
 ///
 /// Nút ♡ yêu thích đã bỏ: không có mục nào trong FR-01…FR-20 đòi tính năng
 /// lưu sản phẩm yêu thích, nên dựng thêm sẽ là nút giả trong báo cáo.
-class _Gallery extends StatelessWidget {
+class _Gallery extends StatefulWidget {
   const _Gallery({
     required this.gallery,
     required this.onAddToCart,
@@ -323,7 +341,18 @@ class _Gallery extends StatelessWidget {
   final bool inStock;
 
   @override
+  State<_Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<_Gallery> {
+  int _selectedIndex = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final safeIndex = widget.gallery.isEmpty
+        ? 0
+        : _selectedIndex.clamp(0, widget.gallery.length - 1);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -339,7 +368,7 @@ class _Gallery extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (gallery.isNotEmpty) gallery.first,
+                if (widget.gallery.isNotEmpty) widget.gallery[safeIndex],
                 const Positioned(
                   top: 11,
                   left: 11,
@@ -352,31 +381,35 @@ class _Gallery extends StatelessWidget {
                   child: _RoundIconButton(
                     icon: '🛒',
                     tooltip: 'Thêm vào giỏ',
-                    onTap: inStock ? onAddToCart : null,
+                    onTap: widget.inStock ? widget.onAddToCart : null,
                   ),
                 ),
               ],
             ),
           ),
         ),
-        if (gallery.length > 1) ...[
+        if (widget.gallery.length > 1) ...[
           const SizedBox(height: 9),
           Row(
             children: [
-              for (var i = 0; i < gallery.length && i < 4; i++) ...[
+              for (var i = 0; i < widget.gallery.length && i < 4; i++) ...[
                 if (i > 0) const SizedBox(width: 9),
                 Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      border: Border.all(
-                        color: i == 0 ? AppColors.brand600 : AppColors.line,
-                        width: i == 0 ? 1.5 : 1,
+                  child: InkWell(
+                    onTap: () => setState(() => _selectedIndex = i),
+                    borderRadius: BorderRadius.circular(9),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        border: Border.all(
+                          color: i == safeIndex ? AppColors.brand600 : AppColors.line,
+                          width: i == safeIndex ? 1.5 : 1,
+                        ),
+                        borderRadius: BorderRadius.circular(9),
                       ),
-                      borderRadius: BorderRadius.circular(9),
+                      clipBehavior: Clip.antiAlias,
+                      child: AspectRatio(aspectRatio: 1, child: widget.gallery[i]),
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AspectRatio(aspectRatio: 1, child: gallery[i]),
                   ),
                 ),
               ],
@@ -388,17 +421,25 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-/// Một ô ảnh — `products` chỉ có một ảnh base64 nên các ô còn lại lấy ảnh
-/// của sản phẩm cùng nhóm, đúng cách prototype dựng gallery.
+/// Một ô ảnh trong gallery chi tiết sản phẩm.
 class _GalleryImage extends StatelessWidget {
-  const _GalleryImage({required this.product, this.cacheWidth = 800});
-  final int cacheWidth;
+  const _GalleryImage({
+    required this.product,
+    this.customImageData,
+    this.cacheWidth = 800,
+  });
 
   final Product product;
+  final String? customImageData;
+  final int cacheWidth;
 
   @override
   Widget build(BuildContext context) {
-    return ProductImage(product: product, cacheWidth: cacheWidth);
+    return ProductImage(
+      product: product,
+      customImageData: customImageData,
+      cacheWidth: cacheWidth,
+    );
   }
 }
 

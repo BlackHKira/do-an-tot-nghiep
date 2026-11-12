@@ -26,3 +26,21 @@ bool triggerBrowserDownload({
     return false;
   }
 }
+
+bool triggerUrlDownload({
+  required String url,
+  required String fileName,
+}) {
+  try {
+    final anchor = html.AnchorElement(href: url)
+      ..setAttribute('download', fileName)
+      ..setAttribute('target', '_blank')
+      ..style.display = 'none';
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    anchor.remove();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

@@ -20,7 +20,7 @@ class CategoryDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesProvider);
+    final categories = ref.watch(activeCategoriesProvider);
     final user = ref.watch(authStateProvider).value;
 
     return Drawer(

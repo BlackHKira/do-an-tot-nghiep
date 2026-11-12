@@ -47,6 +47,58 @@ enum PaymentStatus {
       .firstWhere((s) => s.name == value, orElse: () => PaymentStatus.unpaid);
 }
 
+/// Thông tin hoá đơn GTGT (VAT) do khách yêu cầu lúc checkout.
+class InvoiceInfo {
+  const InvoiceInfo({
+    this.required = false,
+    this.taxCode = '',
+    this.companyName = '',
+    this.companyAddress = '',
+    this.email = '',
+    this.issued = false,
+    this.invoiceNumber = '',
+    this.issuedAt,
+    this.issuedBy = '',
+  });
+
+  final bool required;
+  final String taxCode;
+  final String companyName;
+  final String companyAddress;
+  final String email;
+  final bool issued;
+  final String invoiceNumber;
+  final DateTime? issuedAt;
+  final String issuedBy;
+
+  factory InvoiceInfo.fromFirestore(Map<String, dynamic> data) {
+    return InvoiceInfo(
+      required: data['invoice_required'] as bool? ?? false,
+      taxCode: data['tax_code'] as String? ?? '',
+      companyName: data['company_name'] as String? ?? '',
+      companyAddress: data['company_address'] as String? ?? '',
+      email: data['invoice_email'] as String? ?? '',
+      issued: data['invoice_issued'] as bool? ?? false,
+      invoiceNumber: data['invoice_number'] as String? ?? '',
+      issuedAt: data['invoice_issued_at'] is Timestamp
+          ? (data['invoice_issued_at'] as Timestamp).toDate()
+          : null,
+      issuedBy: data['invoice_issued_by'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toFirestore() => {
+        'invoice_required': required,
+        if (required) ...{
+          'tax_code': taxCode.trim(),
+          'company_name': companyName.trim(),
+          'company_address': companyAddress.trim(),
+          'invoice_email': email.trim(),
+          'invoice_issued': issued,
+        },
+      };
+}
+
 /// Thông tin người nhận nhập ở màn checkout.
 class ShippingInfo {
   const ShippingInfo({
@@ -121,6 +173,7 @@ class Order {
     required this.deliveryFee,
     required this.total,
     required this.shipping,
+    this.invoiceInfo,
     this.itemCount = 0,
     this.firstItemName = '',
     this.cancelReason,
@@ -136,6 +189,7 @@ class Order {
   final num deliveryFee;
   final num total;
   final ShippingInfo shipping;
+  final InvoiceInfo? invoiceInfo;
   /// Tóm tắt để vẽ card danh sách đơn mà không phải đọc subcollection items.
   final int itemCount;
   final String firstItemName;
@@ -170,6 +224,9 @@ class Order {
         city: data['city'] as String? ?? '',
         note: data['note'] as String? ?? '',
       ),
+      invoiceInfo: data['invoice_required'] == true
+          ? InvoiceInfo.fromFirestore(data)
+          : null,
       itemCount: (data['item_count'] as num?)?.toInt() ?? 0,
       firstItemName: data['first_item_name'] as String? ?? '',
       cancelReason: data['cancel_reason'] as String?,

@@ -255,7 +255,7 @@ class _CategoryChips extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesProvider);
+    final categories = ref.watch(activeCategoriesProvider);
     return categories.when(
       loading: () => const SizedBox(
         height: 40,

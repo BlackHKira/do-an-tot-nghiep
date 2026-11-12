@@ -10,6 +10,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/firebase_providers.dart';
+import '../core/format.dart';
 import '../models/audit_log_entry.dart';
 import '../models/career_item.dart';
 import '../models/store_item.dart';
@@ -18,7 +20,31 @@ import '../models/user_profile.dart';
 import 'order_repository.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
-  return AdminRepository(FirebaseFirestore.instance);
+  return AdminRepository(ref.watch(firestoreProvider));
+});
+
+/// Provider đọc trực tiếp hồ sơ Admin đang đăng nhập từ Firestore (`users/{uid}`).
+/// Tránh hoàn toàn việc hardcode chuỗi `'admin'` hay `'admin@demo.com'` trong UI.
+final currentAdminProfileProvider = StreamProvider<UserProfile?>((ref) {
+  final authUser = ref.watch(authStateProvider).value;
+  final db = ref.watch(firestoreProvider);
+  final uid = authUser?.uid;
+  if (uid != null && uid.isNotEmpty) {
+    return db.collection('users').doc(uid).snapshots().map((snap) {
+      if (!snap.exists || snap.data() == null) return null;
+      return UserProfile.fromFirestore(snap.id, snap.data()!);
+    });
+  }
+  return db
+      .collection('users')
+      .where('role', isEqualTo: 'admin')
+      .limit(1)
+      .snapshots()
+      .map((snap) {
+    if (snap.docs.isEmpty) return null;
+    final doc = snap.docs.first;
+    return UserProfile.fromFirestore(doc.id, doc.data());
+  });
 });
 
 final careersStreamProvider = StreamProvider<List<CareerItem>>((ref) {
@@ -29,6 +55,70 @@ class AdminRepository {
   AdminRepository(this._db);
 
   final FirebaseFirestore _db;
+
+  /// Đọc thông tin định danh `(uid, email)` của Quản trị viên trực tiếp từ Firestore (`users/{uid}`).
+  /// Nếu chưa có `authUid` hoặc tài liệu chưa kịp tải trên phiên hiện tại, hệ thống truy vấn
+  /// collection `users` có `role == 'admin'` trong Firestore thay vì hardcode chuỗi tĩnh.
+  Future<(String uid, String email)> resolveAdminActor({
+    String? authUid,
+    String? authEmail,
+  }) async {
+    final cleanUid = authUid?.trim() ?? '';
+    final cleanEmail = authEmail?.trim() ?? '';
+
+    if (cleanUid.isNotEmpty) {
+      final doc = await _db.collection('users').doc(cleanUid).get();
+      if (doc.exists) {
+        final data = doc.data() ?? const <String, dynamic>{};
+        final firestoreEmail = (data['email'] as String?)?.trim() ?? '';
+        final displayName = (data['display_name'] as String?)?.trim() ?? '';
+        return (
+          doc.id,
+          firestoreEmail.isNotEmpty
+              ? firestoreEmail
+              : (cleanEmail.isNotEmpty ? cleanEmail : displayName),
+        );
+      }
+      return (cleanUid, cleanEmail);
+    }
+
+    final adminQuery = await _db
+        .collection('users')
+        .where('role', isEqualTo: 'admin')
+        .limit(1)
+        .get();
+    if (adminQuery.docs.isNotEmpty) {
+      final doc = adminQuery.docs.first;
+      final data = doc.data();
+      final firestoreEmail = (data['email'] as String?)?.trim() ?? '';
+      final displayName = (data['display_name'] as String?)?.trim() ?? '';
+      return (
+        doc.id,
+        firestoreEmail.isNotEmpty ? firestoreEmail : displayName,
+      );
+    }
+
+    return (cleanUid, cleanEmail);
+  }
+
+  /// Tiện ích đọc nhanh `(uid, email)` của Admin từ `currentAdminProfileProvider` (Firestore stream)
+  /// hoặc truy vấn trực tiếp Firestore thông qua `resolveAdminActor`.
+  static Future<(String uid, String email)> readAdminActorFromRef(
+    WidgetRef ref,
+  ) async {
+    final cachedProfile = ref.read(currentAdminProfileProvider).value;
+    final authUser = ref.read(authStateProvider).value;
+    if (cachedProfile != null && cachedProfile.uid.isNotEmpty) {
+      final email = cachedProfile.email.trim().isNotEmpty
+          ? cachedProfile.email.trim()
+          : (authUser?.email?.trim() ?? cachedProfile.displayName.trim());
+      return (cachedProfile.uid, email);
+    }
+    return ref.read(adminRepositoryProvider).resolveAdminActor(
+          authUid: authUser?.uid,
+          authEmail: authUser?.email,
+        );
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 1 & 4. QUẢN LÝ TÀI KHOẢN & PHÂN QUYỀN (Users & Roles)
@@ -43,7 +133,7 @@ class AdminRepository {
 
   /// Kiểm tra phân cấp bảo vệ tài khoản Quản trị viên:
   /// 1. Không Admin nào được phép tự khóa hoặc tự hạ quyền của chính mình.
-  /// 2. Tài khoản Super Admin gốc (`admin@demo.com` hoặc `is_super_admin: true`) là bất khả xâm phạm.
+  /// 2. Tài khoản Super Admin gốc (`is_super_admin: true` trên Firestore) là bất khả xâm phạm.
   /// 3. Một Admin phụ (Admin 2, Admin 3...) KHÔNG được phép khóa hay đổi quyền của một Admin khác,
   ///    và chỉ Super Admin gốc mới được phép cấp hoặc thu hồi quyền `admin`.
   Future<void> _verifyAdminHierarchyPermission({
@@ -93,7 +183,7 @@ class AdminRepository {
 
     if (newRole == UserRole.admin && !callerProfile.isRootAdmin) {
       throw StateError(
-        'Chỉ Super Admin gốc (admin@demo.com) mới có thẩm quyền bổ nhiệm thêm Quản trị viên (Admin) mới!',
+        'Chỉ Super Admin gốc mới có thẩm quyền bổ nhiệm thêm Quản trị viên (Admin) mới!',
       );
     }
   }
@@ -175,6 +265,46 @@ class AdminRepository {
       'actor_email': adminEmail,
       'reason': reason.trim().isEmpty ? 'Admin phân quyền tài khoản' : reason.trim(),
       'details': 'Chuyển vai trò $targetEmail: ${oldRole.name.toUpperCase()} -> ${newRole.name.toUpperCase()}',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  /// Đặc cách nâng/gán Hạng thành viên (VIP Override) hoặc trả về tính tự động theo chi tiêu + ghi audit_logs
+  Future<void> updateUserTierOverride({
+    required String targetUid,
+    required String targetEmail,
+    required String? tierOverride,
+    required String newTierLabel,
+    required String reason,
+    required String adminUid,
+    required String adminEmail,
+  }) async {
+    final batch = _db.batch();
+    final userRef = _db.collection('users').doc(targetUid);
+    final isAuto = tierOverride == null ||
+        tierOverride.trim().isEmpty ||
+        tierOverride == 'auto';
+
+    batch.update(userRef, {
+      'tier_override': isAuto ? FieldValue.delete() : tierOverride.trim(),
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': 'user.tier_override',
+      'target_type': 'user',
+      'target_id': targetUid,
+      'actor_email': adminEmail,
+      'reason': reason.trim().isEmpty
+          ? 'Admin cập nhật hạng thành viên đặc cách'
+          : reason.trim(),
+      'details': isAuto
+          ? 'Đặt lại hạng của $targetEmail về Tự động tính theo chi tiêu'
+          : 'Gán hạng đặc cách cho $targetEmail: $newTierLabel',
       'created_at': FieldValue.serverTimestamp(),
     });
 
@@ -898,5 +1028,357 @@ class AdminRepository {
     });
 
     await batch.commit();
+  }
+
+  void _addAuditLog(
+    WriteBatch batch, {
+    required String adminUid,
+    required String adminEmail,
+    required String action,
+    required String targetType,
+    required String targetId,
+    required String reason,
+    required String details,
+  }) {
+    final logRef = _db.collection('audit_logs').doc();
+    batch.set(logRef, {
+      'user_id': adminUid,
+      'action': action,
+      'target_type': targetType,
+      'target_id': targetId,
+      'actor_email': adminEmail,
+      'reason': reason,
+      'details': details,
+      'created_at': FieldValue.serverTimestamp(),
+    });
+  }
+
+  static String _slugifyCategory(String name) {
+    final base = normalizeSearch(name)
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return base.isEmpty ? 'danh-muc' : base;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 9. QUẢN LÝ DANH MỤC SẢN PHẨM NÂNG CAO (Categories + Audit Logs)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Tạo mới hoặc cập nhật danh mục sản phẩm kèm trạng thái ẩn/hiện, mô tả và audit log.
+  Future<String> saveCategoryAdmin({
+    String? categoryId,
+    required String name,
+    required int sortOrder,
+    String? icon,
+    String? slug,
+    String? description,
+    bool isActive = true,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw StateError('Tên danh mục không được để trống');
+    }
+    final safeName =
+        trimmedName.length > 60 ? trimmedName.substring(0, 60) : trimmedName;
+    final safeOrder = sortOrder < 0 ? 0 : sortOrder;
+    final cleanSlug = (slug != null && slug.trim().isNotEmpty)
+        ? _slugifyCategory(slug.trim())
+        : _slugifyCategory(safeName);
+
+    final isNew = categoryId == null || categoryId.trim().isEmpty;
+    final docRef = isNew
+        ? _db.collection('categories').doc()
+        : _db.collection('categories').doc(categoryId.trim());
+
+    final data = <String, dynamic>{
+      'name': safeName,
+      'sort_order': safeOrder,
+      'slug': cleanSlug,
+      'is_active': isActive,
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+    if (icon != null && icon.trim().isNotEmpty) {
+      data['icon'] = icon.trim();
+    }
+    if (description != null && description.trim().isNotEmpty) {
+      data['description'] = description.trim();
+    } else if (!isNew) {
+      data['description'] = FieldValue.delete();
+    }
+
+    final batch = _db.batch();
+    batch.set(docRef, data, SetOptions(merge: true));
+    _addAuditLog(
+      batch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: isNew ? 'category.create' : 'category.update',
+      targetType: 'category',
+      targetId: docRef.id,
+      reason: reason.trim().isEmpty
+          ? (isNew ? 'Tạo danh mục sản phẩm mới' : 'Cập nhật danh mục sản phẩm')
+          : reason.trim(),
+      details:
+          '${isNew ? "Tạo" : "Cập nhật"} danh mục "$safeName" (Thứ tự: $safeOrder, ${isActive ? "Hiển thị" : "Tạm ẩn"})',
+    );
+
+    await batch.commit();
+    return docRef.id;
+  }
+
+  /// Bật/tắt nhanh trạng thái hiển thị của danh mục trên cửa hàng + ghi audit log.
+  Future<void> toggleCategoryActive({
+    required String categoryId,
+    required String categoryName,
+    required bool nextActive,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final batch = _db.batch();
+    batch.update(_db.collection('categories').doc(categoryId), {
+      'is_active': nextActive,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+    _addAuditLog(
+      batch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: 'category.toggle_active',
+      targetType: 'category',
+      targetId: categoryId,
+      reason: reason.trim().isEmpty
+          ? 'Admin thay đổi hiển thị danh mục'
+          : reason.trim(),
+      details:
+          '${nextActive ? "Hiển thị" : "Tạm ẩn"} danh mục "$categoryName" trên trang cửa hàng',
+    );
+    await batch.commit();
+  }
+
+  /// Chuyển toàn bộ sản phẩm từ [sourceCategoryId] sang [targetCategoryId] (nếu có),
+  /// tuỳ chọn xoá danh mục nguồn sau khi chuyển và ghi nhận audit log.
+  Future<int> migrateProductsAndDeleteCategory({
+    required String sourceCategoryId,
+    required String sourceCategoryName,
+    String? targetCategoryId,
+    String? targetCategoryName,
+    required bool deleteSourceAfterMove,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final prodSnap = await _db
+        .collection('products')
+        .where('category_id', isEqualTo: sourceCategoryId)
+        .get();
+
+    final productCount = prodSnap.docs.length;
+    if (productCount > 0 &&
+        (targetCategoryId == null ||
+            targetCategoryId.trim().isEmpty ||
+            targetCategoryId == sourceCategoryId)) {
+      throw StateError(
+        'Danh mục "$sourceCategoryName" đang chứa $productCount sản phẩm. Vui lòng chọn một danh mục đích khác để chuyển sản phẩm sang trước khi xoá!',
+      );
+    }
+
+    // Firestore giới hạn 500 thao tác/batch: tách nhỏ nếu có nhiều sản phẩm.
+    const chunkSize = 400;
+    final docs = prodSnap.docs;
+    for (int i = 0; i < docs.length; i += chunkSize) {
+      final chunk = docs.skip(i).take(chunkSize);
+      final moveBatch = _db.batch();
+      for (final d in chunk) {
+        moveBatch.update(d.reference, {'category_id': targetCategoryId!.trim()});
+      }
+      await moveBatch.commit();
+    }
+
+    final finalBatch = _db.batch();
+    if (deleteSourceAfterMove) {
+      finalBatch.delete(_db.collection('categories').doc(sourceCategoryId));
+    }
+
+    final action =
+        deleteSourceAfterMove ? 'category.delete' : 'category.migrate';
+    final detailBuffer = StringBuffer();
+    if (productCount > 0 && targetCategoryName != null) {
+      detailBuffer.write(
+        'Đã chuyển $productCount sản phẩm từ "$sourceCategoryName" sang "$targetCategoryName"',
+      );
+      if (deleteSourceAfterMove) {
+        detailBuffer.write(' và xoá danh mục cũ');
+      }
+    } else if (deleteSourceAfterMove) {
+      detailBuffer.write('Đã xoá danh mục trống "$sourceCategoryName"');
+    } else {
+      detailBuffer.write('Không có sản phẩm nào cần chuyển từ "$sourceCategoryName"');
+    }
+
+    _addAuditLog(
+      finalBatch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: action,
+      targetType: 'category',
+      targetId: sourceCategoryId,
+      reason: reason.trim().isEmpty
+          ? (deleteSourceAfterMove
+              ? 'Admin xoá danh mục sản phẩm'
+              : 'Admin chuyển sản phẩm sang danh mục khác')
+          : reason.trim(),
+      details: detailBuffer.toString(),
+    );
+
+    await finalBatch.commit();
+    return productCount;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 10. QUẢN LÝ HOÁ ĐƠN GTGT (VAT) CHO KẾ TOÁN & ADMIN
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Đánh dấu đơn hàng đã xuất hoá đơn VAT điện tử + lưu số hoá đơn + ghi audit log.
+  Future<void> markVatInvoiceIssued({
+    required String orderId,
+    required String shortCode,
+    required String invoiceNumber,
+    required String companyName,
+    required String taxCode,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    final safeNo = invoiceNumber.trim();
+    if (safeNo.isEmpty) {
+      throw StateError('Vui lòng nhập số hoá đơn điện tử');
+    }
+    final batch = _db.batch();
+    batch.update(_db.collection('orders').doc(orderId), {
+      'invoice_issued': true,
+      'invoice_number': safeNo,
+      'invoice_issued_at': FieldValue.serverTimestamp(),
+      'invoice_issued_by': adminEmail,
+    });
+    _addAuditLog(
+      batch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: 'order.vat_issued',
+      targetType: 'order',
+      targetId: orderId,
+      reason: reason.trim().isEmpty
+          ? 'Kế toán / Admin xác nhận đã xuất hoá đơn VAT'
+          : reason.trim(),
+      details:
+          'Đã xuất HĐ VAT số $safeNo cho đơn $shortCode ($companyName • MST: $taxCode)',
+    );
+    await batch.commit();
+  }
+
+  /// Thu hồi / đặt lại trạng thái chờ xuất hoá đơn VAT (nếu nhập nhầm hoặc huỷ số HĐ).
+  Future<void> revertVatInvoiceIssued({
+    required String orderId,
+    required String shortCode,
+    required String reason,
+    required String adminUid,
+    required String adminEmail,
+  }) async {
+    final batch = _db.batch();
+    batch.update(_db.collection('orders').doc(orderId), {
+      'invoice_issued': false,
+      'invoice_number': '',
+      'invoice_issued_by': '',
+    });
+    _addAuditLog(
+      batch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: 'order.vat_revert',
+      targetType: 'order',
+      targetId: orderId,
+      reason: reason.trim().isEmpty
+          ? 'Đặt lại trạng thái chờ xuất hoá đơn VAT'
+          : reason.trim(),
+      details: 'Đặt lại trạng thái chờ xuất HĐ VAT cho đơn $shortCode',
+    );
+    await batch.commit();
+  }
+
+  /// Cập nhật nhanh đơn giá sản phẩm + ghi audit log.
+  Future<void> quickUpdateProductPrice({
+    required String productId,
+    required String productName,
+    required num oldPrice,
+    required num newPrice,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    if (newPrice < 0) {
+      throw StateError('Giá sản phẩm không được âm');
+    }
+    final batch = _db.batch();
+    batch.update(_db.collection('products').doc(productId), {
+      'price': newPrice,
+    });
+    _addAuditLog(
+      batch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: 'product.price_update',
+      targetType: 'product',
+      targetId: productId,
+      reason: reason.trim().isEmpty
+          ? 'Admin cập nhật nhanh giá sản phẩm'
+          : reason.trim(),
+      details:
+          'Đổi giá "$productName": ${formatPrice(oldPrice)} → ${formatPrice(newPrice)}',
+    );
+    await batch.commit();
+  }
+
+  /// Chuyển một hoặc nhiều sản phẩm sang danh mục khác + ghi audit log.
+  Future<int> moveSelectedProductsCategory({
+    required List<String> productIds,
+    required String targetCategoryId,
+    required String targetCategoryName,
+    required String adminUid,
+    required String adminEmail,
+    String reason = '',
+  }) async {
+    if (productIds.isEmpty) return 0;
+    const chunkSize = 400;
+    for (int i = 0; i < productIds.length; i += chunkSize) {
+      final chunk = productIds.skip(i).take(chunkSize);
+      final batch = _db.batch();
+      for (final pid in chunk) {
+        batch.update(_db.collection('products').doc(pid), {
+          'category_id': targetCategoryId,
+        });
+      }
+      await batch.commit();
+    }
+
+    final logBatch = _db.batch();
+    _addAuditLog(
+      logBatch,
+      adminUid: adminUid,
+      adminEmail: adminEmail,
+      action: 'product.category_change',
+      targetType: 'category',
+      targetId: targetCategoryId,
+      reason: reason.trim().isEmpty
+          ? 'Chuyển sản phẩm sang danh mục khác'
+          : reason.trim(),
+      details:
+          'Đã chuyển ${productIds.length} sản phẩm sang danh mục "$targetCategoryName"',
+    );
+    await logBatch.commit();
+    return productIds.length;
   }
 }

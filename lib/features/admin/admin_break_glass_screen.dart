@@ -5,15 +5,65 @@
 //   + Cưỡng chế điều chỉnh số lượng tồn kho khẩn cấp
 //   + Can thiệp trạng thái đơn hàng tranh chấp
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
 import '../../repositories/admin_repository.dart';
+
+final breakGlassProductsProvider = StreamProvider.autoDispose<List<Product>>((ref) {
+  return ref
+      .watch(firestoreProvider)
+      .collection('products')
+      .where('is_available', isEqualTo: true)
+      .snapshots()
+      .map(
+        (snap) => snap.docs
+            .map((d) => Product.fromFirestore(d.id, d.data()))
+            .toList(),
+      );
+});
+
+final breakGlassInventoryProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final db = ref.watch(firestoreProvider);
+  final prodsSnap = await db
+      .collection('products')
+      .where('is_available', isEqualTo: true)
+      .get();
+  final invSnap = await db.collection('inventory').get();
+  final invMap = {
+    for (final d in invSnap.docs)
+      d.id: (d.data()['stock_available'] as num?)?.toInt() ?? 0,
+  };
+  return prodsSnap.docs.map((d) {
+    final p = Product.fromFirestore(d.id, d.data());
+    final stock = invMap[d.id] ?? 0;
+    return {'product': p, 'stock': stock};
+  }).toList();
+});
+
+final breakGlassOrdersProvider = StreamProvider.autoDispose<List<Order>>((ref) {
+  return ref
+      .watch(firestoreProvider)
+      .collection('orders')
+      .orderBy('created_at', descending: true)
+      .limit(40)
+      .snapshots()
+      .map(
+        (snap) => snap.docs
+            .map((d) => Order.fromFirestore(d.id, d.data()))
+            .toList(),
+      );
+});
+
+Future<(String, String)> _readAdminIdentity(WidgetRef ref) {
+  return AdminRepository.readAdminActorFromRef(ref);
+}
 
 class AdminBreakGlassScreen extends ConsumerStatefulWidget {
   const AdminBreakGlassScreen({super.key});
@@ -49,7 +99,10 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Can thiệp Ngoại lệ (Break-Glass Override)',
@@ -60,7 +113,6 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
                             letterSpacing: -0.5,
                           ),
                         ),
-                        SizedBox(width: 10),
                         _SecurityBadge(),
                       ],
                     ),
@@ -258,21 +310,22 @@ class _ProductPriceOverrideSectionState extends ConsumerState<_ProductPriceOverr
   final _reasonCtrl = TextEditingController();
 
   @override
+  void dispose() {
+    _newPriceCtrl.dispose();
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final productsSnap = FirebaseFirestore.instance
-        .collection('products')
-        .where('is_available', isEqualTo: true)
-        .snapshots();
+    final productsAsync = ref.watch(breakGlassProductsProvider);
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: productsSnap,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-
-        final allProds = snapshot.data!.docs
-            .map((d) => Product.fromFirestore(d.id, d.data() as Map<String, dynamic>))
-            .toList();
-
+    return productsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: Text('Lỗi tải sản phẩm: $e', style: const TextStyle(color: Colors.red)),
+      ),
+      data: (allProds) {
         final filtered = allProds.where((p) {
           final q = _searchQuery.toLowerCase();
           return p.name.toLowerCase().contains(q) || p.sku.toLowerCase().contains(q);
@@ -309,26 +362,29 @@ class _ProductPriceOverrideSectionState extends ConsumerState<_ProductPriceOverr
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 380,
-                      child: ListView.separated(
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, idx) {
-                          final p = filtered[idx];
-                          final isChosen = _selectedProduct?.id == p.id;
-                          return ListTile(
-                            selected: isChosen,
-                            selectedTileColor: const Color(0xFFEFF6FF),
-                            title: Text(p.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: Text('${p.sku} · ${formatPrice(p.price)}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                            onTap: () {
-                              setState(() {
-                                _selectedProduct = p;
-                                _newPriceCtrl.text = p.price.toInt().toString();
-                              });
-                            },
-                          );
-                        },
+                      child: Material(
+                        color: Colors.white,
+                        child: ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, idx) {
+                            final p = filtered[idx];
+                            final isChosen = _selectedProduct?.id == p.id;
+                            return ListTile(
+                              selected: isChosen,
+                              selectedTileColor: const Color(0xFFEFF6FF),
+                              title: Text(p.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                              subtitle: Text('${p.sku} · ${formatPrice(p.price)}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                              onTap: () {
+                                setState(() {
+                                  _selectedProduct = p;
+                                  _newPriceCtrl.text = formatThousands(p.price);
+                                });
+                              },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -372,9 +428,13 @@ class _ProductPriceOverrideSectionState extends ConsumerState<_ProductPriceOverr
                           TextField(
                             controller: _newPriceCtrl,
                             keyboardType: TextInputType.number,
+                            inputFormatters: const [
+                              ThousandsSeparatorInputFormatter(allowNegative: false),
+                            ],
                             decoration: const InputDecoration(
                               labelText: 'Giá mới (VNĐ) *',
-                              hintText: 'Nhập giá mới...',
+                              hintText: 'VD: 25.000.000',
+                              suffixText: '₫',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -414,7 +474,8 @@ class _ProductPriceOverrideSectionState extends ConsumerState<_ProductPriceOverr
   }
 
   Future<void> _executePriceOverride() async {
-    final newPrice = num.tryParse(_newPriceCtrl.text.trim());
+    final cleanPrice = _newPriceCtrl.text.trim().replaceAll('.', '');
+    final newPrice = num.tryParse(cleanPrice);
     if (newPrice == null || newPrice < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vui lòng nhập giá tiền hợp lệ!'), backgroundColor: Colors.red),
@@ -428,11 +489,8 @@ class _ProductPriceOverrideSectionState extends ConsumerState<_ProductPriceOverr
       return;
     }
 
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
     try {
+      final (adminUid, adminEmail) = await _readAdminIdentity(ref);
       await ref.read(adminRepositoryProvider).overrideProductPrice(
             productId: _selectedProduct!.id,
             productName: _selectedProduct!.name,
@@ -478,13 +536,22 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
   final _reasonCtrl = TextEditingController();
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _loadProductsWithStock(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+  void dispose() {
+    _newStockCtrl.dispose();
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
 
-        final all = snapshot.data!;
+  @override
+  Widget build(BuildContext context) {
+    final inventoryAsync = ref.watch(breakGlassInventoryProvider);
+
+    return inventoryAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: Text('Lỗi tải tồn kho: $e', style: const TextStyle(color: Colors.red)),
+      ),
+      data: (all) {
         final filtered = all.where((item) {
           final p = item['product'] as Product;
           final q = _searchQuery.toLowerCase();
@@ -521,28 +588,31 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 380,
-                      child: ListView.separated(
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, idx) {
-                          final item = filtered[idx];
-                          final p = item['product'] as Product;
-                          final stock = item['stock'] as int;
-                          final isChosen = _selectedItem?['product'].id == p.id;
-                          return ListTile(
-                            selected: isChosen,
-                            selectedTileColor: const Color(0xFFEFF6FF),
-                            title: Text(p.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: Text('${p.sku} · Tồn thực tế: $stock cái',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                            onTap: () {
-                              setState(() {
-                                _selectedItem = item;
-                                _newStockCtrl.text = stock.toString();
-                              });
-                            },
-                          );
-                        },
+                      child: Material(
+                        color: Colors.white,
+                        child: ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, idx) {
+                            final item = filtered[idx];
+                            final p = item['product'] as Product;
+                            final stock = item['stock'] as int;
+                            final isChosen = _selectedItem?['product'].id == p.id;
+                            return ListTile(
+                              selected: isChosen,
+                              selectedTileColor: const Color(0xFFEFF6FF),
+                              title: Text(p.name, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                              subtitle: Text('${p.sku} · Tồn thực tế: $stock cái',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                              onTap: () {
+                                setState(() {
+                                  _selectedItem = item;
+                                  _newStockCtrl.text = (stock < 0 ? 0 : stock).toString();
+                                });
+                              },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -584,9 +654,10 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
                           TextField(
                             controller: _newStockCtrl,
                             keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                             decoration: const InputDecoration(
                               labelText: 'Số lượng tồn mới (cái) *',
-                              hintText: 'Nhập số tồn kho chính xác...',
+                              hintText: 'VD: 50',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -625,19 +696,6 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
     );
   }
 
-  Future<List<Map<String, dynamic>>> _loadProductsWithStock() async {
-    final db = FirebaseFirestore.instance;
-    final prodsSnap = await db.collection('products').where('is_available', isEqualTo: true).get();
-    final invSnap = await db.collection('inventory').get();
-    final invMap = {for (final d in invSnap.docs) d.id: (d.data()['stock_available'] as num?)?.toInt() ?? 0};
-
-    return prodsSnap.docs.map((d) {
-      final p = Product.fromFirestore(d.id, d.data());
-      final stock = invMap[d.id] ?? 0;
-      return {'product': p, 'stock': stock};
-    }).toList();
-  }
-
   Future<void> _executeStockOverride() async {
     final newStock = int.tryParse(_newStockCtrl.text.trim());
     if (newStock == null || newStock < 0) {
@@ -656,11 +714,8 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
     final p = _selectedItem!['product'] as Product;
     final oldStock = _selectedItem!['stock'] as int;
 
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
     try {
+      final (adminUid, adminEmail) = await _readAdminIdentity(ref);
       await ref.read(adminRepositoryProvider).overrideInventoryStock(
             productId: p.id,
             productName: p.name,
@@ -670,6 +725,7 @@ class _InventoryStockOverrideSectionState extends ConsumerState<_InventoryStockO
             adminUid: adminUid,
             adminEmail: adminEmail,
           );
+      ref.invalidate(breakGlassInventoryProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -707,22 +763,21 @@ class _OrderStatusOverrideSectionState extends ConsumerState<_OrderStatusOverrid
   final _reasonCtrl = TextEditingController();
 
   @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ordersSnap = FirebaseFirestore.instance
-        .collection('orders')
-        .orderBy('created_at', descending: true)
-        .limit(40)
-        .snapshots();
+    final ordersAsync = ref.watch(breakGlassOrdersProvider);
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: ordersSnap,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-
-        final allOrders = snapshot.data!.docs
-            .map((d) => Order.fromFirestore(d.id, d.data() as Map<String, dynamic>))
-            .toList();
-
+    return ordersAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: Text('Lỗi tải đơn hàng: $e', style: const TextStyle(color: Colors.red)),
+      ),
+      data: (allOrders) {
         final filtered = allOrders.where((o) {
           final q = _searchQuery.toLowerCase();
           return o.id.toLowerCase().contains(q) ||
@@ -760,26 +815,29 @@ class _OrderStatusOverrideSectionState extends ConsumerState<_OrderStatusOverrid
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 380,
-                      child: ListView.separated(
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, idx) {
-                          final o = filtered[idx];
-                          final isChosen = _selectedOrder?.id == o.id;
-                          return ListTile(
-                            selected: isChosen,
-                            selectedTileColor: const Color(0xFFEFF6FF),
-                            title: Text('Đơn ${o.shortCode} · ${formatPrice(o.total)}',
-                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: Text('${o.shipping.receiverName} · Trạng thái: ${o.status.name}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                            onTap: () {
-                              setState(() {
-                                _selectedOrder = o;
-                              });
-                            },
-                          );
-                        },
+                      child: Material(
+                        color: Colors.white,
+                        child: ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, idx) {
+                            final o = filtered[idx];
+                            final isChosen = _selectedOrder?.id == o.id;
+                            return ListTile(
+                              selected: isChosen,
+                              selectedTileColor: const Color(0xFFEFF6FF),
+                              title: Text('Đơn ${o.shortCode} · ${formatPrice(o.total)}',
+                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                              subtitle: Text('${o.shipping.receiverName} · Trạng thái: ${o.status.name}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                              onTap: () {
+                                setState(() {
+                                  _selectedOrder = o;
+                                });
+                              },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -876,11 +934,8 @@ class _OrderStatusOverrideSectionState extends ConsumerState<_OrderStatusOverrid
       return;
     }
 
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
     try {
+      final (adminUid, adminEmail) = await _readAdminIdentity(ref);
       await ref.read(adminRepositoryProvider).overrideOrderStatus(
             orderId: _selectedOrder!.id,
             shortCode: _selectedOrder!.shortCode,

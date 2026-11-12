@@ -4,7 +4,6 @@
 // - Quyền 3: Tạo/sửa/xóa/khôi phục cửa hàng (khi mở rộng)
 // Mọi hành động đều ghi nhận vào audit_logs.
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -393,12 +392,10 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
                       );
                       return;
                     }
-                    final currentAdmin = FirebaseAuth.instance.currentUser;
-                    final adminUid = currentAdmin?.uid ?? 'admin';
-                    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
                     Navigator.pop(dialogCtx);
                     try {
+                      final (adminUid, adminEmail) =
+                          await AdminRepository.readAdminActorFromRef(ref);
                       await ref.read(adminRepositoryProvider).saveStore(
                             storeId: store?.id,
                             name: nameCtrl.text,
@@ -493,12 +490,10 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
-                final currentAdmin = FirebaseAuth.instance.currentUser;
-                final adminUid = currentAdmin?.uid ?? 'admin';
-                final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
                 Navigator.pop(dialogCtx);
                 try {
+                  final (adminUid, adminEmail) =
+                      await AdminRepository.readAdminActorFromRef(ref);
                   await ref.read(adminRepositoryProvider).deleteStore(
                         storeId: store.id,
                         storeName: store.name,
@@ -531,11 +526,9 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
   }
 
   Future<void> _restoreStore(StoreItem store) async {
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
-
     try {
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
       await ref.read(adminRepositoryProvider).restoreStore(
             storeId: store.id,
             storeName: store.name,

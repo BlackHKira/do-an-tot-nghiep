@@ -161,6 +161,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                                         _buildItemsCard(itemsAsync),
                                         const SizedBox(height: 20),
                                         _buildShippingCard(order.shipping),
+                                        if (order.invoiceInfo?.required == true) ...[
+                                          const SizedBox(height: 20),
+                                          _buildInvoiceCard(order.invoiceInfo!),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -176,6 +180,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                                   _buildItemsCard(itemsAsync),
                                   const SizedBox(height: 20),
                                   _buildShippingCard(order.shipping),
+                                  if (order.invoiceInfo?.required == true) ...[
+                                    const SizedBox(height: 20),
+                                    _buildInvoiceCard(order.invoiceInfo!),
+                                  ],
                                   const SizedBox(height: 20),
                                   _buildSummaryAndActionCard(context, order),
                                 ],
@@ -491,6 +499,90 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildInvoiceCard(InvoiceInfo invoice) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.receipt_long_outlined, color: AppColors.brand600),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Thông tin hoá đơn GTGT (VAT)',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: invoice.issued
+                      ? const Color(0xFFDCFCE7)
+                      : const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  invoice.issued
+                      ? (invoice.invoiceNumber.isNotEmpty
+                          ? 'Đã xuất • Số ${invoice.invoiceNumber}'
+                          : 'Đã xuất HĐ')
+                      : 'Chờ xuất HĐ',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: invoice.issued
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFFB45309),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          _infoRow('Tên công ty:', invoice.companyName),
+          const SizedBox(height: 8),
+          _infoRow('Mã số thuế:', invoice.taxCode),
+          const SizedBox(height: 8),
+          _infoRow('Địa chỉ công ty:', invoice.companyAddress),
+          const SizedBox(height: 8),
+          _infoRow('Email nhận HĐ:', invoice.email),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1E293B),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

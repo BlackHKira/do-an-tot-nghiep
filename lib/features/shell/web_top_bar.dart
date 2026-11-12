@@ -75,7 +75,11 @@ class WebTopBar extends ConsumerWidget {
                 _TopLink(
                   label: 'Kênh Người Bán',
                   emphasize: true,
-                  onTap: () => context.go('/seller/orders'),
+                  onTap: () => context.go(
+                    profile?.role == UserRole.admin
+                        ? '/admin/dashboard'
+                        : '/seller/dashboard',
+                  ),
                 ),
               _TopLink(
                 label: 'Tài khoản',

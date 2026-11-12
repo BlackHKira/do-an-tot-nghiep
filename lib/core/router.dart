@@ -29,9 +29,11 @@ import '../features/info/info_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/admin/admin_break_glass_screen.dart';
+import '../features/admin/admin_categories_screen.dart';
 import '../features/admin/admin_dashboard_screen.dart';
 import '../features/admin/admin_audit_logs_screen.dart';
 import '../features/admin/admin_content_screen.dart';
+import '../features/admin/admin_invoices_screen.dart';
 import '../features/admin/admin_settings_screen.dart';
 import '../features/admin/admin_stores_screen.dart';
 import '../features/admin/admin_users_screen.dart';
@@ -258,6 +260,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/users',
             builder: (context, state) => const AdminUsersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/categories',
+            builder: (context, state) => const AdminCategoriesScreen(),
+          ),
+          GoRoute(
+            path: '/admin/invoices',
+            builder: (context, state) => const AdminInvoicesScreen(),
           ),
           GoRoute(
             path: '/admin/stores',

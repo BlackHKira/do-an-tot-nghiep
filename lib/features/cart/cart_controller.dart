@@ -131,7 +131,8 @@ final cartProvider =
 
 /// So luong trong gio <= tien cho badge tren header.
 final cartCountProvider = Provider<int>((ref) {
-  return ref.watch(cartProvider.notifier).itemCount;
+  final cart = ref.watch(cartProvider);
+  return cart.values.fold(0, (sum, q) => sum + q);
 });
 
 /// Chon hang mua trong gio — luu de qua F5/reload (SharedPreferences ->
@@ -153,6 +154,19 @@ class CartSelectionNotifier extends AsyncNotifier<Set<String>> {
       next.remove(productId);
     } else {
       next.add(productId);
+    }
+    state = AsyncData(next);
+    await _persist(next);
+  }
+
+  /// Chọn hoặc bỏ chọn đồng thời một nhóm cartKey (ví dụ: tất cả biến thể thuộc cùng 1 sản phẩm cha).
+  Future<void> toggleGroup(List<String> keys, {required bool select}) async {
+    final current = state.value ?? <String>{};
+    final next = Set<String>.from(current);
+    if (select) {
+      next.addAll(keys);
+    } else {
+      next.removeAll(keys);
     }
     state = AsyncData(next);
     await _persist(next);
@@ -289,3 +303,92 @@ final quantityProvider =
     NotifierProvider.family<QuantityNotifier, int, String>(
   QuantityNotifier.new,
 );
+
+/// Mô hình Mã giảm giá / Voucher DHHShop để khách hàng chọn trực tiếp bằng ô chọn.
+class ShopVoucher {
+  const ShopVoucher({
+    required this.code,
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.discountAmount,
+    required this.minOrderAmount,
+  });
+
+  final String code;
+  final String title;
+  final String subtitle;
+  final String badge;
+  final num discountAmount;
+  final num minOrderAmount;
+
+  bool isEligible(num subtotal) => subtotal > 0 && subtotal >= minOrderAmount;
+
+  num remainingToUnlock(num subtotal) =>
+      subtotal >= minOrderAmount ? 0 : (minOrderAmount - subtotal);
+
+  num calculateDiscount(num subtotal) {
+    if (!isEligible(subtotal)) return 0;
+    return discountAmount > subtotal ? subtotal : discountAmount;
+  }
+}
+
+const List<ShopVoucher> kAvailableShopVouchers = [
+  ShopVoucher(
+    code: 'DHHFLASH2026',
+    title: 'Giảm 100.000₫',
+    subtitle: 'Áp dụng cho mọi đơn hàng linh kiện & thiết bị',
+    badge: 'Flash Sale',
+    discountAmount: 100000,
+    minOrderAmount: 0,
+  ),
+  ShopVoucher(
+    code: 'DHHTECH250K',
+    title: 'Giảm 250.000₫',
+    subtitle: 'Đơn hàng tối thiểu từ 10.000.000₫',
+    badge: 'Đơn từ 10Tr',
+    discountAmount: 250000,
+    minOrderAmount: 10000000,
+  ),
+  ShopVoucher(
+    code: 'DHHPRO500K',
+    title: 'Giảm 500.000₫',
+    subtitle: 'Đơn hàng tối thiểu từ 25.000.000₫',
+    badge: 'Đơn từ 25Tr',
+    discountAmount: 500000,
+    minOrderAmount: 25000000,
+  ),
+  ShopVoucher(
+    code: 'DHHVIP1TR',
+    title: 'Giảm 1.000.000₫',
+    subtitle: 'Đơn hàng tối thiểu từ 50.000.000₫',
+    badge: 'Siêu ưu đãi',
+    discountAmount: 1000000,
+    minOrderAmount: 50000000,
+  ),
+];
+
+ShopVoucher? findShopVoucherByCode(String? code) {
+  if (code == null || code.isEmpty) return null;
+  for (final v in kAvailableShopVouchers) {
+    if (v.code == code) return v;
+  }
+  return null;
+}
+
+class SelectedVoucherNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'DHHFLASH2026';
+
+  void select(String? code) => state = code;
+
+  void toggle(String code) {
+    state = (state == code) ? null : code;
+  }
+}
+
+final selectedVoucherCodeProvider =
+    NotifierProvider<SelectedVoucherNotifier, String?>(
+  SelectedVoucherNotifier.new,
+);
+

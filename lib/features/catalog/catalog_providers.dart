@@ -26,9 +26,16 @@ final allCatalogProductsProvider = FutureProvider<List<Product>>((ref) {
   return ref.watch(catalogRepositoryProvider).fetchAllProducts();
 });
 
-/// Danh mục sản phẩm (11 danh mục lớn theo đặc tả).
+/// Danh mục sản phẩm (bao gồm cả danh mục đang tạm ẩn cho Seller/Admin).
 final categoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(catalogRepositoryProvider).categoriesStream();
+});
+
+/// Danh mục đang bật hiển thị trên storefront (lọc `isActive == true`).
+final activeCategoriesProvider = Provider<AsyncValue<List<Category>>>((ref) {
+  return ref
+      .watch(categoriesProvider)
+      .whenData((list) => list.where((c) => c.isActive).toList());
 });
 
 /// Toàn bộ tồn kho realtime — một listener cho mọi sản phẩm đang hiện.

@@ -15,6 +15,7 @@
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1033,7 +1034,9 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
 
     if (raw == null || raw.trim().isEmpty) return placeholder;
 
-    final trimmed = raw.trim();
+    final trimmed = Base64ImageCache.normalizeImageInput(raw);
+    if (trimmed.isEmpty) return placeholder;
+
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
@@ -1042,6 +1045,20 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           height: size,
           child: Image.network(
             trimmed,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => placeholder,
+          ),
+        ),
+      );
+    }
+    if (trimmed.startsWith('assets/') || trimmed.startsWith('/assets/')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Image.network(
+            trimmed.startsWith('/') ? trimmed.substring(1) : trimmed,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => placeholder,
           ),
@@ -1307,90 +1324,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
   // ═══════════════════════════════════════════════════════════════════════════
 
   void _openQuickStockDialog(BuildContext context, WidgetRef ref, SellerStockItem item) {
-    final qtyController = TextEditingController(text: '10');
-    final reasonController = TextEditingController(text: 'Nhập thêm hàng');
-    bool isAdding = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          return AlertDialog(
-            title: Text('Điều chỉnh kho: ${item.productName}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Nhập thêm kho (+)'),
-                      selected: isAdding,
-                      onSelected: (val) => setState(() => isAdding = true),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Xuất/Hao hụt (-)'),
-                      selected: !isAdding,
-                      onSelected: (val) => setState(() => isAdding = false),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: qtyController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Số lượng ${isAdding ? "nhập" : "giảm"}',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reasonController,
-                  decoration: const InputDecoration(
-                    labelText: 'Lý do thay đổi tồn kho',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
-              ElevatedButton(
-                onPressed: () async {
-                  final qty = int.tryParse(qtyController.text.trim()) ?? 0;
-                  if (qty <= 0) return;
-                  final delta = isAdding ? qty : -qty;
-                  final staffUid = ref.read(firebaseAuthProvider).currentUser?.uid ?? 'seller';
-
-                  try {
-                    await ref.read(sellerRepositoryProvider).adjustStock(
-                          productId: item.productId,
-                          deltaQuantity: delta,
-                          reason: reasonController.text.trim(),
-                          staffUid: staffUid,
-                        );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Đã cập nhật tồn kho thành công!'), backgroundColor: Color(0xFF16A34A)),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
-                      );
-                    }
-                  }
-                },
-                child: const Text('Lưu thay đổi'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    showSellerQuickStockDialog(context, ref, item);
   }
 
   Future<void> _toggleAvailability(
@@ -1574,7 +1508,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
   void _openProductDetailDialog(BuildContext context, SellerStockItem item, int soldCount) {
     showDialog(
       context: context,
-      builder: (ctx) => _ProductDetailDialog(item: item, soldCount: soldCount),
+      builder: (ctx) => SellerProductDetailDialog(item: item, soldCount: soldCount),
     );
   }
 
@@ -1582,7 +1516,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => _ProductFormDialog(item: item),
+      builder: (ctx) => SellerProductFormDialog(item: item),
     );
   }
 
@@ -1594,12 +1528,109 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
   }
 }
 
+/// Modal điều chỉnh tồn kho nhanh — dùng chung giữa Quản lý Sản phẩm và Quản lý Danh mục.
+void showSellerQuickStockDialog(
+  BuildContext context,
+  WidgetRef ref,
+  SellerStockItem item,
+) {
+  final qtyController = TextEditingController(text: '10');
+  final reasonController = TextEditingController(text: 'Nhập thêm hàng');
+  bool isAdding = true;
+
+  showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        return AlertDialog(
+          title: Text('Điều chỉnh kho: ${item.productName}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Nhập thêm kho (+)'),
+                    selected: isAdding,
+                    onSelected: (val) => setState(() => isAdding = true),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Xuất/Hao hụt (-)'),
+                    selected: !isAdding,
+                    onSelected: (val) => setState(() => isAdding = false),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: qtyController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Số lượng ${isAdding ? "nhập" : "giảm"}',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'Lý do thay đổi tồn kho',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+            ElevatedButton(
+              onPressed: () async {
+                final qty = int.tryParse(qtyController.text.trim()) ?? 0;
+                if (qty <= 0) return;
+                final delta = isAdding ? qty : -qty;
+                final staffUid =
+                    ref.read(authStateProvider).value?.uid ?? 'seller';
+
+                try {
+                  await ref.read(sellerRepositoryProvider).adjustStock(
+                        productId: item.productId,
+                        deltaQuantity: delta,
+                        reason: reasonController.text.trim(),
+                        staffUid: staffUid,
+                      );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Đã cập nhật tồn kho thành công!'),
+                        backgroundColor: Color(0xFF16A34A),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                }
+              },
+              child: const Text('Lưu thay đổi'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // MODAL CHI TIẾT SẢN PHẨM CHỈ ĐỌC (Mục 5 - View Icon 👁️)
 // ═══════════════════════════════════════════════════════════════════════════
 
-class _ProductDetailDialog extends ConsumerStatefulWidget {
-  const _ProductDetailDialog({
+class SellerProductDetailDialog extends ConsumerStatefulWidget {
+  const SellerProductDetailDialog({
+    super.key,
     required this.item,
     required this.soldCount,
   });
@@ -1608,10 +1639,12 @@ class _ProductDetailDialog extends ConsumerStatefulWidget {
   final int soldCount;
 
   @override
-  ConsumerState<_ProductDetailDialog> createState() => _ProductDetailDialogState();
+  ConsumerState<SellerProductDetailDialog> createState() =>
+      _SellerProductDetailDialogState();
 }
 
-class _ProductDetailDialogState extends ConsumerState<_ProductDetailDialog> {
+class _SellerProductDetailDialogState
+    extends ConsumerState<SellerProductDetailDialog> {
   int _selectedImageIndex = 0;
 
   @override
@@ -1948,7 +1981,7 @@ class _ProductDetailDialogState extends ConsumerState<_ProductDetailDialog> {
                       showDialog(
                         context: context,
                         barrierDismissible: false,
-                        builder: (ctx) => _ProductFormDialog(item: item),
+                        builder: (ctx) => SellerProductFormDialog(item: item),
                       );
                     },
                   ),
@@ -1995,9 +2028,16 @@ class _ProductDetailDialogState extends ConsumerState<_ProductDetailDialog> {
   }
 
   Widget _buildLargeImage(String raw) {
-    final trimmed = raw.trim();
+    final trimmed = Base64ImageCache.normalizeImageInput(raw);
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return Image.network(trimmed, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image));
+    }
+    if (trimmed.startsWith('assets/') || trimmed.startsWith('/assets/')) {
+      return Image.network(
+        trimmed.startsWith('/') ? trimmed.substring(1) : trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image),
+      );
     }
     final bytes = _safeBase64Decode(trimmed);
     if (bytes != null && bytes.isNotEmpty) {
@@ -2072,16 +2112,24 @@ class _OptionGroupData {
   }
 }
 
-class _ProductFormDialog extends ConsumerStatefulWidget {
-  const _ProductFormDialog({this.item});
+class SellerProductFormDialog extends ConsumerStatefulWidget {
+  const SellerProductFormDialog({
+    super.key,
+    this.item,
+    this.initialCategoryId,
+  });
 
   final SellerStockItem? item;
+  final String? initialCategoryId;
 
   @override
-  ConsumerState<_ProductFormDialog> createState() => _ProductFormDialogState();
+  ConsumerState<SellerProductFormDialog> createState() =>
+      _SellerProductFormDialogState();
 }
 
-class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with SingleTickerProviderStateMixin {
+class _SellerProductFormDialogState
+    extends ConsumerState<SellerProductFormDialog>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late final TabController _tabController;
 
@@ -2122,7 +2170,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
     );
     _stockController = TextEditingController(text: p != null ? p.stockOnHand.toString() : '10');
     _descController = TextEditingController();
-    _selectedCategory = p?.categoryId;
+    _selectedCategory = p?.categoryId ?? widget.initialCategoryId;
     _isAvailable = p?.isAvailable ?? true;
 
     if (p != null) {
@@ -2232,9 +2280,56 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
     );
   }
 
-  void _addImageToAlbum() {
-    final text = _newImageInputController.text.trim();
+  Future<void> _addImageToAlbum() async {
+    final rawText = _newImageInputController.text;
+    final text = Base64ImageCache.normalizeImageInput(rawText);
     if (text.isEmpty) return;
+
+    final isUrl = text.startsWith('http://') ||
+        text.startsWith('https://') ||
+        text.startsWith('assets/') ||
+        text.startsWith('/assets/');
+
+    if (!isUrl) {
+      final diagError = Base64ImageCache.diagnoseBase64Error(text);
+      final decoded = diagError == null ? Base64ImageCache.decode(text) : null;
+      if (diagError != null || decoded == null || decoded.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              diagError ??
+                  '⚠️ Chuỗi ảnh không hợp lệ! Vui lòng dán đúng URL (https://...) hoặc bấm nút "Tải ảnh từ máy".',
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+        return;
+      }
+
+      // Kiểm tra thực tế qua engine giải mã ảnh của trình duyệt / Skia
+      try {
+        final codec = await ui.instantiateImageCodec(decoded);
+        final frame = await codec.getNextFrame();
+        frame.image.dispose();
+        codec.dispose();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '⚠️ Trình duyệt không giải mã được dữ liệu Base64 này (ảnh bị lỗi hoặc bị cắt cụt). Hãy dùng nút "Tải ảnh từ máy" để đảm bảo 100% hiển thị.',
+            ),
+            backgroundColor: Color(0xFFDC2626),
+            duration: Duration(seconds: 5),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
     if (_albumImages.contains(text)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ảnh này đã có trong album!')),
@@ -2246,6 +2341,28 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
       _newImageInputController.clear();
       _isDirty = true;
     });
+  }
+
+  Future<void> _pickImageFromComputer() async {
+    final dataUrl = await pickImageFileAsDataUrl();
+    if (dataUrl == null || dataUrl.isEmpty || !mounted) return;
+    if (_albumImages.contains(dataUrl)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ảnh này đã có trong album!')),
+      );
+      return;
+    }
+    setState(() {
+      _albumImages.add(dataUrl);
+      _isDirty = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Đã tải ảnh từ máy tính vào album sản phẩm!'),
+        backgroundColor: Color(0xFF16A34A),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   void _handleCancel() {
@@ -2492,8 +2609,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
                                 Expanded(
                                   child: TextField(
                                     controller: _newImageInputController,
+                                    onSubmitted: (_) => _addImageToAlbum(),
                                     decoration: const InputDecoration(
-                                      labelText: 'Dán đường dẫn ảnh URL hoặc chuỗi Base64',
+                                      labelText: 'Dán đường dẫn ảnh URL (https://...) hoặc chuỗi Base64',
                                       border: OutlineInputBorder(),
                                       isDense: true,
                                     ),
@@ -2509,6 +2627,17 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
                                   onPressed: _addImageToAlbum,
                                   icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
                                   label: const Text('Thêm ảnh'),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF0F172A),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                  ),
+                                  onPressed: _pickImageFromComputer,
+                                  icon: const Icon(Icons.upload_file_rounded, size: 18, color: AppColors.brand600),
+                                  label: const Text('Tải ảnh từ máy', style: TextStyle(fontWeight: FontWeight.w600)),
                                 ),
                               ],
                             ),
@@ -2532,61 +2661,84 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
                                 runSpacing: 10,
                                 children: List.generate(_albumImages.length, (idx) {
                                   final isMain = idx == 0;
-                                  return Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      Container(
-                                        width: 80,
-                                        height: 80,
-                                        decoration: BoxDecoration(
+                                  return Tooltip(
+                                    message: isMain
+                                        ? 'Đây đang là Ảnh bìa chính của sản phẩm'
+                                        : 'Bấm vào ảnh để đặt làm Ảnh bìa chính',
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        InkWell(
+                                          onTap: isMain
+                                              ? null
+                                              : () {
+                                                  setState(() {
+                                                    final picked = _albumImages.removeAt(idx);
+                                                    _albumImages.insert(0, picked);
+                                                    _isDirty = true;
+                                                  });
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text('Đã đặt làm Ảnh bìa chính!'),
+                                                      duration: Duration(seconds: 1),
+                                                    ),
+                                                  );
+                                                },
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: isMain ? AppColors.brand600 : const Color(0xFFCBD5E1),
-                                            width: isMain ? 2 : 1,
+                                          child: Container(
+                                            width: 80,
+                                            height: 80,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: isMain ? AppColors.brand600 : const Color(0xFFCBD5E1),
+                                                width: isMain ? 2 : 1,
+                                              ),
+                                            ),
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(7),
+                                              child: _buildSmallImage(_albumImages[idx]),
+                                            ),
                                           ),
                                         ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(7),
-                                          child: _buildSmallImage(_albumImages[idx]),
-                                        ),
-                                      ),
-                                      if (isMain)
+                                        if (isMain)
+                                          Positioned(
+                                            bottom: 0,
+                                            left: 0,
+                                            right: 0,
+                                            child: Container(
+                                              color: AppColors.brand600,
+                                              padding: const EdgeInsets.symmetric(vertical: 2),
+                                              child: const Text(
+                                                'Ảnh bìa',
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                                              ),
+                                            ),
+                                          ),
+                                        // Nút xoá ảnh
                                         Positioned(
-                                          bottom: 0,
-                                          left: 0,
-                                          right: 0,
-                                          child: Container(
-                                            color: AppColors.brand600,
-                                            padding: const EdgeInsets.symmetric(vertical: 2),
-                                            child: const Text(
-                                              'Ảnh bìa',
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                                          top: -6,
+                                          right: -6,
+                                          child: InkWell(
+                                            onTap: () {
+                                              setState(() {
+                                                _albumImages.removeAt(idx);
+                                                _isDirty = true;
+                                              });
+                                            },
+                                            child: Container(
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              padding: const EdgeInsets.all(3),
+                                              child: const Icon(Icons.close, size: 12, color: Colors.white),
                                             ),
                                           ),
                                         ),
-                                      // Nút xoá ảnh
-                                      Positioned(
-                                        top: -6,
-                                        right: -6,
-                                        child: InkWell(
-                                          onTap: () {
-                                            setState(() {
-                                              _albumImages.removeAt(idx);
-                                              _isDirty = true;
-                                            });
-                                          },
-                                          child: Container(
-                                            decoration: const BoxDecoration(
-                                              color: Colors.red,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            padding: const EdgeInsets.all(3),
-                                            child: const Icon(Icons.close, size: 12, color: Colors.white),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   );
                                 }),
                               ),
@@ -2811,13 +2963,34 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> with Sin
   }
 
   Widget _buildSmallImage(String raw) {
-    final trimmed = raw.trim();
+    final trimmed = Base64ImageCache.normalizeImageInput(raw);
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return Image.network(trimmed, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 20));
+      return Image.network(
+        trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Tooltip(
+          message: 'Không tải được ảnh từ URL này (có thể link không phải file ảnh trực tiếp hoặc bị chặn CORS). Hãy dùng nút "Tải ảnh từ máy" để chuyển sang Base64 ổn định 100%.',
+          child: Icon(Icons.broken_image, size: 22, color: Color(0xFFDC2626)),
+        ),
+      );
+    }
+    if (trimmed.startsWith('assets/') || trimmed.startsWith('/assets/')) {
+      return Image.network(
+        trimmed.startsWith('/') ? trimmed.substring(1) : trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 20),
+      );
     }
     final bytes = _safeBase64Decode(trimmed);
     if (bytes != null && bytes.isNotEmpty) {
-      return Image.memory(bytes, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 20));
+      return Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Tooltip(
+          message: 'Dữ liệu Base64 bị cắt cụt hoặc không đúng định dạng ảnh (PNG/JPG/WebP).',
+          child: Icon(Icons.broken_image, size: 22, color: Color(0xFFDC2626)),
+        ),
+      );
     }
     return const Icon(Icons.broken_image, size: 20);
   }

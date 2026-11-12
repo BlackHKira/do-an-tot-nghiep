@@ -3,7 +3,6 @@
 // - Quyền 6: Quản lý cấu hình hệ thống (settings/store) và xem log/audit log (audit_logs)
 // Mọi thao tác cấu hình đều ghi nhận vào audit_logs.
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -199,7 +198,7 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
           _phoneCtrl.text = s.phone.isNotEmpty ? s.phone : '0987654321';
           _addressCtrl.text = s.address.isNotEmpty ? s.address : '123 Đường Cầu Giấy, Hà Nội';
           _hoursCtrl.text = s.openingHours.isNotEmpty ? s.openingHours : '08:00 - 21:30';
-          _feeCtrl.text = s.deliveryFeeFlat > 0 ? s.deliveryFeeFlat.toInt().toString() : '25000';
+          _feeCtrl.text = s.deliveryFeeFlat > 0 ? formatThousands(s.deliveryFeeFlat) : '25.000';
           _bankBinCtrl.text = s.bankBin.isNotEmpty ? s.bankBin : '970422'; // MBBank default
           _bankNoCtrl.text = s.bankAccountNo.isNotEmpty ? s.bankAccountNo : '0987654321';
           _bankNameCtrl.text = s.bankAccountName.isNotEmpty ? s.bankAccountName : 'DHH SHOP CO LTD';
@@ -316,6 +315,9 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
                       child: TextField(
                         controller: _feeCtrl,
                         keyboardType: TextInputType.number,
+                        inputFormatters: const [
+                          ThousandsSeparatorInputFormatter(allowNegative: false),
+                        ],
                         decoration: const InputDecoration(labelText: 'Phí giao chuẩn (₫) *', border: OutlineInputBorder()),
                       ),
                     ),
@@ -363,6 +365,9 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
                       child: TextField(
                         controller: _feeCtrl,
                         keyboardType: TextInputType.number,
+                        inputFormatters: const [
+                          ThousandsSeparatorInputFormatter(allowNegative: false),
+                        ],
                         decoration: const InputDecoration(labelText: 'Phí giao hàng chuẩn (VNĐ) *', border: OutlineInputBorder()),
                       ),
                     ),
@@ -489,12 +494,11 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
   }
 
   Future<void> _saveSettings() async {
-    final fee = num.tryParse(_feeCtrl.text.trim()) ?? 25000;
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
+    final fee = num.tryParse(_feeCtrl.text.trim().replaceAll('.', '')) ?? 25000;
 
     try {
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
       await ref.read(adminRepositoryProvider).updateStoreSettings(
             name: _nameCtrl.text,
             phone: _phoneCtrl.text,
@@ -535,7 +539,7 @@ class _DeliveryZonesManagerSection extends ConsumerStatefulWidget {
 class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesManagerSection> {
   final _cityCtrl = TextEditingController(text: 'Hà Nội');
   final _districtCtrl = TextEditingController();
-  final _feeCtrl = TextEditingController(text: '25000');
+  final _feeCtrl = TextEditingController(text: '25.000');
   String? _editingZoneId;
   bool _isSaving = false;
 
@@ -552,7 +556,7 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
       _editingZoneId = z.id;
       _cityCtrl.text = z.city;
       _districtCtrl.text = z.district;
-      _feeCtrl.text = z.fee.toInt().toString();
+      _feeCtrl.text = formatThousands(z.fee);
     });
   }
 
@@ -561,7 +565,7 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
       _editingZoneId = null;
       _cityCtrl.text = 'Hà Nội';
       _districtCtrl.clear();
-      _feeCtrl.text = '25000';
+      _feeCtrl.text = '25.000';
     });
   }
 
@@ -573,9 +577,8 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
 
     setState(() => _isSaving = true);
     try {
-      final currentAdmin = FirebaseAuth.instance.currentUser;
-      final adminUid = currentAdmin?.uid ?? 'admin';
-      final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
 
       await ref.read(adminRepositoryProvider).saveDeliveryZone(
             zoneId: _editingZoneId,
@@ -607,10 +610,9 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
   }
 
   Future<void> _deleteZone(DeliveryZone z) async {
-    final currentAdmin = FirebaseAuth.instance.currentUser;
-    final adminUid = currentAdmin?.uid ?? 'admin';
-    final adminEmail = currentAdmin?.email ?? 'admin@demo.com';
     try {
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
       await ref.read(adminRepositoryProvider).deleteDeliveryZone(
             zoneId: z.id,
             label: z.label,
@@ -694,6 +696,9 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
                           child: TextField(
                             controller: _feeCtrl,
                             keyboardType: TextInputType.number,
+                            inputFormatters: const [
+                              ThousandsSeparatorInputFormatter(allowNegative: false),
+                            ],
                             decoration: const InputDecoration(
                               labelText: 'Phí giao (₫) *',
                               isDense: true,
@@ -758,6 +763,9 @@ class _DeliveryZonesManagerSectionState extends ConsumerState<_DeliveryZonesMana
                       child: TextField(
                         controller: _feeCtrl,
                         keyboardType: TextInputType.number,
+                        inputFormatters: const [
+                          ThousandsSeparatorInputFormatter(allowNegative: false),
+                        ],
                         decoration: const InputDecoration(
                           labelText: 'Phí giao (VNĐ) *',
                           isDense: true,

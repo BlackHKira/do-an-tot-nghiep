@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/customer_tier.dart';
 import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/image_cache_helper.dart';
@@ -215,6 +216,18 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
           ),
         ),
         data: (allOrders) {
+          // 0. Tính Hạng thành viên (Loyalty Tier) cho từng khách hàng từ danh sách đơn
+          final ordersByUser = <String, List<Order>>{};
+          for (final o in allOrders) {
+            ordersByUser.putIfAbsent(o.userId, () => <Order>[]).add(o);
+          }
+          final userTierMap = ordersByUser.map(
+            (uid, list) => MapEntry(
+              uid,
+              CustomerLoyaltyProgress.fromOrders(list).currentTier,
+            ),
+          );
+
           // 1. Lọc đơn hàng theo các điều kiện đã bấm "Áp dụng"
           final q = _appliedQuery.toLowerCase();
           final normQ = normalizeSearch(_appliedQuery);
@@ -333,8 +346,11 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final order = pagedOrders[index];
+                        final tier =
+                            userTierMap[order.userId] ?? CustomerTier.newbie;
                         return _SellerOrderCard(
                           order: order,
+                          customerTier: tier,
                           currencyFormat: currencyFormat,
                           productImages: productImages,
                           onViewDetail: () => _showOrderDetailDialog(
@@ -930,12 +946,14 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
 class _SellerOrderCard extends ConsumerStatefulWidget {
   const _SellerOrderCard({
     required this.order,
+    required this.customerTier,
     required this.currencyFormat,
     required this.productImages,
     required this.onViewDetail,
   });
 
   final Order order;
+  final CustomerTier customerTier;
   final NumberFormat currencyFormat;
   final Map<String, String?> productImages;
   final VoidCallback onViewDetail;
@@ -1093,6 +1111,43 @@ class _SellerOrderCardState extends ConsumerState<_SellerOrderCard> {
                                 style: const TextStyle(
                                     color: Color(0xFF64748B), fontSize: 13),
                               ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: widget.customerTier.bgColor,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: widget.customerTier.borderColor,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      widget.customerTier.badgeIcon,
+                                      size: 12,
+                                      color: widget.customerTier.color,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      (widget.customerTier ==
+                                                  CustomerTier.vip ||
+                                              widget.customerTier ==
+                                                  CustomerTier.gold)
+                                          ? '${widget.customerTier.label} • Ưu tiên'
+                                          : widget.customerTier.label,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: widget.customerTier.color,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1148,6 +1203,31 @@ class _SellerOrderCardState extends ConsumerState<_SellerOrderCard> {
                                 fontStyle: FontStyle.italic,
                                 color: Color(0xFF475569),
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (order.invoiceInfo?.required == true) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 15,
+                            color: AppColors.brand600,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Xuất VAT: ${order.invoiceInfo!.companyName} (MST: ${order.invoiceInfo!.taxCode})',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.brand600,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -1894,6 +1974,47 @@ class _SellerOrderDetailDialog extends StatelessWidget {
                                 'Ghi chú của khách:',
                                 order.shipping.note,
                                 isItalic: true,
+                              ),
+                            ],
+                            if (order.invoiceInfo?.required == true) ...[
+                              const SizedBox(height: 10),
+                              const Divider(height: 16),
+                              Row(
+                                children: const [
+                                  Icon(
+                                    Icons.receipt_long_outlined,
+                                    size: 16,
+                                    color: AppColors.brand600,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Thông tin hoá đơn GTGT (VAT):',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: AppColors.brand600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              _infoRow('Tên công ty:', order.invoiceInfo!.companyName),
+                              const SizedBox(height: 6),
+                              _infoRow('Mã số thuế:', order.invoiceInfo!.taxCode, isBold: true),
+                              const SizedBox(height: 6),
+                              _infoRow('Địa chỉ công ty:', order.invoiceInfo!.companyAddress),
+                              const SizedBox(height: 6),
+                              _infoRow('Email nhận HĐ:', order.invoiceInfo!.email),
+                              const SizedBox(height: 6),
+                              _infoRow(
+                                'Tình trạng VAT:',
+                                order.invoiceInfo!.issued
+                                    ? 'Đã xuất hoá đơn${order.invoiceInfo!.invoiceNumber.isNotEmpty ? ' (Số: ${order.invoiceInfo!.invoiceNumber})' : ''}'
+                                    : 'Chờ kế toán / Admin xuất hoá đơn',
+                                isBold: true,
+                                valueColor: order.invoiceInfo!.issued
+                                    ? const Color(0xFF15803D)
+                                    : const Color(0xFFD97706),
                               ),
                             ],
                             const SizedBox(height: 6),

@@ -7,3 +7,10 @@ bool triggerBrowserDownload({
 }) {
   return false;
 }
+
+bool triggerUrlDownload({
+  required String url,
+  required String fileName,
+}) {
+  return false;
+}

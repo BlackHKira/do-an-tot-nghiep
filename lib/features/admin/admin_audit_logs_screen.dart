@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/csv_exporter.dart';
 import '../../core/format.dart';
 import '../../models/audit_log_entry.dart';
 import '../../repositories/admin_repository.dart';
@@ -90,6 +91,12 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
               return log.action.startsWith('inventory.') ||
                   log.action.startsWith('stock.');
             }
+            if (_categoryFilter == 'category') {
+              return log.action.startsWith('category.');
+            }
+            if (_categoryFilter == 'order') {
+              return log.action.startsWith('order.');
+            }
 
             return true;
           }).toList();
@@ -111,7 +118,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
             padding: const EdgeInsets.all(24),
             children: [
               // Header
-              _buildHeader(context),
+              _buildHeader(context, filtered),
               const SizedBox(height: 20),
 
               // Thống kê nhanh
@@ -136,40 +143,104 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Future<void> _exportAuditCsv(List<AuditLogEntry> logs) async {
+    final headers = [
+      'ID Log',
+      'Thời gian',
+      'Hành động',
+      'Loại đối tượng',
+      'ID đối tượng',
+      'Người thực hiện',
+      'Chi tiết',
+      'Lý do',
+    ];
+    final rows = logs.map((l) {
+      return [
+        l.id,
+        l.createdAt != null ? formatDateTime(l.createdAt!) : '',
+        l.action,
+        l.targetType,
+        l.targetId,
+        l.actorEmail ?? l.userId,
+        l.details ?? '',
+        l.reason ?? '',
+      ];
+    }).toList();
+    final downloaded = await CsvExporter.exportCsv(
+      filename: 'dhhshop_audit_logs_${DateTime.now().millisecondsSinceEpoch}.csv',
+      headers: headers,
+      rows: rows,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          downloaded
+              ? 'Đã xuất file CSV ${logs.length} dòng nhật ký kiểm toán.'
+              : 'Đã sao chép bảng CSV Audit Logs vào bộ nhớ tạm.',
+        ),
+        backgroundColor: const Color(0xFF10B981),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, List<AuditLogEntry> filteredLogs) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.history_edu_rounded,
-                color: Color(0xFF0F172A),
-                size: 24,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.history_edu_rounded,
+                    color: Color(0xFF0F172A),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Nhật Ký Kiểm Toán (Audit Logs)',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
+            const SizedBox(height: 4),
             const Text(
-              'Nhật Ký Kiểm Toán (Audit Logs)',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
-                letterSpacing: -0.5,
-              ),
+              'Ghi nhận bất biến toàn bộ hành vi nhạy cảm: can thiệp dữ liệu ngoại lệ, phân quyền tài khoản, thay đổi kho, danh mục, hoá đơn VAT và cấu hình.',
+              style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Ghi nhận bất biến toàn bộ hành vi nhạy cảm: can thiệp dữ liệu ngoại lệ, phân quyền tài khoản, thay đổi kho và cấu hình hệ thống.',
-          style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+        ElevatedButton.icon(
+          onPressed:
+              filteredLogs.isEmpty ? null : () => _exportAuditCsv(filteredLogs),
+          icon: const Icon(Icons.file_download_outlined, size: 18),
+          label: const Text(
+            'Xuất CSV Audit Logs',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF0F172A),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
         ),
       ],
     );
@@ -353,6 +424,14 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
               DropdownMenuItem(
                 value: 'inventory',
                 child: Text('📦 Kho hàng & Biến động tồn'),
+              ),
+              DropdownMenuItem(
+                value: 'category',
+                child: Text('🗂️ Danh mục Sản phẩm'),
+              ),
+              DropdownMenuItem(
+                value: 'order',
+                child: Text('🧾 Hoá đơn VAT & Đơn hàng'),
               ),
             ],
             onChanged: (val) {
@@ -599,18 +678,30 @@ class _AuditLogRowItem extends StatelessWidget {
     final isBreakGlass = log.action.startsWith('break_glass.');
     final isUser = log.action.startsWith('user.');
     final isStore = log.action.startsWith('store.');
+    final isCategory = log.action.startsWith('category.');
+    final isOrder = log.action.startsWith('order.');
 
     final badgeColor = isBreakGlass
         ? const Color(0xFFDC2626)
         : (isUser
             ? const Color(0xFF7C3AED)
-            : (isStore ? const Color(0xFF0284C7) : const Color(0xFF059669)));
+            : (isStore
+                ? const Color(0xFF0284C7)
+                : (isCategory
+                    ? const Color(0xFFD97706)
+                    : (isOrder
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFF059669)))));
 
     final icon = isBreakGlass
         ? Icons.gavel_rounded
         : (isUser
             ? Icons.person_rounded
-            : (isStore ? Icons.store_rounded : Icons.tune_rounded));
+            : (isStore
+                ? Icons.store_rounded
+                : (isCategory
+                    ? Icons.category_rounded
+                    : (isOrder ? Icons.receipt_long_rounded : Icons.tune_rounded))));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),

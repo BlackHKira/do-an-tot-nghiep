@@ -353,9 +353,23 @@ class SellerShell extends ConsumerWidget {
                 ),
                 _SidebarNavItem(
                   icon: Icons.manage_accounts_rounded,
-                  label: 'Người dùng & Role',
+                  label: 'Người dùng & Hồ sơ 360°',
                   isActive: currentPath.startsWith('/admin/users'),
                   onTap: () => context.go('/admin/users'),
+                ),
+                const SizedBox(height: 6),
+                _SidebarNavItem(
+                  icon: Icons.category_rounded,
+                  label: 'Danh mục Sản phẩm',
+                  isActive: currentPath.startsWith('/admin/categories'),
+                  onTap: () => context.go('/admin/categories'),
+                ),
+                const SizedBox(height: 6),
+                _SidebarNavItem(
+                  icon: Icons.receipt_long_rounded,
+                  label: 'Hoá đơn VAT & Kế toán',
+                  isActive: currentPath.startsWith('/admin/invoices'),
+                  onTap: () => context.go('/admin/invoices'),
                 ),
                 const SizedBox(height: 6),
                 _SidebarNavItem(

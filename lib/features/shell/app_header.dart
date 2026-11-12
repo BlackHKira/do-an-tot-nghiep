@@ -30,7 +30,7 @@ class WebHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesProvider).value ?? [];
+    final categories = ref.watch(activeCategoriesProvider).value ?? [];
 
     return Container(
       color: Colors.white,
@@ -139,7 +139,8 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categories =
+        ref.watch(activeCategoriesProvider).value ?? const <Category>[];
 
     // Danh mục đang chọn có thể không còn trong kho mới (đổi danh mục chẳng
     // hạn) — lỡ thì `value` không khớp item nào và DropdownButton ném assert.

@@ -4,7 +4,6 @@
 // - Quản lý nội dung trang giới thiệu & danh sách cam kết DHHShop
 // Mọi thao tác đều được ghi nhận vào nhật ký kiểm toán audit_logs.
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -189,12 +188,11 @@ class _CareersManagementSectionState
       builder: (dialogContext) => _CareerFormDialog(
         existing: existing,
         onSave: (title, pay, description, requirements, status) async {
-          final currentUser = FirebaseAuth.instance.currentUser;
-          final adminUid = currentUser?.uid ?? 'unknown_admin';
-          final adminEmail = currentUser?.email ?? 'admin@dhhshop.vn';
           final repo = ref.read(adminRepositoryProvider);
 
           try {
+            final (adminUid, adminEmail) =
+                await AdminRepository.readAdminActorFromRef(ref);
             if (existing == null) {
               await repo.createCareer(
                 title: title,
@@ -276,11 +274,10 @@ class _CareersManagementSectionState
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final currentUser = FirebaseAuth.instance.currentUser;
-              final adminUid = currentUser?.uid ?? 'unknown_admin';
-              final adminEmail = currentUser?.email ?? 'admin@dhhshop.vn';
 
               try {
+                final (adminUid, adminEmail) =
+                    await AdminRepository.readAdminActorFromRef(ref);
                 await ref.read(adminRepositoryProvider).deleteCareer(
                       careerId: career.id,
                       title: career.title,
@@ -320,11 +317,9 @@ class _CareersManagementSectionState
     final toggled = item.toggle();
     reqs[index] = toggled.toRawString();
 
-    final currentUser = FirebaseAuth.instance.currentUser;
-    final adminUid = currentUser?.uid ?? 'unknown_admin';
-    final adminEmail = currentUser?.email ?? 'admin@dhhshop.vn';
-
     try {
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
       await ref.read(adminRepositoryProvider).updateCareer(
             careerId: career.id,
             title: career.title,
@@ -505,13 +500,10 @@ class _CareersManagementSectionState
                     onToggleRequirement: (idx) =>
                         _toggleRequirement(career, idx),
                     onToggleStatus: (nextStatus) async {
-                      final currentUser = FirebaseAuth.instance.currentUser;
-                      final adminUid = currentUser?.uid ?? 'unknown_admin';
-                      final adminEmail =
-                          currentUser?.email ?? 'admin@dhhshop.vn';
-
                       final messenger = ScaffoldMessenger.of(context);
                       try {
+                        final (adminUid, adminEmail) =
+                            await AdminRepository.readAdminActorFromRef(ref);
                         await ref
                             .read(adminRepositoryProvider)
                             .toggleCareerStatus(
@@ -1555,9 +1547,8 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
 
     setState(() => _saving = true);
     try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      final adminUid = currentUser?.uid ?? 'unknown_admin';
-      final adminEmail = currentUser?.email ?? 'admin@dhhshop.vn';
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
 
       await ref.read(adminRepositoryProvider).updateStoreSettings(
             name: _nameCtrl.text.trim(),
