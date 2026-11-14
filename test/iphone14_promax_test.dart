@@ -20,7 +20,6 @@ import 'package:do_an_tot_nghiem/models/catalog_item.dart';
 import 'package:do_an_tot_nghiem/models/category.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
-import 'package:do_an_tot_nghiem/models/store_settings.dart';
 import 'package:do_an_tot_nghiem/models/user_profile.dart';
 
 const _kIPhone14ProMax = Size(430, 932);
