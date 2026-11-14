@@ -1,10 +1,5 @@
 // lib/features/shell/app_header.dart
-// Header storefront — prototype §3.1 / §12.5.
-// Web: topbar (web_top_bar.dart) + header trắng (logo · dropdown danh mục ·
-// ô tìm kiếm + nút kính lúp · hotline · giỏ kèm badge) + hàng 11 danh mục.
-// Mobile: header nền xanh đậm có 3 gạch · logo · đăng nhập · giỏ.
-//
-// Số tài khoản ngân hàng không hiện ở đây (xem web_top_bar.dart).
+// Header storefront — prototype §3.1 / §12.5 (WebHeader, WebCategoryNav, MobileAppHeader).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,12 +10,6 @@ import '../../core/theme.dart';
 import '../../features/cart/cart_controller.dart';
 import '../../features/catalog/catalog_providers.dart';
 import '../../models/category.dart';
-
-const _brand600 = Color(0xFF1D4ED8);
-const _brand700 = Color(0xFF1E40AF);
-const _ink1 = Color(0xFF0F172A);
-const _line = Color(0xFFE2E8F0);
-const _line2 = Color(0xFFCBD5E1);
 
 /// Số điện thoại hotline (prototype §3.1: 088.697.6868 ở header).
 const storeHotline = '088.697.6868';
@@ -38,7 +27,6 @@ class WebHeader extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Logo · tìm kiếm · hotline · giỏ.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -50,18 +38,18 @@ class WebHeader extends ConsumerWidget {
                 child: GestureDetector(
                   onTap: () => context.go('/'),
                   child: RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
+                    text: const TextSpan(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        color: _ink1,
+                        color: AppColors.ink1,
                         letterSpacing: -0.6,
                       ),
-                      children: const [
+                      children: [
                         TextSpan(text: 'DHH'),
                         TextSpan(
                           text: 'Shop',
-                          style: TextStyle(color: _brand600),
+                          style: TextStyle(color: AppColors.brand600),
                         ),
                       ],
                     ),
@@ -81,11 +69,6 @@ class WebHeader extends ConsumerWidget {
   }
 }
 
-/// Ô tìm kiếm gồm 3 khối nối liền: dropdown danh mục + input + nút kính lúp.
-///
-/// Dropdown lấy danh sách thật từ `categoriesProvider` — trước đó chỉ có một
-/// item "Tất cả danh mục" nên không lọc được. Chọn xong bấm kính lúp thì
-/// `_submit()` ghép `cat` vào URL của `/category`.
 class _SearchBar extends ConsumerStatefulWidget {
   const _SearchBar();
 
@@ -95,8 +78,6 @@ class _SearchBar extends ConsumerStatefulWidget {
 
 class _SearchBarState extends ConsumerState<_SearchBar> {
   final _controller = TextEditingController();
-
-  /// `null` = chưa chọn (xem tất cả). Rỗng = chọn "Tất cả danh mục".
   String? _categoryId;
 
   @override
@@ -107,25 +88,17 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
       if (uri.path == '/category') {
         final q = uri.queryParameters['q'] ?? '';
         final cat = uri.queryParameters['cat'];
-        if (_controller.text != q) {
-          _controller.text = q;
-        }
-        if (_categoryId != cat) {
-          _categoryId = cat;
-        }
+        if (_controller.text != q) _controller.text = q;
+        if (_categoryId != cat) _categoryId = cat;
       }
-    } catch (_) {
-      // Khi chạy test không dùng GoRouter (vd MaterialApp(home: CustomerShell(...)))
-    }
+    } catch (_) {}
   }
 
   void _submit(String? categoryId) {
     final query = _controller.text.trim();
     final params = <String, String>{};
     if (query.isNotEmpty) params['q'] = query;
-    if (categoryId != null && categoryId.isNotEmpty) {
-      params['cat'] = categoryId;
-    }
+    if (categoryId != null && categoryId.isNotEmpty) params['cat'] = categoryId;
     try {
       context.go('/category?${Uri(queryParameters: params).query}');
     } catch (_) {}
@@ -137,36 +110,43 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
     super.dispose();
   }
 
+  OutlineInputBorder _searchInputBorder([Color color = AppColors.line2]) =>
+      OutlineInputBorder(
+        borderRadius: const BorderRadius.only(
+          topRight: Radius.zero,
+          bottomRight: Radius.zero,
+        ),
+        borderSide: BorderSide(color: color, width: 1.5),
+      );
+
   @override
   Widget build(BuildContext context) {
     final categories =
         ref.watch(activeCategoriesProvider).value ?? const <Category>[];
-
-    // Danh mục đang chọn có thể không còn trong kho mới (đổi danh mục chẳng
-    // hạn) — lỡ thì `value` không khớp item nào và DropdownButton ném assert.
-    // Rút về `''` nghĩa là xem tất cả, cũng khớp với dữ liệu đang có.
     final selected = _categoryId != null &&
             _categoryId!.isNotEmpty &&
             categories.any((c) => c.id == _categoryId)
         ? _categoryId!
         : '';
 
+    const inputTextStyle = TextStyle(
+      fontSize: 14,
+      color: AppColors.ink1,
+      fontWeight: FontWeight.w600,
+    );
+    const borderSide = BorderSide(color: AppColors.line2, width: 1.5);
+
     return SizedBox(
       width: 560,
       child: Row(
         children: [
-          // Dropdown "Tất cả danh mục"
           Container(
             width: 168,
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(
-                top: BorderSide(color: _line2, width: 1.5),
-                bottom: BorderSide(color: _line2, width: 1.5),
-                left: BorderSide(color: _line2, width: 1.5),
-              ),
+              border: Border(top: borderSide, bottom: borderSide, left: borderSide),
               borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
             ),
             child: DropdownButtonHideUnderline(
@@ -174,43 +154,26 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                 isExpanded: true,
                 isDense: true,
                 value: selected,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF0F172A),
-                  fontWeight: FontWeight.w600,
-                ),
-                hint: const Text('Tất cả danh mục',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF0F172A),
-                      fontWeight: FontWeight.w600,
-                    )),
+                style: inputTextStyle,
+                hint: const Text('Tất cả danh mục', style: inputTextStyle),
                 items: [
                   const DropdownMenuItem(
                     value: '',
-                    child: Text('Tất cả danh mục',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF0F172A),
-                          fontWeight: FontWeight.w600,
-                        )),
+                    child: Text('Tất cả danh mục', style: inputTextStyle),
                   ),
                   for (final category in categories)
                     DropdownMenuItem(
                       value: category.id,
                       child: Text(
                         category.name,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF0F172A),
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: inputTextStyle,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                 ],
                 onChanged: (value) {
-                  final newCat = (value != null && value.isNotEmpty) ? value : null;
+                  final newCat =
+                      (value != null && value.isNotEmpty) ? value : null;
                   setState(() => _categoryId = newCat);
                   try {
                     if (GoRouterState.of(context).matchedLocation == '/category') {
@@ -221,7 +184,6 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
               ),
             ),
           ),
-          // Ô nhập từ khoá
           Expanded(
             child: SizedBox(
               height: 44,
@@ -231,51 +193,28 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
                   controller: _controller,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _submit(selected.isEmpty ? null : selected),
-                  cursorColor: _brand700,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF0F172A),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: const InputDecoration(
+                  cursorColor: AppColors.brand700,
+                  style: inputTextStyle,
+                  decoration: InputDecoration(
                     hintText: 'Tìm kiếm sản phẩm...',
-                    hintStyle: TextStyle(
+                    hintStyle: const TextStyle(
                       fontSize: 14,
-                      color: Color(0xFF64748B),
+                      color: AppColors.ink3,
                       fontWeight: FontWeight.normal,
                     ),
                     filled: true,
                     fillColor: Colors.white,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 13),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.only(
-                        topRight: Radius.zero,
-                        bottomRight: Radius.zero,
-                      ),
-                      borderSide: BorderSide(color: _line2, width: 1.5),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.only(
-                        topRight: Radius.zero,
-                        bottomRight: Radius.zero,
-                      ),
-                      borderSide: BorderSide(color: _line2, width: 1.5),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.only(
-                        topRight: Radius.zero,
-                        bottomRight: Radius.zero,
-                      ),
-                      borderSide: BorderSide(color: _brand700, width: 1.5),
-                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 13),
+                    border: _searchInputBorder(),
+                    enabledBorder: _searchInputBorder(),
+                    focusedBorder: _searchInputBorder(AppColors.brand700),
                   ),
                 ),
               ),
             ),
           ),
-          // Nút kính lúp — màu #1e40af theo prototype
           Material(
-            color: _brand700,
+            color: AppColors.brand700,
             borderRadius:
                 const BorderRadius.horizontal(right: Radius.circular(9)),
             child: InkWell(
@@ -308,11 +247,9 @@ class _HotlineBlock extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: _line2, width: 1.5),
+            border: Border.all(color: AppColors.line2, width: 1.5),
           ),
-          child: const Center(
-            child: Text('📞', style: TextStyle(fontSize: 15)),
-          ),
+          child: const Center(child: Text('📞', style: TextStyle(fontSize: 15))),
         ),
         const SizedBox(width: 9),
         const Column(
@@ -320,13 +257,13 @@ class _HotlineBlock extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('Hotline mua hàng',
-                style: TextStyle(fontSize: 13, color: _ink1)),
+                style: TextStyle(fontSize: 13, color: AppColors.ink1)),
             Text(
               storeHotline,
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: _ink1,
+                color: AppColors.ink1,
               ),
             ),
           ],
@@ -336,8 +273,6 @@ class _HotlineBlock extends StatelessWidget {
   }
 }
 
-/// Hàng 11 danh mục — prototype: nền trắng, nút ☰ nền #0f172a,
-/// 11 nút còn lại chữ hoa trong suốt (KHÔNG phải nền đen).
 class WebCategoryNav extends StatelessWidget {
   const WebCategoryNav({required this.categories, super.key});
 
@@ -348,7 +283,7 @@ class WebCategoryNav extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: _line)),
+        border: Border(bottom: BorderSide(color: AppColors.line)),
       ),
       padding: const EdgeInsets.only(bottom: 11),
       child: Wrap(
@@ -357,49 +292,57 @@ class WebCategoryNav extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final category in categories)
-            _CategoryNavButton(category: category),
+            InkWell(
+              onTap: () => context
+                  .go('/category?cat=${Uri.encodeComponent(category.id)}'),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: SizedBox(
+                  height: 40,
+                  child: Align(
+                    widthFactor: 1,
+                    child: Text(
+                      category.name.toUpperCase(),
+                      style: const TextStyle(
+                        color: AppColors.ink1,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CategoryNavButton extends StatelessWidget {
-  const _CategoryNavButton({required this.category});
-
-  final Category category;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.go(
-        '/category?cat=${Uri.encodeComponent(category.id)}',
+Widget _cartCountBadge(int count, {bool compact = false}) => Container(
+      constraints: BoxConstraints(minWidth: compact ? 16 : 21),
+      padding: compact
+          ? const EdgeInsets.all(3)
+          : const EdgeInsets.symmetric(horizontal: 6),
+      height: compact ? null : 21,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.err,
+        borderRadius: BorderRadius.circular(999),
       ),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              // Nhãn nav viết hoa — schema chưa có nhãn riêng nên dùng name.
-              category.name.toUpperCase(),
-              style: const TextStyle(
-                color: _ink1,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.1,
-              ),
-            ),
-          ],
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: compact ? 10 : 12,
+          fontWeight: compact ? FontWeight.bold : FontWeight.w800,
         ),
       ),
     );
-  }
-}
 
-/// Nút giỏ hàng kèm badge — dùng chung cho header web và mobile.
 class _CartButton extends ConsumerWidget {
   const _CartButton();
 
@@ -410,13 +353,11 @@ class _CartButton extends ConsumerWidget {
     return OutlinedButton(
       onPressed: () => context.push('/cart'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: _ink1,
+        foregroundColor: AppColors.ink1,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        side: const BorderSide(color: _line2, width: 1.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
-        ),
+        side: const BorderSide(color: AppColors.line2, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -424,32 +365,13 @@ class _CartButton extends ConsumerWidget {
           const Text('🛒 Giỏ hàng', style: TextStyle(fontSize: 14)),
           if (count > 0) ...[
             const SizedBox(width: 7),
-            Container(
-              constraints: const BoxConstraints(minWidth: 21),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              height: 21,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFFDC2626),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                '$count',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+            _cartCountBadge(count),
           ],
         ],
       ),
     );
   }
 }
-
-// ─── Mobile ───────────────────────────────────────────────────────────────
 
 /// Header mobile — nền brand đậm, 3 gạch mở drawer · logo · đăng nhập · giỏ.
 class MobileAppHeader extends ConsumerWidget {
@@ -461,22 +383,21 @@ class MobileAppHeader extends ConsumerWidget {
     final count = ref.watch(cartCountProvider);
 
     return Container(
-      color: const Color(0xFF1E40AF),
+      color: AppColors.brand700,
       child: SafeArea(
+        bottom: false,
         child: SizedBox(
           height: AppTokens.minTapTarget,
           child: Row(
             children: [
               Builder(
-                builder: (context) => IconButton(
+                builder: (ctx) => IconButton(
                   icon: const Icon(Icons.menu, color: Colors.white),
                   tooltip: 'Danh mục sản phẩm',
-                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
                 ),
               ),
               Expanded(
-                // Logo phải bấm được như logo web (`WebHeader` dòng 48) —
-                // trước đây đây là `Text` trần nên chạm vô không có phản hồi.
                 child: GestureDetector(
                   onTap: () => context.go('/'),
                   child: const Text(
@@ -514,24 +435,7 @@ class MobileAppHeader extends ConsumerWidget {
                       Positioned(
                         right: -4,
                         top: -4,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          constraints:
-                              const BoxConstraints(minWidth: 16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '$count',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
+                        child: _cartCountBadge(count, compact: true),
                       ),
                   ],
                 ),
@@ -545,5 +449,3 @@ class MobileAppHeader extends ConsumerWidget {
     );
   }
 }
-
-

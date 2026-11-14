@@ -1,8 +1,8 @@
 // lib/features/cart/qr_payment_screen.dart
-// Màn hình Thanh toán VietQR — Hiển thị mã QR động chuẩn VietQR & EMVCo,
-// đếm ngược hiệu lực 15 phút, tải ảnh QR, copy 1-click và xác nhận thanh toán.
+// Màn hình Thanh toán VietQR — QR động chuẩn VietQR & EMVCo, đếm ngược 15 phút, copy 1-click.
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,9 +12,11 @@ import '../../core/file_download.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/vietqr.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../models/order.dart';
 import '../catalog/catalog_providers.dart';
 import '../orders/order_providers.dart';
+import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 
 class QrPaymentScreen extends ConsumerStatefulWidget {
@@ -25,8 +27,7 @@ class QrPaymentScreen extends ConsumerStatefulWidget {
 }
 
 class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
-  // Đếm ngược 15 phút (900 giây)
-  static const int _initialCountdownSeconds = 900;
+  static const _initialCountdownSeconds = 900;
   int _remainingSeconds = _initialCountdownSeconds;
   Timer? _countdownTimer;
 
@@ -56,51 +57,38 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
   void _resetTimer() {
     setState(() => _remainingSeconds = _initialCountdownSeconds);
     _startTimer();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Đã gia hạn thêm 15 phút hiệu lực mã QR thanh toán'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
+    AppFeedback.showSnackBar(
+      context,
+      'Đã gia hạn thêm 15 phút hiệu lực mã QR thanh toán',
+      duration: const Duration(seconds: 2),
     );
   }
 
   String get _formattedCountdown {
-    final minutes = _remainingSeconds ~/ 60;
-    final seconds = _remainingSeconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    final m = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
+    final s = (_remainingSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 
   void _copyToClipboard(BuildContext context, String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Đã sao chép $label vào bộ nhớ tạm: $text')),
-          ],
-        ),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF0F172A),
-      ),
+    AppFeedback.showSnackBar(
+      context,
+      'Đã sao chép $label vào bộ nhớ tạm: $text',
+      backgroundColor: AppColors.ink1,
+      duration: const Duration(seconds: 2),
     );
   }
 
   void _handleDownloadQr(String qrUrl, String shortCode) {
-    final success = triggerUrlDownload(url: qrUrl, fileName: 'VietQR_$shortCode.png');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Đang lưu ảnh mã QR VietQR về máy...'
-              : 'Đã mở liên kết ảnh mã QR VietQR',
-        ),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
+    final success =
+        triggerUrlDownload(url: qrUrl, fileName: 'VietQR_$shortCode.png');
+    AppFeedback.showSnackBar(
+      context,
+      success
+          ? 'Đang lưu ảnh mã QR VietQR về máy...'
+          : 'Đã mở liên kết ảnh mã QR VietQR',
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -114,7 +102,7 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Color(0xFFB91C1C)),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.errDark),
               const SizedBox(height: 12),
               const Text('Không tìm thấy thông tin đơn hàng'),
               const SizedBox(height: 16),
@@ -129,7 +117,7 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
     }
 
     final orderAsync = ref.watch(orderStreamProvider(orderId));
-    final storeSettings = ref.watch(storeSettingsProvider).value;
+    final store = ref.watch(storeSettingsProvider).value;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -138,23 +126,21 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
         elevation: 0.5,
       ),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Text('Lỗi tải đơn hàng: $e', style: const TextStyle(color: Colors.red)),
-        ),
+        loading: () => const AppLoadingState(),
+        error: (e, _) => AppErrorState(message: 'Lỗi tải đơn hàng: $e'),
         data: (order) {
           if (order == null) {
             return const Center(child: Text('Đơn hàng không tồn tại'));
           }
 
-          final bankBin = (storeSettings?.bankBin.isNotEmpty ?? false)
-              ? storeSettings!.bankBin
-              : '970436'; // Vietcombank fallback
-          final bankAccountNo = (storeSettings?.bankAccountNo.isNotEmpty ?? false)
-              ? storeSettings!.bankAccountNo
+          final bankBin = (store?.bankBin.isNotEmpty ?? false)
+              ? store!.bankBin
+              : '970436';
+          final bankAccountNo = (store?.bankAccountNo.isNotEmpty ?? false)
+              ? store!.bankAccountNo
               : '0000000000';
-          final bankAccountName = (storeSettings?.bankAccountName.isNotEmpty ?? false)
-              ? storeSettings!.bankAccountName
+          final bankAccountName = (store?.bankAccountName.isNotEmpty ?? false)
+              ? store!.bankAccountName
               : 'DHHSHOP DEMO';
 
           final qrUrl = VietQrHelper.buildQuickLink(
@@ -165,30 +151,21 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
             accountName: bankAccountName,
           );
 
-          final isWide = MediaQuery.of(context).size.width >= 860;
+          final isWide = MediaQuery.sizeOf(context).width >= 860;
           final isExpired = _remainingSeconds <= 0;
-
-          Color timerColor;
-          Color timerBg;
-          Color timerBorder;
-
-          if (isExpired) {
-            timerColor = const Color(0xFFDC2626);
-            timerBg = const Color(0xFFFEF2F2);
-            timerBorder = const Color(0xFFFECACA);
-          } else if (_remainingSeconds <= 120) {
-            timerColor = const Color(0xFFDC2626);
-            timerBg = const Color(0xFFFEF2F2);
-            timerBorder = const Color(0xFFFECACA);
-          } else if (_remainingSeconds <= 300) {
-            timerColor = const Color(0xFFEA580C);
-            timerBg = const Color(0xFFFFF7ED);
-            timerBorder = const Color(0xFFFED7AA);
-          } else {
-            timerColor = AppColors.brand600;
-            timerBg = const Color(0xFFEFF6FF);
-            timerBorder = const Color(0xFFBFDBFE);
-          }
+          final qrCard = _buildQrCard(
+            qrUrl: qrUrl,
+            total: order.total,
+            shortCode: order.shortCode,
+            isExpired: isExpired,
+          );
+          final detailsCard = _buildDetailsCard(
+            context,
+            order: order,
+            bankBin: bankBin,
+            bankAccountNo: bankAccountNo,
+            bankAccountName: bankAccountName,
+          );
 
           return ListView(
             children: [
@@ -196,150 +173,26 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1000),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 24),
                     child: Column(
                       children: [
-                        // Thanh trạng thái đơn & Đồng hồ đếm ngược
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x06000000),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.info_outline, color: AppColors.brand600),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      'Đơn hàng ${order.shortCode} đã được tạo thành công! Vui lòng quét mã VietQR để hoàn tất thanh toán.',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              // Đồng hồ đếm ngược 15 phút
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: timerBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: timerBorder),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      isExpired ? Icons.error_outline : Icons.timer_outlined,
-                                      size: 20,
-                                      color: timerColor,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      isExpired
-                                          ? 'Mã thanh toán QR đã hết hạn hiệu lực'
-                                          : 'Thời gian hiệu lực thanh toán: ',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: timerColor,
-                                      ),
-                                    ),
-                                    if (!isExpired)
-                                      Text(
-                                        _formattedCountdown,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: timerColor,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
-                                    if (isExpired) ...[
-                                      const SizedBox(width: 10),
-                                      ElevatedButton.icon(
-                                        onPressed: _resetTimer,
-                                        icon: const Icon(Icons.refresh, size: 16),
-                                        label: const Text('Lấy mã mới'),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFFDC2626),
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _buildCountdownBanner(order.shortCode, isExpired),
                         const SizedBox(height: 24),
-                        isWide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    flex: 5,
-                                    child: _buildQrCard(
-                                      qrUrl: qrUrl,
-                                      total: order.total,
-                                      shortCode: order.shortCode,
-                                      isExpired: isExpired,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  Expanded(
-                                    flex: 6,
-                                    child: _buildDetailsCard(
-                                      context,
-                                      order: order,
-                                      bankBin: bankBin,
-                                      bankAccountNo: bankAccountNo,
-                                      bankAccountName: bankAccountName,
-                                      isExpired: isExpired,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  _buildQrCard(
-                                    qrUrl: qrUrl,
-                                    total: order.total,
-                                    shortCode: order.shortCode,
-                                    isExpired: isExpired,
-                                  ),
-                                  const SizedBox(height: 20),
-                                  _buildDetailsCard(
-                                    context,
-                                    order: order,
-                                    bankBin: bankBin,
-                                    bankAccountNo: bankAccountNo,
-                                    bankAccountName: bankAccountName,
-                                    isExpired: isExpired,
-                                  ),
-                                ],
-                              ),
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: qrCard),
+                              const SizedBox(width: 24),
+                              Expanded(flex: 6, child: detailsCard),
+                            ],
+                          )
+                        else ...[
+                          qrCard,
+                          const SizedBox(height: 20),
+                          detailsCard,
+                        ],
                       ],
                     ),
                   ),
@@ -354,38 +207,115 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
     );
   }
 
+  Widget _buildCountdownBanner(String shortCode, bool isExpired) {
+    final (timerColor, timerBg, timerBorder) = isExpired || _remainingSeconds <= 120
+        ? (AppColors.err, const Color(0xFFFEF2F2), const Color(0xFFFECACA))
+        : _remainingSeconds <= 300
+            ? (const Color(0xFFEA580C), const Color(0xFFFFF7ED), const Color(0xFFFED7AA))
+            : (AppColors.brand600, AppColors.brand50, AppColors.brand200);
+
+    return CustomerCard(
+      padding: const EdgeInsets.all(16),
+      boxShadow: const [
+        BoxShadow(color: Color(0x06000000), blurRadius: 8, offset: Offset(0, 2)),
+      ],
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.info_outline, color: AppColors.brand600),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Đơn hàng $shortCode đã được tạo thành công! Vui lòng quét mã VietQR để hoàn tất thanh toán.',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          CustomerBanner(
+            bgColor: timerBg,
+            borderColor: timerBorder,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isExpired ? Icons.error_outline : Icons.timer_outlined,
+                  size: 20,
+                  color: timerColor,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isExpired
+                      ? 'Mã thanh toán QR đã hết hạn hiệu lực'
+                      : 'Thời gian hiệu lực thanh toán: ',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: timerColor,
+                  ),
+                ),
+                if (!isExpired)
+                  Text(
+                    _formattedCountdown,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: timerColor,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                if (isExpired) ...[
+                  const SizedBox(width: 10),
+                  ElevatedButton.icon(
+                    onPressed: _resetTimer,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Lấy mã mới'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.err,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQrCard({
     required String qrUrl,
     required num total,
     required String shortCode,
     required bool isExpired,
   }) {
-    return Container(
+    return CustomerCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
+      radius: 16,
+      boxShadow: const [
+        BoxShadow(color: Color(0x08000000), blurRadius: 10, offset: Offset(0, 4)),
+      ],
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
+            children: [
               Icon(Icons.qr_code_2, color: AppColors.brand600),
               SizedBox(width: 8),
-              Text(
-                'Quét mã để thanh toán',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
+              Text('Quét mã để thanh toán',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ],
           ),
           const SizedBox(height: 16),
@@ -402,20 +332,18 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                     width: 280,
                     height: 340,
                     fit: BoxFit.contain,
-                    loadingBuilder: (_, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        width: 280,
-                        height: 340,
-                        alignment: Alignment.center,
-                        child: const CircularProgressIndicator(),
-                      );
-                    },
+                    loadingBuilder: (_, child, progress) => progress == null
+                        ? child
+                        : const SizedBox(
+                            width: 280,
+                            height: 340,
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
                     errorBuilder: (_, __, ___) => Container(
                       width: 280,
                       height: 340,
                       alignment: Alignment.center,
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.bg,
                       child: const Text('Không tải được ảnh QR VietQR'),
                     ),
                   ),
@@ -426,20 +354,21 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                   width: 280,
                   height: 340,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.92),
+                    color: Colors.white.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.timer_off_outlined, size: 48, color: Color(0xFFDC2626)),
+                      const Icon(Icons.timer_off_outlined,
+                          size: 48, color: AppColors.err),
                       const SizedBox(height: 12),
                       const Text(
                         'Mã QR đã hết hạn',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFDC2626),
+                          color: AppColors.err,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -448,7 +377,7 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                         child: Text(
                           'Vui lòng bấm bên dưới để gia hạn mã thanh toán mới',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 12, color: AppColors.ink3),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -472,16 +401,15 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: Color(0xFFB91C1C),
+              color: AppColors.errDark,
             ),
           ),
           const SizedBox(height: 4),
           const Text(
             'Hỗ trợ hơn 40 ngân hàng & Ví điện tử (Napas 247)',
-            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            style: TextStyle(fontSize: 12, color: AppColors.ink3),
           ),
           const SizedBox(height: 16),
-          // Nút tải ảnh mã QR
           SizedBox(
             width: double.infinity,
             height: 40,
@@ -490,11 +418,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               icon: const Icon(Icons.download_rounded, size: 18),
               label: const Text('Lưu / Tải ảnh mã QR về máy'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0F172A),
-                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                foregroundColor: AppColors.ink1,
+                side: const BorderSide(color: AppColors.line2),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -509,22 +436,56 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
     required String bankBin,
     required String bankAccountNo,
     required String bankAccountName,
-    required bool isExpired,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
+    final rows = [
+      (
+        label: 'Ngân hàng thụ hưởng',
+        value: 'Mã BIN: $bankBin (Vietcombank / Napas)',
+        raw: bankBin,
+        highlight: false,
+        color: null as Color?,
+        hint: null as String?,
       ),
+      (
+        label: 'Số tài khoản',
+        value: bankAccountNo,
+        raw: bankAccountNo,
+        highlight: true,
+        color: null,
+        hint: null,
+      ),
+      (
+        label: 'Tên chủ tài khoản',
+        value: bankAccountName,
+        raw: bankAccountName,
+        highlight: false,
+        color: null,
+        hint: null,
+      ),
+      (
+        label: 'Số tiền cần chuyển',
+        value: formatPrice(order.total),
+        raw: order.total.round().toString(),
+        highlight: false,
+        color: AppColors.errDark,
+        hint: null,
+      ),
+      (
+        label: 'Nội dung chuyển khoản (bắt buộc)',
+        value: order.shortCode,
+        raw: order.shortCode,
+        highlight: true,
+        color: null,
+        hint: 'Vui lòng điền chính xác nội dung này để hệ thống tự động đối soát',
+      ),
+    ];
+
+    return CustomerCard(
+      padding: const EdgeInsets.all(24),
+      radius: 16,
+      boxShadow: const [
+        BoxShadow(color: Color(0x08000000), blurRadius: 10, offset: Offset(0, 4)),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -535,47 +496,21 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
           const SizedBox(height: 4),
           const Text(
             'Nếu không quét được mã QR, bạn có thể chuyển khoản thủ công theo thông tin dưới đây (Bấm vào từng dòng để sao chép):',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
           ),
           const Divider(height: 24),
-          _buildCopyRow(
-            context,
-            label: 'Ngân hàng thụ hưởng',
-            value: 'Mã BIN: $bankBin (Vietcombank / Napas)',
-            rawToCopy: bankBin,
-          ),
-          const SizedBox(height: 12),
-          _buildCopyRow(
-            context,
-            label: 'Số tài khoản',
-            value: bankAccountNo,
-            rawToCopy: bankAccountNo,
-            isHighlight: true,
-          ),
-          const SizedBox(height: 12),
-          _buildCopyRow(
-            context,
-            label: 'Tên chủ tài khoản',
-            value: bankAccountName,
-            rawToCopy: bankAccountName,
-          ),
-          const SizedBox(height: 12),
-          _buildCopyRow(
-            context,
-            label: 'Số tiền cần chuyển',
-            value: formatPrice(order.total),
-            rawToCopy: order.total.round().toString(),
-            valueColor: const Color(0xFFB91C1C),
-          ),
-          const SizedBox(height: 12),
-          _buildCopyRow(
-            context,
-            label: 'Nội dung chuyển khoản (bắt buộc)',
-            value: order.shortCode,
-            rawToCopy: order.shortCode,
-            isHighlight: true,
-            hint: 'Vui lòng điền chính xác nội dung này để hệ thống tự động đối soát',
-          ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            _buildCopyRow(
+              context,
+              label: rows[i].label,
+              value: rows[i].value,
+              rawToCopy: rows[i].raw,
+              isHighlight: rows[i].highlight,
+              valueColor: rows[i].color,
+              hint: rows[i].hint,
+            ),
+          ],
           const Divider(height: 28),
           SizedBox(
             width: double.infinity,
@@ -589,11 +524,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
+                backgroundColor: AppColors.ok,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -607,8 +541,7 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               label: const Text('Xem chi tiết đơn hàng'),
               style: OutlinedButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -632,10 +565,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isHighlight ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
+          color: isHighlight ? AppColors.bg : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isHighlight ? const Color(0xFFCBD5E1) : const Color(0xFFE2E8F0),
+            color: isHighlight ? AppColors.line2 : AppColors.line,
           ),
         ),
         child: Row(
@@ -644,17 +577,16 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                  ),
+                  Text(label,
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.ink3)),
                   const SizedBox(height: 3),
                   Text(
                     value,
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: valueColor ?? const Color(0xFF0F172A),
+                      color: valueColor ?? AppColors.ink1,
                     ),
                   ),
                   if (hint != null) ...[
@@ -676,13 +608,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
+                border: Border.all(color: AppColors.line2),
               ),
-              child: const Icon(
-                Icons.copy_rounded,
-                size: 16,
-                color: AppColors.brand600,
-              ),
+              child: const Icon(Icons.copy_rounded,
+                  size: 16, color: AppColors.brand600),
             ),
           ],
         ),

@@ -1,6 +1,5 @@
 // lib/features/orders/order_detail_screen.dart
-// Màn hình Chi tiết đơn hàng — Timeline trạng thái đơn, danh sách sản phẩm snapshot,
-// thông tin người nhận, tóm tắt thanh toán và chức năng huỷ đơn cho khách.
+// Màn hình Chi tiết đơn hàng — timeline trạng thái, sản phẩm snapshot, địa chỉ, VAT và huỷ đơn.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../models/order.dart';
+import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'order_providers.dart';
 
@@ -41,7 +42,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
             children: [
               Text(
                 'Bạn có chắc chắn muốn huỷ đơn hàng ${order.shortCode} không? Vui lòng nhập lý do huỷ đơn:',
-                style: const TextStyle(fontSize: 13.5, color: Color(0xFF475569)),
+                style: const TextStyle(fontSize: 13.5, color: AppColors.ink2),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -66,12 +67,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, true);
-              }
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB91C1C),
+              backgroundColor: AppColors.errDark,
               foregroundColor: Colors.white,
             ),
             child: const Text('Xác nhận huỷ'),
@@ -79,7 +78,6 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         ],
       ),
     );
-
     if (confirmed != true) return;
 
     final user = ref.read(authStateProvider).value;
@@ -92,21 +90,17 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
             uid: user.uid,
             reason: reasonController.text.trim(),
           );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã huỷ đơn hàng thành công'),
-          backgroundColor: Color(0xFF16A34A),
-        ),
-      );
+      if (mounted) {
+        AppFeedback.showSnackBar(context, 'Đã huỷ đơn hàng thành công');
+      }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể huỷ đơn: $e'),
-          backgroundColor: const Color(0xFFB91C1C),
-        ),
-      );
+      if (mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          'Không thể huỷ đơn: $e',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _isCanceling = false);
     }
@@ -116,27 +110,37 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   Widget build(BuildContext context) {
     final orderAsync = ref.watch(orderStreamProvider(widget.orderId));
     final itemsAsync = ref.watch(orderItemsProvider(widget.orderId));
+    final shortId = widget.orderId.length < 8
+        ? widget.orderId
+        : widget.orderId.substring(0, 8);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text('Đơn hàng: ${widget.orderId.substring(0, widget.orderId.length < 8 ? widget.orderId.length : 8).toUpperCase()}'),
+        title: Text('Đơn hàng: ${shortId.toUpperCase()}'),
         elevation: 0.5,
       ),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Lỗi tải chi tiết đơn: $e', style: const TextStyle(color: Colors.red)),
-          ),
-        ),
+        loading: () => const AppLoadingState(),
+        error: (e, _) => AppErrorState(message: 'Lỗi tải chi tiết đơn: $e'),
         data: (order) {
           if (order == null) {
             return const Center(child: Text('Đơn hàng không tồn tại'));
           }
 
-          final isWide = MediaQuery.of(context).size.width >= 900;
+          final isWide = MediaQuery.sizeOf(context).width >= 900;
+          final leftColumn = Column(
+            children: [
+              _buildItemsCard(itemsAsync),
+              const SizedBox(height: 20),
+              _buildShippingCard(order.shipping),
+              if (order.invoiceInfo?.required == true) ...[
+                const SizedBox(height: 20),
+                _buildInvoiceCard(order.invoiceInfo!),
+              ],
+            ],
+          );
+          final summaryCard = _buildSummaryAndActionCard(context, order);
 
           return ListView(
             children: [
@@ -144,50 +148,27 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1000),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildStatusBanner(context, order),
+                        _buildStatusBanner(order),
                         const SizedBox(height: 20),
-                        isWide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    flex: 6,
-                                    child: Column(
-                                      children: [
-                                        _buildItemsCard(itemsAsync),
-                                        const SizedBox(height: 20),
-                                        _buildShippingCard(order.shipping),
-                                        if (order.invoiceInfo?.required == true) ...[
-                                          const SizedBox(height: 20),
-                                          _buildInvoiceCard(order.invoiceInfo!),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 20),
-                                  Expanded(
-                                    flex: 4,
-                                    child: _buildSummaryAndActionCard(context, order),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  _buildItemsCard(itemsAsync),
-                                  const SizedBox(height: 20),
-                                  _buildShippingCard(order.shipping),
-                                  if (order.invoiceInfo?.required == true) ...[
-                                    const SizedBox(height: 20),
-                                    _buildInvoiceCard(order.invoiceInfo!),
-                                  ],
-                                  const SizedBox(height: 20),
-                                  _buildSummaryAndActionCard(context, order),
-                                ],
-                              ),
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: leftColumn),
+                              const SizedBox(width: 20),
+                              Expanded(flex: 4, child: summaryCard),
+                            ],
+                          )
+                        else ...[
+                          leftColumn,
+                          const SizedBox(height: 20),
+                          summaryCard,
+                        ],
                       ],
                     ),
                   ),
@@ -202,16 +183,11 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     );
   }
 
-  Widget _buildStatusBanner(BuildContext context, Order order) {
-    final statusColor = _getStatusColor(order.status);
+  Widget _buildStatusBanner(Order order) {
+    final statusColor = orderStatusColor(order.status);
 
-    return Container(
+    return CustomerCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -226,55 +202,43 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
+                      color: AppColors.ink1,
                     ),
                   ),
                   const SizedBox(height: 4),
                   if (order.createdAt != null)
                     Text(
                       'Thời gian đặt: ${formatDateTime(order.createdAt!)}',
-                      style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                          fontSize: 13, color: AppColors.ink3),
                     ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: statusColor.withOpacity(0.4)),
-                ),
-                child: Text(
-                  order.status.label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
-                  ),
-                ),
+              CustomerBadge(
+                label: order.status.label,
+                bgColor: statusColor.withValues(alpha: 0.12),
+                fgColor: statusColor,
+                borderColor: statusColor.withValues(alpha: 0.4),
+                fontSize: 13,
+                radius: 20,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               ),
             ],
           ),
-          if (order.status == OrderStatus.canceled && order.cancelReason != null) ...[
+          if (order.status == OrderStatus.canceled &&
+              order.cancelReason != null) ...[
             const SizedBox(height: 14),
-            Container(
+            CustomerBanner(
+              bgColor: const Color(0xFFFEF2F2),
+              borderColor: const Color(0xFFFECACA),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFECACA)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.cancel_outlined, color: Color(0xFFB91C1C), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Lý do huỷ: ${order.cancelReason}',
-                      style: const TextStyle(color: Color(0xFF991B1B), fontSize: 13),
-                    ),
-                  ),
-                ],
+              icon: Icons.cancel_outlined,
+              iconColor: AppColors.errDark,
+              child: Text(
+                'Lý do huỷ: ${order.cancelReason}',
+                style:
+                    const TextStyle(color: Color(0xFF991B1B), fontSize: 13),
               ),
             ),
           ] else ...[
@@ -287,198 +251,182 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   }
 
   Widget _buildTimeline(OrderStatus currentStatus) {
-    final steps = [
+    const steps = [
       OrderStatus.pending,
       OrderStatus.confirmed,
       OrderStatus.packing,
       OrderStatus.shipped,
       OrderStatus.delivered,
     ];
-
     final currentIndex = steps.indexOf(currentStatus);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: List.generate(steps.length, (i) {
-          final isDone = currentIndex >= i;
-          final isCurrent = currentIndex == i;
-          final step = steps[i];
-
-          return Row(
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isDone
-                          ? (isCurrent ? AppColors.brand600 : const Color(0xFF16A34A))
-                          : const Color(0xFFE2E8F0),
-                    ),
-                    child: Icon(
-                      isDone ? Icons.check : Icons.circle,
-                      size: isDone ? 18 : 8,
-                      color: isDone ? Colors.white : const Color(0xFF94A3B8),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    step.label,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: isDone ? FontWeight.bold : FontWeight.normal,
-                      color: isDone ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
-                    ),
-                  ),
-                ],
-              ),
-              if (i < steps.length - 1)
-                Container(
-                  width: 50,
-                  height: 3,
-                  margin: const EdgeInsets.only(bottom: 20, left: 4, right: 4),
-                  color: currentIndex > i
-                      ? const Color(0xFF16A34A)
-                      : const Color(0xFFE2E8F0),
-                ),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _buildItemsCard(AsyncValue<List<OrderItem>> itemsAsync) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: const [
-              Icon(Icons.shopping_bag_outlined, color: AppColors.brand600),
-              SizedBox(width: 8),
-              Text(
-                'Danh sách sản phẩm',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const Divider(height: 24),
-          itemsAsync.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: CircularProgressIndicator(),
-              ),
+          for (var i = 0; i < steps.length; i++) ...[
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: currentIndex >= i
+                        ? (currentIndex == i ? AppColors.brand600 : AppColors.ok)
+                        : AppColors.line,
+                  ),
+                  child: Icon(
+                    currentIndex >= i ? Icons.check : Icons.circle,
+                    size: currentIndex >= i ? 18 : 8,
+                    color: currentIndex >= i ? Colors.white : AppColors.ink4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  steps[i].label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight:
+                        currentIndex >= i ? FontWeight.bold : FontWeight.normal,
+                    color:
+                        currentIndex >= i ? AppColors.ink1 : AppColors.ink4,
+                  ),
+                ),
+              ],
             ),
-            error: (e, _) => Text('Lỗi tải sản phẩm: $e', style: const TextStyle(color: Colors.red)),
-            data: (items) {
-              if (items.isEmpty) {
-                return const Text('Không tìm thấy danh sách sản phẩm');
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const Divider(height: 20),
-                itemBuilder: (context, idx) {
-                  final item = items[idx];
-                  return Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.devices, color: Color(0xFF64748B)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.productName,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Đơn giá: ${formatPrice(item.unitPrice)} × ${item.quantity}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        formatPrice(item.lineTotal),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
+            if (i < steps.length - 1)
+              Container(
+                width: 50,
+                height: 3,
+                margin: const EdgeInsets.only(bottom: 20, left: 4, right: 4),
+                color: currentIndex > i ? AppColors.ok : AppColors.line,
+              ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildShippingCard(ShippingInfo shipping) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+  Widget _sectionCard({
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+    required Widget child,
+  }) =>
+      CustomerCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: AppColors.brand600),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            const Divider(height: 24),
+            child,
+          ],
+        ),
+      );
+
+  Widget _buildItemsCard(AsyncValue<List<OrderItem>> itemsAsync) {
+    return _sectionCard(
+      icon: Icons.shopping_bag_outlined,
+      title: 'Danh sách sản phẩm',
+      child: itemsAsync.when(
+        loading: () => const Center(
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: CircularProgressIndicator(),
+          ),
+        ),
+        error: (e, _) =>
+            Text('Lỗi tải sản phẩm: $e', style: const TextStyle(color: Colors.red)),
+        data: (items) {
+          if (items.isEmpty) {
+            return const Text('Không tìm thấy danh sách sản phẩm');
+          }
+          return ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const Divider(height: 20),
+            itemBuilder: (_, idx) {
+              final item = items[idx];
+              return Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.bg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.devices, color: AppColors.ink3),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.productName,
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Đơn giá: ${formatPrice(item.unitPrice)} × ${item.quantity}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.ink3),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    formatPrice(item.lineTotal),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.ink1,
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
+    );
+  }
+
+  Widget _buildShippingCard(ShippingInfo shipping) {
+    return _sectionCard(
+      icon: Icons.location_on_outlined,
+      title: 'Địa chỉ nhận hàng',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: const [
-              Icon(Icons.location_on_outlined, color: AppColors.brand600),
-              SizedBox(width: 8),
-              Text(
-                'Địa chỉ nhận hàng',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const Divider(height: 24),
-          Text(
-            shipping.receiverName,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
+          Text(shipping.receiverName,
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 4),
-          Text(
-            'Số điện thoại: ${shipping.phone}',
-            style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
-          ),
+          Text('Số điện thoại: ${shipping.phone}',
+              style: const TextStyle(color: AppColors.ink2, fontSize: 13)),
           const SizedBox(height: 4),
-          Text(
-            '${shipping.addressLine}, ${shipping.district}, ${shipping.city}',
-            style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
-          ),
+          Text('${shipping.addressLine}, ${shipping.district}, ${shipping.city}',
+              style: const TextStyle(color: AppColors.ink2, fontSize: 13)),
           if (shipping.note.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
@@ -492,7 +440,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontStyle: FontStyle.italic,
-                  color: Color(0xFF64748B),
+                  color: AppColors.ink3,
                 ),
               ),
             ),
@@ -503,174 +451,108 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   }
 
   Widget _buildInvoiceCard(InvoiceInfo invoice) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+    final badgeLabel = invoice.issued
+        ? (invoice.invoiceNumber.isNotEmpty
+            ? 'Đã xuất • Số ${invoice.invoiceNumber}'
+            : 'Đã xuất HĐ')
+        : 'Chờ xuất HĐ';
+    final fields = [
+      ('Tên công ty:', invoice.companyName),
+      ('Mã số thuế:', invoice.taxCode),
+      ('Địa chỉ công ty:', invoice.companyAddress),
+      ('Email nhận HĐ:', invoice.email),
+    ];
+
+    return _sectionCard(
+      icon: Icons.receipt_long_outlined,
+      title: 'Thông tin hoá đơn GTGT (VAT)',
+      trailing: CustomerBadge(
+        label: badgeLabel,
+        bgColor: invoice.issued ? AppColors.okLight : AppColors.warnLight,
+        fgColor: invoice.issued ? AppColors.okDark : const Color(0xFFB45309),
+        fontSize: 11.5,
+        radius: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.receipt_long_outlined, color: AppColors.brand600),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Thông tin hoá đơn GTGT (VAT)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          for (var i = 0; i < fields.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: Text(fields[i].$1,
+                      style: const TextStyle(
+                          fontSize: 13, color: AppColors.ink3)),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: invoice.issued
-                      ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  invoice.issued
-                      ? (invoice.invoiceNumber.isNotEmpty
-                          ? 'Đã xuất • Số ${invoice.invoiceNumber}'
-                          : 'Đã xuất HĐ')
-                      : 'Chờ xuất HĐ',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: invoice.issued
-                        ? const Color(0xFF15803D)
-                        : const Color(0xFFB45309),
+                Expanded(
+                  child: Text(
+                    fields[i].$2,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink1,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const Divider(height: 24),
-          _infoRow('Tên công ty:', invoice.companyName),
-          const SizedBox(height: 8),
-          _infoRow('Mã số thuế:', invoice.taxCode),
-          const SizedBox(height: 8),
-          _infoRow('Địa chỉ công ty:', invoice.companyAddress),
-          const SizedBox(height: 8),
-          _infoRow('Email nhận HĐ:', invoice.email),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _infoRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1E293B),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildSummaryAndActionCard(BuildContext context, Order order) {
-    return Container(
+    final isPaid = order.paymentStatus == PaymentStatus.paid;
+
+    return CustomerCard(
+      title: 'Thông tin thanh toán',
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Thông tin thanh toán',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          CustomerKVRow(
+            label: 'Hình thức:',
+            value: order.paymentMethod.label,
+            valueStyle:
+                const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
           ),
-          const Divider(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Hình thức:', style: TextStyle(color: Color(0xFF64748B))),
-              Text(
-                order.paymentMethod.label,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Trạng thái tiền:', style: TextStyle(color: Color(0xFF64748B))),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: order.paymentStatus == PaymentStatus.paid
-                      ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  order.paymentStatus.label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: order.paymentStatus == PaymentStatus.paid
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFFD97706),
-                  ),
-                ),
-              ),
-            ],
+          CustomerKVRow(
+            label: 'Trạng thái tiền:',
+            valueWidget: CustomerBadge(
+              label: order.paymentStatus.label,
+              bgColor: isPaid ? AppColors.okLight : AppColors.warnLight,
+              fgColor: isPaid ? AppColors.ok : const Color(0xFFD97706),
+              fontSize: 12,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            ),
           ),
           const Divider(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Tiền hàng:', style: TextStyle(color: Color(0xFF64748B))),
-              Text(formatPrice(order.subtotal)),
-            ],
+          CustomerKVRow(
+            label: 'Tiền hàng:',
+            value: formatPrice(order.subtotal),
+            valueStyle: const TextStyle(fontSize: 14, color: AppColors.ink1),
           ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Phí giao hàng:', style: TextStyle(color: Color(0xFF64748B))),
-              Text(formatPrice(order.deliveryFee)),
-            ],
+          CustomerKVRow(
+            label: 'Phí giao hàng:',
+            value: formatPrice(order.deliveryFee),
+            valueStyle: const TextStyle(fontSize: 14, color: AppColors.ink1),
           ),
           const Divider(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Tổng thanh toán:',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                formatPrice(order.total),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFFB91C1C),
-                ),
-              ),
-            ],
+          CustomerKVRow(
+            label: 'Tổng thanh toán:',
+            labelStyle:
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            value: formatPrice(order.total),
+            valueStyle: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.errDark,
+            ),
           ),
           const SizedBox(height: 24),
           if (order.awaitingTransfer) ...[
@@ -704,7 +586,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                       )
                     : const Text('Huỷ đơn hàng này'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB91C1C),
+                  foregroundColor: AppColors.errDark,
                   side: const BorderSide(color: Color(0xFFFECACA)),
                 ),
               ),
@@ -723,22 +605,5 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         ],
       ),
     );
-  }
-
-  Color _getStatusColor(OrderStatus status) {
-    switch (status) {
-      case OrderStatus.pending:
-        return const Color(0xFFEA580C);
-      case OrderStatus.confirmed:
-      case OrderStatus.packing:
-        return const Color(0xFF0284C7);
-      case OrderStatus.shipped:
-        return const Color(0xFF7C3AED);
-      case OrderStatus.delivered:
-      case OrderStatus.completed:
-        return const Color(0xFF16A34A);
-      case OrderStatus.canceled:
-        return const Color(0xFF94A3B8);
-    }
   }
 }

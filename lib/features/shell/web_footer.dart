@@ -1,16 +1,11 @@
 // lib/features/shell/web_footer.dart
-// Footer storefront web — prototype §3.1 / §12.15.
-// Nền #0f172a, 4 cột trên cùng dòng copyright.
-//
-// Footer **không** thuộc CustomerShell: nó nằm cuối nội dung của từng màn,
-// nên cuộn tới mới thấy — giống web thật. Gắn nó vào shell sẽ khiến nó bị
-// ghim đáy khung nhìn và mỗi màn đã tự có footer lại hiện hai cái.
-// Màn nào quên gắn thì màn đó không có footer — xem `category_screen.dart`.
+// Footer storefront web — prototype §3.1 / §12.15 (4 cột responsive + copyright).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme.dart';
 import '../catalog/catalog_providers.dart';
 
 class WebFooter extends ConsumerWidget {
@@ -20,27 +15,33 @@ class WebFooter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
     final width = MediaQuery.sizeOf(context).width;
-    // Rất hẹp thì 4 khối xếp dọc hẳn, không chia 2×2: ở 400px mỗi cột 2×
-    // chỉ còn ~180px, chữ link vỡ dòng liên tục. 560–1000px mới chia 2×2.
     final oneCol = width < 560;
     final twoCol = !oneCol && width < 1000;
 
     return Container(
-      color: const Color(0xFF0F172A),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.only(top: 18),
+      color: AppColors.ink1,
+      margin: const EdgeInsets.only(top: 12),
+      padding: EdgeInsets.only(top: oneCol ? 12 : 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+            padding: EdgeInsets.fromLTRB(
+              oneCol ? 16 : 22,
+              0,
+              oneCol ? 16 : 22,
+              oneCol ? 10 : 14,
+            ),
             child: _columns(twoCol, oneCol),
           ),
           Container(
             decoration: const BoxDecoration(
               border: Border(top: BorderSide(color: Color(0xFF1E293B))),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+            padding: EdgeInsets.symmetric(
+              horizontal: oneCol ? 16 : 22,
+              vertical: oneCol ? 8 : 10,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -48,7 +49,7 @@ class WebFooter extends ConsumerWidget {
                     store?.copyright.isNotEmpty == true
                         ? store!.copyright
                         : '© 2026 ${store?.name.isNotEmpty == true ? store!.name : 'DHHShop'}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    style: const TextStyle(fontSize: 12, color: AppColors.ink4),
                   ),
                 ),
               ],
@@ -59,65 +60,56 @@ class WebFooter extends ConsumerWidget {
     );
   }
 
-  /// 4 cột — bề rộng giữ tỉ lệ 1.4 / 1 / 1 / 1.2 như prototype.
-  ///
-  /// Trước đây là `GridView.count` + `childAspectRatio`: mỗi cột bị ép cao đúng
-  /// công thức, trong khi cột "Thông tin cửa hàng" có khung chờ bản đồ nên luôn
-  /// cao hơn → RenderFlex tràn, hiện sọc vàng đen giữa trang. `Row` + `Expanded`
-  /// cho phép mỗi cột cao theo nội dung riêng.
   Widget _columns(bool twoCol, bool oneCol) {
-    final weights = twoCol
-        ? const [1.0, 1.0, 1.0, 1.0]
-        : const [1.4, 1.0, 1.0, 1.2];
-
+    final weights =
+        twoCol ? const [1.0, 1.0, 1.0, 1.0] : const [1.4, 1.0, 1.0, 1.2];
     final cells = <Widget>[
       const _AboutColumn(),
-      const _LinkColumn(
+      _LinkColumn(
         title: 'Về DHHShop',
-        links: [
-          _FooterLink('Giới thiệu', '/info/about'),
-          _FooterLink('Tuyển dụng', '/info/careers'),
-          _FooterLink('Liên hệ', '/info/contact'),
+        compact: oneCol,
+        links: const [
+          ('Giới thiệu', '/info/about'),
+          ('Tuyển dụng', '/info/careers'),
+          ('Liên hệ', '/info/contact'),
         ],
       ),
-      const _LinkColumn(
+      _LinkColumn(
         title: 'Hỗ trợ khách hàng',
-        links: [
-          _FooterLink('Chính sách bảo hành', '/info/warranty'),
-          _FooterLink('Đổi trả 7 ngày', '/info/return7'),
-          _FooterLink('Hướng dẫn thanh toán', '/info/payguide'),
-          _FooterLink('Tra cứu đơn hàng', '/info/track'),
+        compact: oneCol,
+        links: const [
+          ('Chính sách bảo hành', '/info/warranty'),
+          ('Đổi trả 7 ngày', '/info/return7'),
+          ('Hướng dẫn thanh toán', '/info/payguide'),
+          ('Tra cứu đơn hàng', '/info/track'),
         ],
       ),
       const StoreInfoColumn(),
     ];
-
-    Widget row(List<Widget> part, List<double> w) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < part.length; i++) ...[
-            if (i > 0) const SizedBox(width: 20),
-            Expanded(flex: (w[i] * 10).round(), child: part[i]),
-          ],
-        ],
-      );
-    }
 
     if (oneCol) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < cells.length; i++) ...[
-            if (i > 0) const SizedBox(height: 20),
+            if (i > 0) const SizedBox(height: 10),
             cells[i],
           ],
         ],
       );
     }
 
-    if (!twoCol) return row(cells, weights);
+    Widget row(List<Widget> part, List<double> w) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < part.length; i++) ...[
+              if (i > 0) const SizedBox(width: 20),
+              Expanded(flex: (w[i] * 10).round(), child: part[i]),
+            ],
+          ],
+        );
 
+    if (!twoCol) return row(cells, weights);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -129,13 +121,15 @@ class WebFooter extends ConsumerWidget {
   }
 }
 
-/// Cột 1: logo + mô tả ngắn (không có tiêu đề h4).
 class _AboutColumn extends ConsumerWidget {
   const _AboutColumn();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
+    final name = store?.name ?? '';
+    final prefix = name.isEmpty ? 'DHH' : (name.length > 3 ? name.substring(0, 3) : name);
+    final suffix = name.isEmpty ? 'Shop' : (name.length > 3 ? name.substring(3) : '');
     final desc = store?.footerDescription.isNotEmpty == true
         ? store!.footerDescription
         : (store != null && store.hasInfo
@@ -154,16 +148,10 @@ class _AboutColumn extends ConsumerWidget {
               letterSpacing: -0.5,
             ),
             children: [
+              TextSpan(text: prefix),
               TextSpan(
-                text: store?.name.isNotEmpty == true
-                    ? (store!.name.length > 3 ? store.name.substring(0, 3) : store.name)
-                    : 'DHH',
-              ),
-              TextSpan(
-                text: store?.name.isNotEmpty == true
-                    ? (store!.name.length > 3 ? store.name.substring(3) : '')
-                    : 'Shop',
-                style: const TextStyle(color: Color(0xFF1D4ED8)),
+                text: suffix,
+                style: const TextStyle(color: AppColors.brand600),
               ),
             ],
           ),
@@ -175,7 +163,7 @@ class _AboutColumn extends ConsumerWidget {
             style: const TextStyle(
               fontSize: 13,
               height: 1.45,
-              color: Color(0xFFCBD5E1),
+              color: AppColors.line2,
             ),
           ),
         ],
@@ -184,24 +172,40 @@ class _AboutColumn extends ConsumerWidget {
   }
 }
 
-class _FooterLink {
-  const _FooterLink(this.label, this.route);
-  final String label;
-  final String route;
-}
-
-/// Cột 2/3: tiêu đề + danh sách link.
 class _LinkColumn extends StatelessWidget {
   const _LinkColumn({
     required this.title,
     required this.links,
+    this.compact = false,
   });
 
   final String title;
-  final List<_FooterLink> links;
+  final List<(String, String)> links;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final linkWidgets = [
+      for (final (label, route) in links)
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: compact ? 1 : 2),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => context.go(route),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.line2,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -213,25 +217,15 @@ class _LinkColumn extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
-        for (final link in links)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => context.go(link.route),
-                child: Text(
-                  link.label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFCBD5E1),
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        SizedBox(height: compact ? 4 : 6),
+        if (compact)
+          Wrap(
+            spacing: 14,
+            runSpacing: 2,
+            children: linkWidgets,
+          )
+        else
+          ...linkWidgets,
       ],
     );
   }
@@ -244,10 +238,25 @@ class StoreInfoColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
-
+    final compact = MediaQuery.sizeOf(context).width < 560;
     final badgeText = store != null
         ? store.footerBadge
         : '🛡 Hàng chính hãng · tem bảo hành';
+    final infoLines = [
+      for (final line in [store?.address, store?.phone, store?.openingHours])
+        if (line != null && line.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: compact ? 1 : 2),
+            child: Text(
+              line,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                color: AppColors.line2,
+              ),
+            ),
+          ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,23 +269,25 @@ class StoreInfoColumn extends ConsumerWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
-        for (final line in [
-          store?.address,
-          store?.phone,
-          store?.openingHours,
-        ])
-          if (line != null && line.isNotEmpty) _StoreLine(text: line),
+        SizedBox(height: compact ? 4 : 6),
+        if (compact)
+          Wrap(
+            spacing: 14,
+            runSpacing: 2,
+            children: infoLines,
+          )
+        else
+          ...infoLines,
         if (badgeText.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 3),
             child: Text(
               badgeText,
-              style: const TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+              style: const TextStyle(fontSize: 12.5, color: AppColors.line2),
             ),
           ),
         if (store?.showMap ?? true) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _StoreMapPlaceholder(note: store?.mapNote),
         ],
       ],
@@ -284,24 +295,6 @@ class StoreInfoColumn extends ConsumerWidget {
   }
 }
 
-class _StoreLine extends StatelessWidget {
-  const _StoreLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFFCBD5E1)),
-      ),
-    );
-  }
-}
-
-/// Khung vuông chờ bản đồ thật.
 class _StoreMapPlaceholder extends StatelessWidget {
   const _StoreMapPlaceholder({this.note});
 
@@ -310,39 +303,40 @@ class _StoreMapPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caption = note ?? 'Bản đồ sẽ được cập nhật.';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '📍 Vị trí cửa hàng',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 80, maxWidth: 140),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              border: Border.all(color: const Color(0xFF334155)),
-              borderRadius: BorderRadius.circular(8),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        border: Border.all(color: const Color(0xFF334155)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '📍 Vị trí cửa hàng',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            child: const SizedBox(height: 80, width: 140),
-          ),
+            if (caption.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.25,
+                  color: AppColors.ink4,
+                ),
+              ),
+            ],
+          ],
         ),
-        if (caption.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            caption,
-            style: const TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF94A3B8)),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
-

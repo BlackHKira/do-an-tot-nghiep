@@ -60,7 +60,7 @@ class RouteGuardNotifier extends ChangeNotifier {
         return;
       }
       _docSub = ref
-          .watch(firestoreProvider)
+          .read(firestoreProvider)
           .collection('users')
           .doc(user.uid)
           .snapshots()
@@ -154,7 +154,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => CustomerShell(child: child),
+        builder: (context, state, child) => CustomerShell(
+          showChat: state.uri.path != '/chat',
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/',

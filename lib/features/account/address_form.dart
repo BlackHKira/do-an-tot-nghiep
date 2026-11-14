@@ -1,0 +1,370 @@
+// lib/features/account/address_form.dart
+// Model SavedAddress + form & dialog dung chung cho So dia chi (Account & Checkout).
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
+
+/// Địa chỉ nhận hàng trong sổ địa chỉ `users/{uid}/addresses/{addrId}`.
+class SavedAddress {
+  const SavedAddress({
+    required this.id,
+    required this.label,
+    required this.receiverName,
+    required this.phone,
+    required this.addressLine,
+    required this.district,
+    required this.city,
+    this.isDefault = false,
+  });
+
+  final String id;
+  final String label;
+  final String receiverName;
+  final String phone;
+  final String addressLine;
+  final String district;
+  final String city;
+  final bool isDefault;
+
+  String get fullAddress => [
+        if (addressLine.isNotEmpty) addressLine,
+        if (district.isNotEmpty) district,
+        if (city.isNotEmpty) city,
+      ].join(', ');
+
+  factory SavedAddress.fromFirestore(String id, Map<String, dynamic> data) {
+    return SavedAddress(
+      id: id,
+      label: data['label'] as String? ?? 'Nhà riêng',
+      receiverName: data['receiver_name'] as String? ?? '',
+      phone: data['phone'] as String? ?? '',
+      addressLine: data['address_line'] as String? ?? '',
+      district: data['district'] as String? ?? '',
+      city: data['city'] as String? ?? '',
+      isDefault: data['is_default'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() => {
+        'label': label.trim().isEmpty ? 'Nhà riêng' : label.trim(),
+        'receiver_name': receiverName.trim(),
+        'phone': phone.trim(),
+        'address_line': addressLine.trim(),
+        'district': district.trim(),
+        'city': city.trim(),
+        'is_default': isDefault,
+        'updated_at': FieldValue.serverTimestamp(),
+      };
+}
+
+/// Nhóm input chuẩn cho địa chỉ nhận hàng (dùng chung Account dialog & Checkout).
+class AddressFormFields extends StatelessWidget {
+  const AddressFormFields({
+    super.key,
+    this.labelController,
+    required this.nameController,
+    required this.phoneController,
+    required this.cityController,
+    required this.districtController,
+    required this.addressLineController,
+    this.labelFieldTitle = 'Nhãn địa chỉ (VD: Nhà riêng, Công ty)',
+    this.addressLineTitle = 'Số nhà, tên đường, phường/xã *',
+    this.addressLineHint,
+    this.showIcons = false,
+    this.isDense = true,
+    this.spacing = 12,
+  });
+
+  final TextEditingController? labelController;
+  final TextEditingController nameController;
+  final TextEditingController phoneController;
+  final TextEditingController cityController;
+  final TextEditingController districtController;
+  final TextEditingController addressLineController;
+  final String labelFieldTitle;
+  final String addressLineTitle;
+  final String? addressLineHint;
+  final bool showIcons;
+  final bool isDense;
+  final double spacing;
+
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    IconData? icon,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: showIcons && icon != null ? Icon(icon, size: 20) : null,
+        border: const OutlineInputBorder(),
+        isDense: isDense,
+      ),
+      validator: validator,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = SizedBox(height: spacing);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (labelController != null) ...[
+          _field(controller: labelController!, label: labelFieldTitle),
+          gap,
+        ],
+        _field(
+          controller: nameController,
+          label: 'Họ và tên người nhận *',
+          icon: Icons.person_outline,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Vui lòng nhập tên người nhận' : null,
+        ),
+        gap,
+        _field(
+          controller: phoneController,
+          label: 'Số điện thoại *',
+          icon: Icons.phone_outlined,
+          keyboardType: TextInputType.phone,
+          validator: (v) =>
+              (v == null || v.trim().length < 9) ? 'Số điện thoại không hợp lệ' : null,
+        ),
+        gap,
+        Row(
+          children: [
+            Expanded(
+              child: _field(
+                controller: cityController,
+                label: 'Tỉnh / Thành phố *',
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập Tỉnh/TP' : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _field(
+                controller: districtController,
+                label: 'Quận / Huyện *',
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập Quận/Huyện' : null,
+              ),
+            ),
+          ],
+        ),
+        gap,
+        _field(
+          controller: addressLineController,
+          label: addressLineTitle,
+          hint: addressLineHint,
+          icon: Icons.home_outlined,
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Vui lòng nhập địa chỉ cụ thể' : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Mở dialog thêm / sửa [SavedAddress] và lưu trực tiếp lên Firestore.
+Future<SavedAddress?> showAddressFormDialog(
+  BuildContext context, {
+  required FirebaseFirestore firestore,
+  required String uid,
+  SavedAddress? existing,
+  String defaultName = '',
+  String defaultPhone = '',
+  bool defaultIsDefault = true,
+  String? title,
+  String confirmLabel = 'Lưu địa chỉ',
+  String labelFieldTitle = 'Nhãn địa chỉ (VD: Nhà riêng, Công ty)',
+}) async {
+  return showDialog<SavedAddress>(
+    context: context,
+    builder: (_) => _AddressFormDialog(
+      firestore: firestore,
+      uid: uid,
+      existing: existing,
+      defaultName: defaultName,
+      defaultPhone: defaultPhone,
+      defaultIsDefault: defaultIsDefault,
+      title: title,
+      confirmLabel: confirmLabel,
+      labelFieldTitle: labelFieldTitle,
+    ),
+  );
+}
+
+class _AddressFormDialog extends StatefulWidget {
+  const _AddressFormDialog({
+    required this.firestore,
+    required this.uid,
+    this.existing,
+    required this.defaultName,
+    required this.defaultPhone,
+    required this.defaultIsDefault,
+    this.title,
+    required this.confirmLabel,
+    required this.labelFieldTitle,
+  });
+
+  final FirebaseFirestore firestore;
+  final String uid;
+  final SavedAddress? existing;
+  final String defaultName;
+  final String defaultPhone;
+  final bool defaultIsDefault;
+  final String? title;
+  final String confirmLabel;
+  final String labelFieldTitle;
+
+  @override
+  State<_AddressFormDialog> createState() => _AddressFormDialogState();
+}
+
+class _AddressFormDialogState extends State<_AddressFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _cityCtrl;
+  late final TextEditingController _districtCtrl;
+  late final TextEditingController _lineCtrl;
+  late bool _isDefault;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _labelCtrl = TextEditingController(text: e?.label ?? 'Nhà riêng');
+    _nameCtrl = TextEditingController(text: e?.receiverName ?? widget.defaultName);
+    _phoneCtrl = TextEditingController(text: e?.phone ?? widget.defaultPhone);
+    _cityCtrl = TextEditingController(text: e?.city ?? 'Hà Nội');
+    _districtCtrl = TextEditingController(text: e?.district ?? '');
+    _lineCtrl = TextEditingController(text: e?.addressLine ?? '');
+    _isDefault = e?.isDefault ?? widget.defaultIsDefault;
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _cityCtrl.dispose();
+    _districtCtrl.dispose();
+    _lineCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final col = widget.firestore
+          .collection('users')
+          .doc(widget.uid)
+          .collection('addresses');
+      final docRef =
+          widget.existing == null ? col.doc() : col.doc(widget.existing!.id);
+
+      final batch = widget.firestore.batch();
+      if (_isDefault) {
+        final snap = await col.get();
+        for (final d in snap.docs) {
+          if (d.id != docRef.id && d.data()['is_default'] == true) {
+            batch.update(d.reference, {'is_default': false});
+          }
+        }
+      }
+
+      final saved = SavedAddress(
+        id: docRef.id,
+        label: _labelCtrl.text.trim().isEmpty
+            ? 'Nhà riêng'
+            : _labelCtrl.text.trim(),
+        receiverName: _nameCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        addressLine: _lineCtrl.text.trim(),
+        district: _districtCtrl.text.trim(),
+        city: _cityCtrl.text.trim(),
+        isDefault: _isDefault,
+      );
+      batch.set(docRef, saved.toFirestore());
+      await batch.commit();
+      if (mounted) Navigator.pop(context, saved);
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          'Lỗi lưu địa chỉ: $e',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.title ??
+            (widget.existing == null ? 'Thêm địa chỉ nhận hàng' : 'Sửa địa chỉ'),
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AddressFormFields(
+                  labelController: _labelCtrl,
+                  labelFieldTitle: widget.labelFieldTitle,
+                  nameController: _nameCtrl,
+                  phoneController: _phoneCtrl,
+                  cityController: _cityCtrl,
+                  districtController: _districtCtrl,
+                  addressLineController: _lineCtrl,
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _isDefault,
+                  title: const Text(
+                    'Đặt làm địa chỉ mặc định',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                  onChanged: (val) => setState(() => _isDefault = val ?? false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Huỷ'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brand600,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _save,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}

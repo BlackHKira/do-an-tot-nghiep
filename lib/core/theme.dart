@@ -2,6 +2,7 @@
 // Design token lấy nguyên từ prototype.md §12.1 (mảng CSS :root) — đây là
 // bản ghi nhớ "copy nguyên si": sửa ở prototype thì sửa lại cả ở đây.
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 /// Màu ngữ nghĩa — badge trạng thái đơn, chip tồn kho, banner lỗi/thành công.
@@ -109,9 +110,18 @@ abstract final class AppTokens {
     outlineVariant: Color(0xFF334155),
   );
 
+  static const PageTransitionsTheme _pageTransitionsTheme = PageTransitionsTheme(
+    builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+    },
+  );
+
   static ThemeData light() {
     final base = ThemeData(useMaterial3: true, colorScheme: _lightScheme);
     return base.copyWith(
+      pageTransitionsTheme: _pageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.bg,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.brand600,
@@ -159,6 +169,7 @@ abstract final class AppTokens {
   static ThemeData dark() {
     final base = ThemeData(useMaterial3: true, colorScheme: _darkScheme);
     return base.copyWith(
+      pageTransitionsTheme: _pageTransitionsTheme,
       scaffoldBackgroundColor: const Color(0xFF0F172A),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF1E293B),

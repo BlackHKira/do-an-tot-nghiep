@@ -16,6 +16,9 @@ class CatalogItem {
 
   bool get inStock => stockAvailable > 0;
 
-  /// Sắp hết — ngưỡng dùng cho chip cảnh báo trên product card.
-  bool get lowStock => inStock && stockAvailable <= 5;
+  /// Sắp hết theo ngưỡng tuỳ chỉnh.
+  bool isLowStockWith(int threshold) => inStock && stockAvailable <= threshold;
+
+  /// Sắp hết — ngưỡng mặc định dùng cho chip cảnh báo trên product card.
+  bool get lowStock => isLowStockWith(5);
 }

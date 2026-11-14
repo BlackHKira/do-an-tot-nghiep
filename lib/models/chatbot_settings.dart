@@ -1,0 +1,118 @@
+// lib/models/chatbot_settings.dart
+// Cấu hình Chatbot AI — map doc cố định `settings/chatbot`.
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class ChatbotSettings {
+  final bool enabled;
+  final String model;
+  final double temperature;
+  final int ragTopK;
+  final String welcomeMessage;
+  final List<String> suggestions;
+  final String systemPrompt;
+  final DateTime? updatedAt;
+
+  const ChatbotSettings({
+    required this.enabled,
+    required this.model,
+    required this.temperature,
+    required this.ragTopK,
+    required this.welcomeMessage,
+    required this.suggestions,
+    required this.systemPrompt,
+    this.updatedAt,
+  });
+
+  factory ChatbotSettings.defaults() => const ChatbotSettings(
+        enabled: true,
+        model: 'gemini-2.0-flash',
+        temperature: 0.7,
+        ragTopK: 5,
+        welcomeMessage:
+            'Xin chào 👋 Mình là trợ lý mua sắm DHHShop. Bạn cần tư vấn sản phẩm, '
+            'so sánh cấu hình hay hỏi chính sách bảo hành, giao hàng?',
+        suggestions: [
+          'Tư vấn laptop gaming dưới 25 triệu',
+          'So sánh iPhone và Samsung',
+          'Chính sách bảo hành thế nào?',
+          'Phí giao hàng bao nhiêu?',
+        ],
+        systemPrompt: '',
+      );
+
+  factory ChatbotSettings.fromFirestore(Map<String, dynamic> data) {
+    final fallback = ChatbotSettings.defaults();
+
+    List<String> parseSuggestions(dynamic raw) {
+      if (raw is List) {
+        return raw
+            .map((e) => e?.toString().trim() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+      return fallback.suggestions;
+    }
+
+    final rawModel = data['model'] is String ? (data['model'] as String).trim() : '';
+    final rawWelcome = data['welcome_message'] is String
+        ? (data['welcome_message'] as String).trim()
+        : '';
+
+    return ChatbotSettings(
+      enabled: data['enabled'] is bool ? data['enabled'] as bool : fallback.enabled,
+      model: rawModel.isNotEmpty ? rawModel : fallback.model,
+      temperature: data['temperature'] is num
+          ? (data['temperature'] as num).toDouble().clamp(0.0, 2.0)
+          : fallback.temperature,
+      ragTopK: data['rag_top_k'] is num
+          ? (data['rag_top_k'] as num).toInt().clamp(1, 20)
+          : fallback.ragTopK,
+      welcomeMessage: rawWelcome.isNotEmpty ? rawWelcome : fallback.welcomeMessage,
+      suggestions: data.containsKey('suggestions')
+          ? parseSuggestions(data['suggestions'])
+          : fallback.suggestions,
+      systemPrompt: data['system_prompt'] is String
+          ? data['system_prompt'] as String
+          : fallback.systemPrompt,
+      updatedAt: data['updated_at'] is Timestamp
+          ? (data['updated_at'] as Timestamp).toDate()
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'enabled': enabled,
+        'model': model.trim(),
+        'temperature': temperature,
+        'rag_top_k': ragTopK,
+        'welcome_message': welcomeMessage.trim(),
+        'suggestions': suggestions
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList(),
+        'system_prompt': systemPrompt.trim(),
+      };
+
+  ChatbotSettings copyWith({
+    bool? enabled,
+    String? model,
+    double? temperature,
+    int? ragTopK,
+    String? welcomeMessage,
+    List<String>? suggestions,
+    String? systemPrompt,
+    DateTime? updatedAt,
+  }) {
+    return ChatbotSettings(
+      enabled: enabled ?? this.enabled,
+      model: model ?? this.model,
+      temperature: temperature ?? this.temperature,
+      ragTopK: ragTopK ?? this.ragTopK,
+      welcomeMessage: welcomeMessage ?? this.welcomeMessage,
+      suggestions: suggestions ?? this.suggestions,
+      systemPrompt: systemPrompt ?? this.systemPrompt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}

@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../models/store_item.dart';
 import '../../repositories/admin_repository.dart';
+import 'widgets/admin_ui_helpers.dart';
 
 final allStoresStreamProvider = StreamProvider<List<StoreItem>>((ref) {
   return ref.watch(adminRepositoryProvider).allStoresStream();
@@ -24,7 +26,7 @@ class AdminStoresScreen extends ConsumerStatefulWidget {
 
 class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
   String _searchQuery = '';
-  String _selectedFilter = 'all'; // all, active, inactive, trash
+  String _selectedFilter = 'all';
 
   @override
   Widget build(BuildContext context) {
@@ -33,22 +35,10 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: storesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline_rounded, color: AppColors.errDark, size: 48),
-              const SizedBox(height: 12),
-              Text('Không tải được danh sách cửa hàng: $err',
-                  style: const TextStyle(color: AppColors.ink1, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(allStoresStreamProvider),
-                child: const Text('Thử lại'),
-              ),
-            ],
-          ),
+        loading: () => const AppLoadingState(),
+        error: (err, _) => AppErrorState(
+          message: 'Không tải được danh sách cửa hàng: $err',
+          onRetry: () => ref.invalidate(allStoresStreamProvider),
         ),
         data: (stores) {
           final totalCount = stores.length;
@@ -56,56 +46,54 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
           final pausedCount = stores.where((s) => !s.isDeleted && !s.isActive).length;
           final trashCount = stores.where((s) => s.isDeleted).length;
 
-          // Lọc danh sách
+          final q = _searchQuery.toLowerCase();
           final filtered = stores.where((s) {
-            final q = _searchQuery.toLowerCase();
             final matchText = s.name.toLowerCase().contains(q) ||
                 s.code.toLowerCase().contains(q) ||
                 s.address.toLowerCase().contains(q) ||
                 s.managerName.toLowerCase().contains(q);
             if (!matchText) return false;
-
-            if (_selectedFilter == 'active') return !s.isDeleted && s.isActive;
-            if (_selectedFilter == 'paused') return !s.isDeleted && !s.isActive;
-            if (_selectedFilter == 'trash') return s.isDeleted;
-            return !s.isDeleted; // default 'all' shows all non-deleted
+            return switch (_selectedFilter) {
+              'active' => !s.isDeleted && s.isActive,
+              'paused' => !s.isDeleted && !s.isActive,
+              'trash' => s.isDeleted,
+              _ => !s.isDeleted,
+            };
           }).toList();
 
+          final isMobile = MediaQuery.sizeOf(context).width < 600;
+
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(isMobile ? 14 : 24),
             children: [
-              // Header & Add Store Button
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text(
-                              'Quản lý Cửa hàng & Chi nhánh',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                          ],
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Quản lý Cửa hàng & Chi nhánh',
+                        style: TextStyle(
+                          fontSize: isMobile ? 20 : 24,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink1,
+                          letterSpacing: -0.5,
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Xem thông tin tất cả cửa hàng; tạo, sửa, xóa hoặc khôi phục chi nhánh.',
-                          style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Xem thông tin tất cả cửa hàng; tạo, sửa, xóa hoặc khôi phục chi nhánh.',
+                        style: TextStyle(fontSize: 14, color: AppColors.ink3),
+                      ),
+                    ],
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0284C7),
+                      backgroundColor: AppColors.brand600,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -117,141 +105,79 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-
-              // Overview Metric Cards
               LayoutBuilder(
-                builder: (context, constraints) {
+                builder: (_, constraints) {
                   final isWide = constraints.maxWidth > 700;
+                  final cardW = isWide
+                      ? (constraints.maxWidth - 36) / 4
+                      : (constraints.maxWidth - 12) / 2;
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      _MetricCard(
-                        title: 'TỔNG CỬA HÀNG',
-                        value: '$totalCount',
-                        icon: Icons.storefront_rounded,
-                        color: const Color(0xFF0284C7),
-                        width: isWide ? (constraints.maxWidth - 36) / 4 : (constraints.maxWidth - 12) / 2,
-                      ),
-                      _MetricCard(
-                        title: 'ĐANG HOẠT ĐỘNG',
-                        value: '$activeCount',
-                        icon: Icons.check_circle_rounded,
-                        color: const Color(0xFF10B981),
-                        width: isWide ? (constraints.maxWidth - 36) / 4 : (constraints.maxWidth - 12) / 2,
-                      ),
-                      _MetricCard(
-                        title: 'TẠM DỪNG',
-                        value: '$pausedCount',
-                        icon: Icons.pause_circle_rounded,
-                        color: const Color(0xFFF59E0B),
-                        width: isWide ? (constraints.maxWidth - 36) / 4 : (constraints.maxWidth - 12) / 2,
-                      ),
-                      _MetricCard(
-                        title: 'THÙNG RÁC (ĐÃ XÓA)',
-                        value: '$trashCount',
-                        icon: Icons.delete_outline_rounded,
-                        color: const Color(0xFFEF4444),
-                        width: isWide ? (constraints.maxWidth - 36) / 4 : (constraints.maxWidth - 12) / 2,
-                      ),
+                      for (final (title, val, icon, color) in [
+                        ('TỔNG CỬA HÀNG', '$totalCount', Icons.storefront_rounded, AppColors.brand600),
+                        ('ĐANG HOẠT ĐỘNG', '$activeCount', Icons.check_circle_rounded, AppColors.ok),
+                        ('TẠM DỪNG', '$pausedCount', Icons.pause_circle_rounded, AppColors.warn),
+                        ('THÙNG RÁC (ĐÃ XÓA)', '$trashCount', Icons.delete_outline_rounded, const Color(0xFFEF4444)),
+                      ])
+                        AppMetricCard(
+                          title: title,
+                          value: val,
+                          icon: icon,
+                          color: color,
+                          width: cardW,
+                          valueFirst: true,
+                        ),
                     ],
                   );
                 },
               ),
               const SizedBox(height: 24),
-
-              // Search & Filter
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Tìm theo tên cửa hàng, mã chi nhánh, địa chỉ, quản lý...',
-                        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                      ),
-                      onChanged: (val) => setState(() => _searchQuery = val),
+              AppSearchFilterHeader(
+                hintText: 'Tìm theo tên cửa hàng, mã chi nhánh, địa chỉ, quản lý...',
+                onSearchChanged: (val) => setState(() => _searchQuery = val),
+                filters: [
+                  for (final (key, label) in [
+                    ('all', 'Tất cả (${totalCount - trashCount})'),
+                    ('active', 'Đang mở cửa ($activeCount)'),
+                    ('paused', 'Tạm dừng ($pausedCount)'),
+                    ('trash', 'Thùng rác ($trashCount)'),
+                  ])
+                    AppFilterChip(
+                      label: label,
+                      isSelected: _selectedFilter == key,
+                      onTap: () => setState(() => _selectedFilter = key),
                     ),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _FilterChip(
-                            label: 'Tất cả (${totalCount - trashCount})',
-                            isSelected: _selectedFilter == 'all',
-                            onTap: () => setState(() => _selectedFilter = 'all'),
-                          ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'Đang mở cửa ($activeCount)',
-                            isSelected: _selectedFilter == 'active',
-                            onTap: () => setState(() => _selectedFilter = 'active'),
-                          ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'Tạm dừng ($pausedCount)',
-                            isSelected: _selectedFilter == 'paused',
-                            onTap: () => setState(() => _selectedFilter = 'paused'),
-                          ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'Thùng rác ($trashCount)',
-                            isSelected: _selectedFilter == 'trash',
-                            onTap: () => setState(() => _selectedFilter = 'trash'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
               const SizedBox(height: 16),
-
-              // Store Cards Grid
               if (filtered.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(40),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: const Center(
-                    child: Text('Không có cửa hàng nào trong danh mục này.',
-                        style: TextStyle(color: Color(0xFF64748B), fontSize: 15)),
-                  ),
+                const AppEmptyState(
+                  icon: Icons.store_mall_directory_outlined,
+                  title: 'Không có cửa hàng nào trong danh mục này.',
                 )
               else
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    for (final store in filtered)
-                      _StoreCard(
-                        store: store,
-                        onEdit: () => _openStoreDialog(store),
-                        onDelete: () => _openDeleteStoreDialog(store),
-                        onRestore: () => _restoreStore(store),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (_, constraints) {
+                    final cardW = constraints.maxWidth < 760
+                        ? constraints.maxWidth
+                        : 360.0;
+                    return Wrap(
+                      spacing: 16,
+                      runSpacing: 16,
+                      children: [
+                        for (final store in filtered)
+                          _StoreCard(
+                            width: cardW,
+                            store: store,
+                            onEdit: () => _openStoreDialog(store),
+                            onDelete: () => _openDeleteStoreDialog(store),
+                            onRestore: () => _restoreStore(store),
+                          ),
+                      ],
+                    );
+                  },
                 ),
             ],
           );
@@ -259,6 +185,16 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
       ),
     );
   }
+
+  Widget _dialogField(TextEditingController ctrl, String label, String hint) =>
+      TextField(
+        controller: ctrl,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          border: const OutlineInputBorder(),
+        ),
+      );
 
   void _openStoreDialog(StoreItem? store) {
     final isEdit = store != null;
@@ -268,424 +204,252 @@ class _AdminStoresScreenState extends ConsumerState<AdminStoresScreen> {
     final addressCtrl = TextEditingController(text: store?.address ?? '');
     final hoursCtrl = TextEditingController(text: store?.openingHours ?? '08:00 - 21:30');
     final managerCtrl = TextEditingController(text: store?.managerName ?? '');
-    bool isActive = store?.isActive ?? true;
+    var isActive = store?.isActive ?? true;
 
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: Row(
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (_, setDialogState) {
+          final isCompact = MediaQuery.sizeOf(dialogCtx).width < 600;
+          return AlertDialog(
+            insetPadding: adminDialogInsetPadding(dialogCtx),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: adminDialogTitle(
+              isEdit ? Icons.edit_location_alt_rounded : Icons.add_business_rounded,
+              AppColors.brand600,
+              isEdit ? 'Chỉnh sửa Cửa hàng' : 'Thêm Cửa hàng mới',
+              iconSize: 28,
+              fontSize: 18,
+            ),
+            content: adminDialogBody(
+              maxWidth: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(isEdit ? Icons.edit_location_alt_rounded : Icons.add_business_rounded,
-                      color: const Color(0xFF0284C7), size: 28),
-                  const SizedBox(width: 10),
-                  Text(isEdit ? 'Chỉnh sửa Cửa hàng' : 'Thêm Cửa hàng mới',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                ],
-              ),
-              content: SizedBox(
-                width: 520,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  _dialogField(nameCtrl, 'Tên cửa hàng / chi nhánh *', 'VD: DHH Shop - Chi nhánh Hải Phòng'),
+                  const SizedBox(height: 12),
+                  adminResponsiveRow(
+                    isCompact: isCompact,
+                    spacing: 12,
                     children: [
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Tên cửa hàng / chi nhánh *',
-                          hintText: 'VD: DHH Shop - Chi nhánh Hải Phòng',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: codeCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Mã chi nhánh *',
-                                hintText: 'VD: DHH-HP01',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: phoneCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Hotline liên hệ *',
-                                hintText: 'VD: 0987654321',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: addressCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Địa chỉ chi nhánh *',
-                          hintText: 'Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: hoursCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Giờ mở cửa',
-                                hintText: 'VD: 08:00 - 21:30',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: managerCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Người quản lý chi nhánh',
-                                hintText: 'Họ tên quản lý',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      SwitchListTile(
-                        title: const Text('Trạng thái hoạt động', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: Text(isActive ? 'Đang mở cửa nhận khách' : 'Tạm dừng hoạt động', style: const TextStyle(fontSize: 12)),
-                        value: isActive,
-                        activeColor: const Color(0xFF10B981),
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: (val) => setDialogState(() => isActive = val),
-                      ),
+                      _dialogField(codeCtrl, 'Mã chi nhánh *', 'VD: DHH-HP01'),
+                      _dialogField(phoneCtrl, 'Hotline liên hệ *', 'VD: 0987654321'),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  _dialogField(addressCtrl, 'Địa chỉ chi nhánh *', 'Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành'),
+                  const SizedBox(height: 12),
+                  adminResponsiveRow(
+                    isCompact: isCompact,
+                    spacing: 12,
+                    children: [
+                      _dialogField(hoursCtrl, 'Giờ mở cửa', 'VD: 08:00 - 21:30'),
+                      _dialogField(managerCtrl, 'Người quản lý chi nhánh', 'Họ tên quản lý'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    title: const Text('Trạng thái hoạt động', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    subtitle: Text(
+                      isActive ? 'Đang mở cửa nhận khách' : 'Tạm dừng hoạt động',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    value: isActive,
+                    activeColor: AppColors.ok,
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (val) => setDialogState(() => isActive = val),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogCtx),
-                  child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Vui lòng nhập tên cửa hàng!'), backgroundColor: Colors.red),
-                      );
-                      return;
-                    }
-                    Navigator.pop(dialogCtx);
-                    try {
-                      final (adminUid, adminEmail) =
-                          await AdminRepository.readAdminActorFromRef(ref);
-                      await ref.read(adminRepositoryProvider).saveStore(
-                            storeId: store?.id,
-                            name: nameCtrl.text,
-                            code: codeCtrl.text,
-                            phone: phoneCtrl.text,
-                            address: addressCtrl.text,
-                            openingHours: hoursCtrl.text,
-                            managerName: managerCtrl.text,
-                            isActive: isActive,
-                            adminUid: adminUid,
-                            adminEmail: adminEmail,
-                          );
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(isEdit
-                                ? 'Đã cập nhật thông tin cửa hàng ${nameCtrl.text}.'
-                                : 'Đã tạo mới cửa hàng ${nameCtrl.text}.'),
-                            backgroundColor: const Color(0xFF10B981),
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
-                        );
-                      }
-                    }
-                  },
-                  child: Text(isEdit ? 'Lưu cập nhật' : 'Tạo cửa hàng'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _openDeleteStoreDialog(StoreItem store) {
-    final reasonCtrl = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444), size: 28),
-              SizedBox(width: 10),
-              Text('Xoá cửa hàng', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            ],
-          ),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bạn có chắc chắn muốn chuyển cửa hàng "${store.name}" vào thùng rác?',
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF334155)),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Cửa hàng sẽ tạm dừng hoạt động và có thể khôi phục lại bất kỳ lúc nào từ tab Thùng rác.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: reasonCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Lý do xóa (ghi vào audit log)',
-                    hintText: 'VD: Hết hạn hợp đồng thuê mặt bằng...',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
             ),
-          ),
-          actions: [
+            actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
+              child: const Text('Hủy', style: TextStyle(color: AppColors.ink3)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
+                backgroundColor: AppColors.brand600,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
-                Navigator.pop(dialogCtx);
-                try {
-                  final (adminUid, adminEmail) =
-                      await AdminRepository.readAdminActorFromRef(ref);
-                  await ref.read(adminRepositoryProvider).deleteStore(
-                        storeId: store.id,
-                        storeName: store.name,
-                        adminUid: adminUid,
-                        adminEmail: adminEmail,
-                        reason: reasonCtrl.text,
-                      );
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Đã chuyển cửa hàng ${store.name} vào thùng rác.'),
-                        backgroundColor: const Color(0xFFEF4444),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
-                    );
-                  }
+                final name = nameCtrl.text;
+                if (name.trim().isEmpty) {
+                  AppFeedback.showSnackBar(context, 'Vui lòng nhập tên cửa hàng!', isError: true);
+                  return;
                 }
+                final code = codeCtrl.text;
+                final phone = phoneCtrl.text;
+                final address = addressCtrl.text;
+                final hours = hoursCtrl.text;
+                final manager = managerCtrl.text;
+                Navigator.pop(dialogCtx);
+                await runAdminActorAction<void>(
+                  ref: ref,
+                  context: context,
+                  successMessage: isEdit
+                      ? 'Đã cập nhật thông tin cửa hàng $name.'
+                      : 'Đã tạo mới cửa hàng $name.',
+                  action: (uid, email) => ref.read(adminRepositoryProvider).saveStore(
+                        storeId: store?.id,
+                        name: name,
+                        code: code,
+                        phone: phone,
+                        address: address,
+                        openingHours: hours,
+                        managerName: manager,
+                        isActive: isActive,
+                        adminUid: uid,
+                        adminEmail: email,
+                      ),
+                );
               },
-              child: const Text('Xác nhận xóa'),
+              child: Text(isEdit ? 'Lưu cập nhật' : 'Tạo cửa hàng'),
             ),
           ],
         );
-      },
-    );
-  }
-
-  Future<void> _restoreStore(StoreItem store) async {
-    try {
-      final (adminUid, adminEmail) =
-          await AdminRepository.readAdminActorFromRef(ref);
-      await ref.read(adminRepositoryProvider).restoreStore(
-            storeId: store.id,
-            storeName: store.name,
-            adminUid: adminUid,
-            adminEmail: adminEmail,
-          );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Đã khôi phục thành công cửa hàng ${store.name}.'),
-            backgroundColor: const Color(0xFF10B981),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi khôi phục: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-    required this.width,
-  });
-
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        },
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 22),
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      codeCtrl.dispose();
+      phoneCtrl.dispose();
+      addressCtrl.dispose();
+      hoursCtrl.dispose();
+      managerCtrl.dispose();
+    });
+  }
+
+  void _openDeleteStoreDialog(StoreItem store) {
+    final reasonCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        insetPadding: adminDialogInsetPadding(dialogCtx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: adminDialogTitle(
+          Icons.delete_sweep_rounded,
+          const Color(0xFFEF4444),
+          'Xoá cửa hàng',
+          iconSize: 28,
+          fontSize: 18,
+        ),
+        content: adminDialogBody(
+          maxWidth: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bạn có chắc chắn muốn chuyển cửa hàng "${store.name}" vào thùng rác?',
+                style: const TextStyle(fontSize: 14, color: AppColors.ink2),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Cửa hàng sẽ tạm dừng hoạt động và có thể khôi phục lại bất kỳ lúc nào từ tab Thùng rác.',
+                style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
+              ),
+              const SizedBox(height: 16),
+              _dialogField(reasonCtrl, 'Lý do xóa (ghi vào audit log)', 'VD: Hết hạn hợp đồng thuê mặt bằng...'),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: color,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF64748B),
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Hủy', style: TextStyle(color: AppColors.ink3)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
+            onPressed: () async {
+              final reason = reasonCtrl.text;
+              Navigator.pop(dialogCtx);
+              await runAdminActorAction<void>(
+                ref: ref,
+                context: context,
+                successMessage: 'Đã chuyển cửa hàng ${store.name} vào thùng rác.',
+                successColor: const Color(0xFFEF4444),
+                action: (uid, email) => ref.read(adminRepositoryProvider).deleteStore(
+                      storeId: store.id,
+                      storeName: store.name,
+                      adminUid: uid,
+                      adminEmail: email,
+                      reason: reason,
+                    ),
+              );
+            },
+            child: const Text('Xác nhận xóa'),
           ),
         ],
       ),
-    );
+    ).whenComplete(reasonCtrl.dispose);
   }
-}
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
-          ),
-        ),
-      ),
-    );
-  }
+  Future<void> _restoreStore(StoreItem store) => runAdminActorAction<void>(
+        ref: ref,
+        context: context,
+        errorPrefix: 'Lỗi khôi phục',
+        successMessage: 'Đã khôi phục thành công cửa hàng ${store.name}.',
+        action: (uid, email) => ref.read(adminRepositoryProvider).restoreStore(
+              storeId: store.id,
+              storeName: store.name,
+              adminUid: uid,
+              adminEmail: email,
+            ),
+      );
 }
 
 class _StoreCard extends StatelessWidget {
   const _StoreCard({
+    required this.width,
     required this.store,
     required this.onEdit,
     required this.onDelete,
     required this.onRestore,
   });
 
+  final double width;
   final StoreItem store;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onRestore;
 
+  Widget _infoLine(IconData icon, String text) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: AppColors.ink3),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 13, color: AppColors.ink2),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final statusColor = store.isDeleted
         ? const Color(0xFFEF4444)
-        : (store.isActive ? const Color(0xFF10B981) : const Color(0xFFF59E0B));
+        : (store.isActive ? AppColors.ok : AppColors.warn);
     final statusText = store.isDeleted
         ? 'Đã xóa (Thùng rác)'
         : (store.isActive ? 'Đang hoạt động' : 'Tạm dừng');
 
     return Container(
-      width: 360,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: store.isDeleted ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
-        ),
+      width: width,
+      padding: EdgeInsets.all(width < 360 ? 16 : 20),
+      decoration: adminCardDecoration(
+        radius: 14,
+        borderColor: store.isDeleted ? const Color(0xFFFECACA) : AppColors.line,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,7 +462,7 @@ class _StoreCard extends StatelessWidget {
                   color: const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.storefront_rounded, color: Color(0xFF0284C7), size: 24),
+                child: const Icon(Icons.storefront_rounded, color: AppColors.brand600, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -710,53 +474,48 @@ class _StoreCard extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15.5,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.ink1,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       'Mã: ${store.code.isNotEmpty ? store.code : store.id}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.ink3),
                     ),
                   ],
                 ),
               ),
-              Container(
+              const SizedBox(width: 8),
+              adminPillBadge(
+                statusText,
+                fg: statusColor,
+                bg: statusColor.withValues(alpha: 0.12),
+                radius: 6,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
-                ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          _InfoLine(icon: Icons.location_on_outlined, text: store.address.isNotEmpty ? store.address : 'Chưa có địa chỉ'),
+          _infoLine(Icons.location_on_outlined, store.address.isNotEmpty ? store.address : 'Chưa có địa chỉ'),
           const SizedBox(height: 8),
-          _InfoLine(icon: Icons.phone_outlined, text: store.phone.isNotEmpty ? store.phone : 'Chưa có SĐT'),
+          _infoLine(Icons.phone_outlined, store.phone.isNotEmpty ? store.phone : 'Chưa có SĐT'),
           const SizedBox(height: 8),
-          _InfoLine(icon: Icons.access_time_rounded, text: store.openingHours),
+          _infoLine(Icons.access_time_rounded, store.openingHours),
           if (store.managerName.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _InfoLine(icon: Icons.person_outline_rounded, text: 'Quản lý: ${store.managerName}'),
+            _infoLine(Icons.person_outline_rounded, 'Quản lý: ${store.managerName}'),
           ],
           const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, color: AppColors.bg),
           const SizedBox(height: 12),
-
-          // Actions
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (store.isDeleted)
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
+                    backgroundColor: AppColors.ok,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -769,21 +528,21 @@ class _StoreCard extends StatelessWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    side: const BorderSide(color: AppColors.line2),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                   ),
                   onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF0F172A)),
-                  label: const Text('Sửa', style: TextStyle(fontSize: 12, color: Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+                  icon: const Icon(Icons.edit_outlined, size: 15, color: AppColors.ink1),
+                  label: const Text('Sửa', style: TextStyle(fontSize: 12, color: AppColors.ink1, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
                   style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEE2E2),
+                    backgroundColor: AppColors.errLight,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                   ),
                   onPressed: onDelete,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppColors.errDark),
                   tooltip: 'Xóa chi nhánh vào thùng rác',
                 ),
               ],
@@ -791,32 +550,6 @@ class _StoreCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: const Color(0xFF64748B)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
     );
   }
 }

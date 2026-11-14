@@ -24,19 +24,27 @@ final sellerProductsStreamProvider = StreamProvider<List<SellerStockItem>>((ref)
   return ref.watch(sellerRepositoryProvider).sellerProductsStream();
 });
 
-/// Stream danh sách các phiếu nhập xuất kho (stock_movements)
+/// Stream danh sách các phiếu nhập xuất kho (stock_movements).
 final stockMovementsStreamProvider = StreamProvider<List<StockMovement>>((ref) {
   return ref.watch(sellerRepositoryProvider).stockMovementsStream();
 });
 
-/// Notifier lưu tab trạng thái lọc đơn hàng.
-class OrderFilterStatusNotifier extends Notifier<OrderStatus?> {
-  @override
-  OrderStatus? build() => null;
+/// Notifier nền giảm lặp cho các filter state đơn giản.
+abstract class _SellerStateNotifier<T> extends Notifier<T> {
+  _SellerStateNotifier(this._initial);
+  final T _initial;
 
   @override
-  set state(OrderStatus? value) => super.state = value;
-  void set(OrderStatus? value) => super.state = value;
+  T build() => _initial;
+
+  @override
+  set state(T value) => super.state = value;
+  void set(T value) => super.state = value;
+}
+
+/// Notifier lưu tab trạng thái lọc đơn hàng.
+class OrderFilterStatusNotifier extends _SellerStateNotifier<OrderStatus?> {
+  OrderFilterStatusNotifier() : super(null);
 }
 
 /// Tab trạng thái đơn hàng đang chọn để lọc.
@@ -45,19 +53,29 @@ final sellerOrderFilterStatusProvider =
         OrderFilterStatusNotifier.new);
 
 /// Notifier lưu từ khóa tìm kiếm đơn hàng.
-class OrderSearchQueryNotifier extends Notifier<String> {
-  @override
-  String build() => '';
-
-  @override
-  set state(String value) => super.state = value;
-  void set(String value) => super.state = value;
+class OrderSearchQueryNotifier extends _SellerStateNotifier<String> {
+  OrderSearchQueryNotifier() : super('');
 }
 
 /// Từ khóa tìm kiếm đơn hàng (theo mã đơn, tên người nhận, SĐT).
 final sellerOrderSearchQueryProvider =
     NotifierProvider<OrderSearchQueryNotifier, String>(
         OrderSearchQueryNotifier.new);
+
+bool _matchesNormalized(String source, String lowerQuery, String normQuery) {
+  if (lowerQuery.isEmpty) return true;
+  if (source.toLowerCase().contains(lowerQuery)) return true;
+  return normQuery.isNotEmpty && normalizeSearch(source).contains(normQuery);
+}
+
+/// Kiểm tra có ít nhất 1 trường trong [fields] khớp từ khoá (hỗ trợ tiếng Việt không dấu).
+bool matchesSellerQuery(String rawQuery, Iterable<String> fields) {
+  final trimmed = rawQuery.trim();
+  if (trimmed.isEmpty) return true;
+  final lowerQuery = trimmed.toLowerCase();
+  final normQuery = normalizeSearch(trimmed);
+  return fields.any((f) => _matchesNormalized(f, lowerQuery, normQuery));
+}
 
 /// Stream danh sách đơn hàng đã được lọc theo tab và từ khóa (hỗ trợ cả tiếng Việt không dấu).
 final filteredSellerOrdersProvider = Provider<AsyncValue<List<Order>>>((ref) {
@@ -69,36 +87,19 @@ final filteredSellerOrdersProvider = Provider<AsyncValue<List<Order>>>((ref) {
 
   return ordersAsync.whenData((orders) {
     return orders.where((order) {
-      if (filterStatus != null && order.status != filterStatus) {
-        return false;
-      }
-      if (query.isNotEmpty) {
-        final matchesCode = order.id.toLowerCase().contains(query) ||
-            order.shortCode.toLowerCase().contains(query);
-        final matchesRecipient =
-            order.shipping.receiverName.toLowerCase().contains(query) ||
-                (normQuery.isNotEmpty &&
-                    normalizeSearch(order.shipping.receiverName)
-                        .contains(normQuery));
-        final matchesPhone =
-            order.shipping.phone.toLowerCase().contains(query);
-        if (!matchesCode && !matchesRecipient && !matchesPhone) {
-          return false;
-        }
-      }
-      return true;
+      if (filterStatus != null && order.status != filterStatus) return false;
+      if (query.isEmpty) return true;
+      return order.id.toLowerCase().contains(query) ||
+          order.shortCode.toLowerCase().contains(query) ||
+          _matchesNormalized(order.shipping.receiverName, query, normQuery) ||
+          order.shipping.phone.toLowerCase().contains(query);
     }).toList();
   });
 });
 
 /// Notifier lưu từ khóa tìm kiếm sản phẩm cho Seller.
-class ProductSearchQueryNotifier extends Notifier<String> {
-  @override
-  String build() => '';
-
-  @override
-  set state(String value) => super.state = value;
-  void set(String value) => super.state = value;
+class ProductSearchQueryNotifier extends _SellerStateNotifier<String> {
+  ProductSearchQueryNotifier() : super('');
 }
 
 /// Từ khóa tìm kiếm sản phẩm cho Seller.
@@ -107,13 +108,8 @@ final sellerProductSearchQueryProvider =
         ProductSearchQueryNotifier.new);
 
 /// Notifier lưu danh mục lọc sản phẩm.
-class ProductCategoryFilterNotifier extends Notifier<String?> {
-  @override
-  String? build() => null;
-
-  @override
-  set state(String? value) => super.state = value;
-  void set(String? value) => super.state = value;
+class ProductCategoryFilterNotifier extends _SellerStateNotifier<String?> {
+  ProductCategoryFilterNotifier() : super(null);
 }
 
 /// Danh mục đang chọn để lọc sản phẩm Seller.
@@ -121,7 +117,7 @@ final sellerProductCategoryFilterProvider =
     NotifierProvider<ProductCategoryFilterNotifier, String?>(
         ProductCategoryFilterNotifier.new);
 
-/// Enum bộ lọc trạng thái kinh doanh / tồn kho của sản phẩm
+/// Enum bộ lọc trạng thái kinh doanh / tồn kho của sản phẩm.
 enum SellerProductStatusFilter {
   all('Tất cả trạng thái'),
   available('Đang bán'),
@@ -133,22 +129,18 @@ enum SellerProductStatusFilter {
   final String label;
 }
 
-/// Notifier lưu trạng thái lọc sản phẩm
-class ProductStatusFilterNotifier extends Notifier<SellerProductStatusFilter> {
-  @override
-  SellerProductStatusFilter build() => SellerProductStatusFilter.all;
-
-  @override
-  set state(SellerProductStatusFilter value) => super.state = value;
-  void set(SellerProductStatusFilter value) => super.state = value;
+/// Notifier lưu trạng thái lọc sản phẩm.
+class ProductStatusFilterNotifier
+    extends _SellerStateNotifier<SellerProductStatusFilter> {
+  ProductStatusFilterNotifier() : super(SellerProductStatusFilter.all);
 }
 
-/// Bộ lọc trạng thái sản phẩm đang chọn
+/// Bộ lọc trạng thái sản phẩm đang chọn.
 final sellerProductStatusFilterProvider =
     NotifierProvider<ProductStatusFilterNotifier, SellerProductStatusFilter>(
         ProductStatusFilterNotifier.new);
 
-/// Provider thống kê tổng số lượng đã bán của từng sản phẩm (theo các phiếu xuất sale_online)
+/// Provider thống kê tổng số lượng đã bán của từng sản phẩm (theo các phiếu xuất sale_online).
 final productSalesCountMapProvider = Provider<Map<String, int>>((ref) {
   final movementsAsync = ref.watch(stockMovementsStreamProvider);
   return movementsAsync.maybeWhen(
@@ -180,31 +172,18 @@ final filteredSellerProductsProvider =
       if (categoryFilter != null && item.categoryId != categoryFilter) {
         return false;
       }
-      switch (statusFilter) {
-        case SellerProductStatusFilter.all:
-          break;
-        case SellerProductStatusFilter.available:
-          if (!item.isAvailable) return false;
-          break;
-        case SellerProductStatusFilter.hidden:
-          if (item.isAvailable) return false;
-          break;
-        case SellerProductStatusFilter.outOfStock:
-          if (!item.isOutOfStock) return false;
-          break;
-        case SellerProductStatusFilter.lowStock:
-          if (!item.isLowStock) return false;
-          break;
-      }
-      if (query.isNotEmpty) {
-        final matchesName = item.productName.toLowerCase().contains(query) ||
-            (normQuery.isNotEmpty &&
-                normalizeSearch(item.productName).contains(normQuery));
-        final matchesSku = item.sku.toLowerCase().contains(query);
-        final matchesId = item.productId.toLowerCase().contains(query);
-        if (!matchesName && !matchesSku && !matchesId) return false;
-      }
-      return true;
+      final statusMatches = switch (statusFilter) {
+        SellerProductStatusFilter.all => true,
+        SellerProductStatusFilter.available => item.isAvailable,
+        SellerProductStatusFilter.hidden => !item.isAvailable,
+        SellerProductStatusFilter.outOfStock => item.isOutOfStock,
+        SellerProductStatusFilter.lowStock => item.isLowStock,
+      };
+      if (!statusMatches) return false;
+      if (query.isEmpty) return true;
+      return _matchesNormalized(item.productName, query, normQuery) ||
+          item.sku.toLowerCase().contains(query) ||
+          item.productId.toLowerCase().contains(query);
     }).toList();
   });
 });

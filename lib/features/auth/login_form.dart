@@ -1,9 +1,6 @@
 // lib/features/auth/login_form.dart
-// Form Đăng nhập — prototype CW.login. Đã bỏ nút Google/Facebook
-// (Firebase gói Spark chưa cấu hình provider đó).
-//
-// Checklist 2.1: đăng nhập bằng Email & Password. Lỗi hiện inline ngay
-// dưới ô bị sai, không chỉ báo bằng SnackBar.
+// Form Đăng nhập — prototype CW.login.
+// Checklist 2.1: đăng nhập bằng Email & Password, lỗi hiện inline dưới ô bị sai.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth_providers.dart';
 import '../../core/auth_service.dart';
+import '../../core/theme.dart';
+import 'auth_form_widgets.dart';
 import 'forgot_password_dialog.dart';
 
 class LoginForm extends ConsumerStatefulWidget {
@@ -22,16 +21,14 @@ class LoginForm extends ConsumerStatefulWidget {
 }
 
 class _LoginFormState extends ConsumerState<LoginForm> {
-  static const String _kRememberKey = 'remember_account';
-  static const String _kSavedEmailKey = 'saved_login_email';
+  static const _kRememberKey = 'remember_account';
+  static const _kSavedEmailKey = 'saved_login_email';
 
-  final _loginFormKey = GlobalKey<FormState>();
-  final _loginEmailController = TextEditingController();
-  final _loginPasswordController = TextEditingController();
-  bool _obscureLoginPwd = true;
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePwd = true;
   bool _rememberAccount = false;
-
-  /// Lỗi server (sai mật khẩu, email chưa đăng ký...) hiện dưới form.
   String? _serverError;
 
   @override
@@ -48,53 +45,43 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       if (mounted && remember && savedEmail.isNotEmpty) {
         setState(() {
           _rememberAccount = true;
-          _loginEmailController.text = savedEmail;
+          _emailController.text = savedEmail;
         });
       }
-    } catch (_) {
-      // Bỏ qua lỗi SharedPreferences nếu không khả dụng
-    }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _loginEmailController.dispose();
-    _loginPasswordController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _handleLogin() async {
+  Future<void> _handleLogin() async {
     setState(() => _serverError = null);
-    if (!_loginFormKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
 
     ref.read(authLoadingProvider.notifier).state = true;
     final result = await ref.read(authServiceProvider).signIn(
-          email: _loginEmailController.text,
-          password: _loginPasswordController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
         );
     ref.read(authLoadingProvider.notifier).state = false;
     if (!mounted) return;
 
     if (result.success) {
-      // Lưu hoặc xoá tài khoản theo lựa chọn ghi nhớ
       try {
         final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_kRememberKey, _rememberAccount);
         if (_rememberAccount) {
-          await prefs.setBool(_kRememberKey, true);
-          await prefs.setString(_kSavedEmailKey, _loginEmailController.text.trim());
+          await prefs.setString(_kSavedEmailKey, _emailController.text.trim());
         } else {
-          await prefs.setBool(_kRememberKey, false);
           await prefs.remove(_kSavedEmailKey);
         }
       } catch (_) {}
+      if (!mounted) return;
 
-      // Trước đây chỉ `return;` và để route guard tự đá về trang chủ. Guard đọc
-      // trạng thái qua `authStateChanges().asyncExpand(...)` (router.dart:39) —
-      // phải chờ Firestore trả `users/{uid}` mới ra quyết định, nên nếu đọc
-      // Firestore chậm hoặc bị chặn quyền thì guard im lặng và người dùng thấy
-      // "bấm Đăng nhập không có sự kiện gì".
-      //
-      // Tự điều hướng + báo kết quả: không phụ thuộc timing của guard.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Đăng nhập thành công.')),
       );
@@ -108,9 +95,10 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authLoadingProvider);
+    final theme = Theme.of(context).textTheme;
 
     return Form(
-      key: _loginFormKey,
+      key: _formKey,
       child: Column(
         key: const ValueKey('LoginForm'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -118,26 +106,23 @@ class _LoginFormState extends ConsumerState<LoginForm> {
           Text(
             'Đăng nhập',
             key: const ValueKey('title'),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
-                ),
+            style: theme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
           ),
           const SizedBox(height: 5),
           Text(
             'Dùng tài khoản đã đăng ký để xem đơn và lịch sử mua.',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: const Color(0xFF64748B)),
+            style: theme.bodyMedium?.copyWith(color: kAuthInkMuted),
           ),
           const SizedBox(height: 24),
-          _fieldLabel('Email'),
+          authFieldLabel('Email'),
           const SizedBox(height: 8),
           TextFormField(
-            controller: _loginEmailController,
+            controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: _inputDecoration(''),
+            decoration: authInputDecoration(),
             validator: (value) {
               if (value == null || value.isEmpty) return 'Vui lòng nhập email';
               if (!value.contains('@')) return 'Email không hợp lệ';
@@ -145,25 +130,20 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             },
           ),
           const SizedBox(height: 13),
-          _fieldLabel('Mật khẩu'),
+          authFieldLabel('Mật khẩu'),
           const SizedBox(height: 8),
           TextFormField(
-            controller: _loginPasswordController,
-            obscureText: _obscureLoginPwd,
-            decoration: _inputDecoration('').copyWith(
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureLoginPwd ? Icons.visibility_off : Icons.visibility,
-                  color: const Color(0xFF64748B),
-                ),
-                onPressed: () =>
-                    setState(() => _obscureLoginPwd = !_obscureLoginPwd),
+            controller: _passwordController,
+            obscureText: _obscurePwd,
+            decoration: authInputDecoration(
+              suffixIcon: authPasswordToggle(
+                obscure: _obscurePwd,
+                onPressed: () => setState(() => _obscurePwd = !_obscurePwd),
               ),
             ),
-            validator: (value) {
-              if (value == null || value.isEmpty) return 'Vui lòng nhập mật khẩu';
-              return null;
-            },
+            validator: (value) => (value == null || value.isEmpty)
+                ? 'Vui lòng nhập mật khẩu'
+                : null,
           ),
           const SizedBox(height: 13),
           Row(
@@ -171,11 +151,8 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             children: [
               InkWell(
                 borderRadius: BorderRadius.circular(6),
-                onTap: () {
-                  setState(() {
-                    _rememberAccount = !_rememberAccount;
-                  });
-                },
+                onTap: () =>
+                    setState(() => _rememberAccount = !_rememberAccount),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
@@ -187,18 +164,15 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                         child: Checkbox(
                           key: const ValueKey('rememberAccountCheckbox'),
                           value: _rememberAccount,
-                          activeColor: const Color(0xFF1D4ED8),
+                          activeColor: kAuthBrandBlue,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                           ),
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
                           visualDensity: VisualDensity.compact,
-                          onChanged: (val) {
-                            setState(() {
-                              _rememberAccount = val ?? false;
-                            });
-                          },
+                          onChanged: (val) =>
+                              setState(() => _rememberAccount = val ?? false),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -207,7 +181,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF334155),
+                          color: AppColors.ink2,
                         ),
                       ),
                     ],
@@ -226,7 +200,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1D4ED8),
+                    color: kAuthBrandBlue,
                   ),
                 ),
               ),
@@ -234,119 +208,22 @@ class _LoginFormState extends ConsumerState<LoginForm> {
           ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEE2E2),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              padding: const EdgeInsets.all(11),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline,
-                      color: Color(0xFFB91C1C), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _serverError!,
-                      style: const TextStyle(
-                        color: Color(0xFFB91C1C),
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            AuthErrorBox(message: _serverError!),
           ],
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: isLoading ? null : _handleLogin,
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1D4ED8),
-              minimumSize: const Size.fromHeight(56),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(Colors.white),
-                    ),
-                  )
-                : const Text(
-                    'Đăng nhập',
-                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
-                  ),
+          AuthPrimaryButton(
+            label: 'Đăng nhập',
+            isLoading: isLoading,
+            onPressed: _handleLogin,
           ),
           const SizedBox(height: 13),
-          Text.rich(
-            TextSpan(
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-              children: [
-                const TextSpan(text: 'Chưa có tài khoản? '),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.baseline,
-                  baseline: TextBaseline.alphabetic,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () =>
-                          ref.read(isLoginProvider.notifier).state = false,
-                      child: const Text(
-                        'Đăng ký miễn phí',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1D4ED8),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          AuthSwitchLink(
+            prefix: 'Chưa có tài khoản? ',
+            actionLabel: 'Đăng ký miễn phí',
+            onTap: () => ref.read(isLoginProvider.notifier).state = false,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _fieldLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF64748B),
-        letterSpacing: 0.3,
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: Color(0xFF1D4ED8), width: 1.5),
-      ),
-      errorStyle: const TextStyle(fontSize: 12),
     );
   }
 }

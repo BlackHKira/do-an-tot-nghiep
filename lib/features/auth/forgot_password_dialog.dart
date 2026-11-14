@@ -1,9 +1,5 @@
 // lib/features/auth/forgot_password_dialog.dart
-// Hộp thoại quên mật khẩu — prototype `data-act="fgt"` (60-boot.js:807).
-// Nhập email → Firebase gửi link đặt lại mật khẩu (hết hạn sau 30 phút).
-//
-// Mở rộng so với đặc tả: FR-01 chỉ yêu cầu đăng ký / đăng nhập, không có
-// yêu cầu khôi phục mật khẩu. Xem giải thích ở `AuthService.sendPasswordResetEmail`.
+// Hộp thoại quên mật khẩu — gửi email đặt lại mật khẩu (hết hạn sau 30 phút).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,17 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_service.dart';
 import '../../core/theme.dart';
+import 'auth_form_widgets.dart';
 
 /// Mở hộp thoại quên mật khẩu. Trả về khi khách đóng.
-Future<void> showForgotPasswordDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => const ForgotPasswordDialog(),
-  );
-}
+Future<void> showForgotPasswordDialog(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (_) => const ForgotPasswordDialog(),
+    );
 
-/// Hộp thoại quên mật khẩu. Public để test dựng trực tiếp, khách thì gọi
-/// qua [showForgotPasswordDialog].
+/// Hộp thoại quên mật khẩu. Public để test dựng trực tiếp.
 class ForgotPasswordDialog extends ConsumerStatefulWidget {
   const ForgotPasswordDialog({super.key});
 
@@ -33,13 +27,8 @@ class ForgotPasswordDialog extends ConsumerStatefulWidget {
 class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-
   bool _sending = false;
-
-  /// Email đã gửi — hiện trạng thái thành công thay cho form.
   String? _sentTo;
-
-  /// Lỗi từ Firebase, hiện dưới ô email.
   String? _serverError;
 
   @override
@@ -49,19 +38,16 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_sending) return;
-
+    if (!_formKey.currentState!.validate() || _sending) return;
     setState(() {
       _sending = true;
       _serverError = null;
     });
 
     final email = _emailController.text.trim();
-    final result = await ref.read(authServiceProvider).sendPasswordResetEmail(
-          email: email,
-        );
-
+    final result = await ref
+        .read(authServiceProvider)
+        .sendPasswordResetEmail(email: email);
     if (!mounted) return;
 
     setState(() {
@@ -88,7 +74,7 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: sent ? _SentView(email: _sentTo!) : _form(),
+        child: sent ? _SentView(email: _sentTo!) : _form(context),
       ),
       actions: sent
           ? [
@@ -116,7 +102,7 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
     );
   }
 
-  Form _form() {
+  Widget _form(BuildContext context) {
     return Form(
       key: _formKey,
       child: Column(
@@ -157,21 +143,11 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
           ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.errLight,
-                borderRadius: BorderRadius.circular(AppTokens.radiusSmall),
-              ),
-              child: Text(
-                _serverError!,
-                style: const TextStyle(
-                  color: AppColors.errDark,
-                  fontSize: 12.5,
-                  height: 1.5,
-                ),
-              ),
+            AuthErrorBox(
+              message: _serverError!,
+              showIcon: false,
+              fontSize: 12.5,
+              padding: 10,
             ),
           ],
         ],
@@ -180,10 +156,6 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   }
 }
 
-/// Trạng thái thành công — nói rõ email đã nhận link và bước tiếp theo.
-///
-/// Cố tình **không** nói "email này chưa đăng ký": Firebase trả về thành công
-/// cho cả email có lẫn không có, và phân biệt thì lộ danh sách tài khoản.
 class _SentView extends StatelessWidget {
   const _SentView({required this.email});
 
@@ -191,6 +163,11 @@ class _SentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mutedStyle = TextStyle(
+      fontSize: 13,
+      height: 1.6,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,21 +191,12 @@ class _SentView extends StatelessWidget {
         Text(
           'Hãy mở hộp thư (kể cả thư spam) và bấm vào link. Link hết hạn sau '
           '30 phút và chỉ dùng được một lần.',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: mutedStyle,
         ),
         const SizedBox(height: 10),
         Text(
-          'Không thấy link? Kiểm tra địa chỉ có gõ đúng không, hoặc thử lại '
-          'sau ít phút.',
-          style: TextStyle(
-            fontSize: 12.5,
-            height: 1.6,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          'Không thấy link? Kiểm tra địa chỉ có gõ đúng không, hoặc thử lại sau ít phút.',
+          style: mutedStyle.copyWith(fontSize: 12.5),
         ),
       ],
     );

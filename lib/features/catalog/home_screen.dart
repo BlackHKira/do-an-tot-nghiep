@@ -1,21 +1,17 @@
 // lib/features/catalog/home_screen.dart
 // Trang chủ storefront — prototype §5.2 / CW.home.
-//
-// Thứ tự khối: banner Flash Sale → 4 trust badge → dải kêu gọi tạo tài
-// khoản → 11 hàng carousel theo danh mục → dải cam kết cửa hàng.
-//
-// Nhãn nav và icon danh mục lấy từ `categories` (schema chỉ có name +
-// sort_order); tab danh mục con chưa dựng vì api-spec §3.2 chưa có trường
-// `parent_id`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../features/cart/cart_controller.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
+import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
@@ -25,55 +21,81 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Trang chủ KHÔNG tải toàn bộ catalog: mỗi danh mục tự lấy dải riêng của
-    // nó ở [_CategoryRow]. Tải cả 500 sản phẩm là 26 MB ảnh base64, vượt trần
-    // 10 MiB của Firestore — đó là lý do trang này từng trắng im lặng.
     final categories = ref.watch(activeCategoriesProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: AppColors.bg,
       body: ListView(
-        // `bottom: 0` vì `WebFooter` là con cuối cùng — chừa padding sẽ để
-        // lộ nền xám của trang bên dưới nền footer tối.
         padding: const EdgeInsets.only(top: 15),
         children: [
-          const _FlashSaleBanner(),
+          const _PromoBanner(
+            minHeight: 196,
+            padding: EdgeInsets.symmetric(horizontal: 30, vertical: 26),
+            colors: [AppColors.brand600, Color(0xFF7C3AED)],
+            badge: 'FLASH SALE 12 GIỜ',
+            title: 'Giảm đến 40% linh kiện chính hãng',
+            titleSize: 30,
+            titleSpacing: -0.7,
+            subtitle: 'iPhone 15 Pro Max giảm 3.000.000₫ · SSD WD SN850X còn '
+                '1.899.000₫ · RAM Corsair DDR5 giảm 20%',
+            subtitleSize: 15.5,
+            subtitleSpacing: 6,
+            subtitleMaxWidth: 620,
+            emoji: '🔥',
+            emojiSize: 104,
+            emojiRight: 44,
+            emojiBottom: -26,
+          ),
           const SizedBox(height: 15),
           const _TrustRow(),
           const SizedBox(height: 22),
           const _AccountCallToAction(),
           const SizedBox(height: 26),
           ...categories.when(
-            data: (list) => [
-              if (list.isEmpty)
-                const _CatalogError(
-                  detail: 'Cửa hàng chưa có danh mục nào.',
-                  onRetry: null,
-                )
-              else
-                for (final category in list) ...[
-                  _CategoryRow(category: category),
-                  const SizedBox(height: 26),
-                ],
-            ],
+            data: (list) => list.isEmpty
+                ? const [
+                    CatalogErrorBox(
+                      title: 'Không tải được danh mục sản phẩm.',
+                      detail: 'Cửa hàng chưa có danh mục nào.',
+                      margin: EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                  ]
+                : [
+                    for (final category in list) ...[
+                      _CategoryRow(category: category),
+                      const SizedBox(height: 26),
+                    ],
+                  ],
             loading: () => const [
-              Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              Padding(padding: EdgeInsets.all(32), child: AppLoadingState()),
             ],
             error: (e, _) => [
-              _CatalogError(
+              CatalogErrorBox(
+                title: 'Không tải được danh mục sản phẩm.',
                 detail: '$e',
+                margin: const EdgeInsets.symmetric(horizontal: 16),
                 onRetry: () => ref.invalidate(categoriesProvider),
               ),
             ],
           ),
-          const _StorePromiseBanner(),
-          // Mobile cũng có footer. Trước đây chặn `width >= 900` theo đúng
-          // prototype (bản mobile `CM.*` không vẽ footer), nhưng khách chỉ
-          // thấy dải cam kết rồi trang hết — thiếu mối liên hệ và chính sách.
-          // `WebFooter` tự xuống 1 cột dưới 560px nên không vỡ ở điện thoại.
+          const _PromoBanner(
+            margin: EdgeInsets.only(top: 22),
+            minHeight: 126,
+            padding: EdgeInsets.all(17),
+            colors: [AppColors.ink1, AppColors.ink2],
+            badge: 'CAM KẾT CỬA HÀNG',
+            title: 'Hoàn tiền 100% nếu sai cam kết',
+            titleSize: 20,
+            titleSpacing: -0.4,
+            subtitle: 'Đền bằng tiền thật trong 24 giờ, không cần trả lại sản '
+                'phẩm trước.',
+            subtitleSize: 13.5,
+            subtitleSpacing: 4,
+            emoji: '🛡',
+            emojiSize: 74,
+            emojiRight: 11,
+            emojiBottom: -16,
+          ),
           const WebFooter(),
         ],
       ),
@@ -81,70 +103,65 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Báo lỗi tải catalog — luôn nói rõ nguyên nhân, không để khách tưởng cửa
-/// hàng hết hàng.
-class _CatalogError extends StatelessWidget {
-  const _CatalogError({required this.detail, required this.onRetry});
+class _PromoBanner extends StatelessWidget {
+  const _PromoBanner({
+    this.margin,
+    required this.minHeight,
+    required this.padding,
+    required this.colors,
+    required this.badge,
+    required this.title,
+    required this.titleSize,
+    required this.titleSpacing,
+    required this.subtitle,
+    required this.subtitleSize,
+    required this.subtitleSpacing,
+    this.subtitleMaxWidth,
+    required this.emoji,
+    required this.emojiSize,
+    required this.emojiRight,
+    required this.emojiBottom,
+  });
 
-  final String detail;
-  final VoidCallback? onRetry;
+  final EdgeInsetsGeometry? margin;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
+  final List<Color> colors;
+  final String badge;
+  final String title;
+  final double titleSize;
+  final double titleSpacing;
+  final String subtitle;
+  final double subtitleSize;
+  final double subtitleSpacing;
+  final double? subtitleMaxWidth;
+  final String emoji;
+  final double emojiSize;
+  final double emojiRight;
+  final double emojiBottom;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Không tải được danh mục sản phẩm.',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFB91C1C),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            detail,
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: const Text('Thử lại'),
-            ),
-          ],
-        ],
+    final subtitleText = Text(
+      subtitle,
+      style: TextStyle(
+        color: const Color(0xFFE0E7FF),
+        fontSize: subtitleSize,
+        height: 1.5,
       ),
     );
-  }
-}
 
-/// Banner Flash Sale — gradient #1d4ed8 → #7c3aed, không có ảnh sản phẩm,
-/// bên phải là emoji 🔥 mờ (prototype §5.2).
-class _FlashSaleBanner extends StatelessWidget {
-  const _FlashSaleBanner();
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 196),
-      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 26),
+      margin: margin,
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: padding,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1D4ED8), Color(0xFF7C3AED)],
+          colors: colors,
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -154,14 +171,15 @@ class _FlashSaleBanner extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
-                  'FLASH SALE 12 GIỜ',
-                  style: TextStyle(
+                child: Text(
+                  badge,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -169,37 +187,31 @@ class _FlashSaleBanner extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Giảm đến 40% linh kiện chính hãng',
+              Text(
+                title,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: titleSize,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.7,
+                  letterSpacing: titleSpacing,
                 ),
               ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 620),
-                child: Text(
-                  'iPhone 15 Pro Max giảm 3.000.000₫ · SSD WD SN850X còn '
-                  '1.899.000₫ · RAM Corsair DDR5 giảm 20%',
-                  style: TextStyle(
-                    color: Color(0xFFE0E7FF),
-                    fontSize: 15.5,
-                    height: 1.5,
-                  ),
-                ),
-              ),
+              SizedBox(height: subtitleSpacing),
+              subtitleMaxWidth != null
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: subtitleMaxWidth!),
+                      child: subtitleText,
+                    )
+                  : subtitleText,
             ],
           ),
           Positioned(
-            right: 44,
-            bottom: -26,
+            right: emojiRight,
+            bottom: emojiBottom,
             child: Text(
-              '🔥',
+              emoji,
               style: TextStyle(
-                fontSize: 104,
+                fontSize: emojiSize,
                 color: Colors.white.withValues(alpha: 0.28),
               ),
             ),
@@ -210,7 +222,6 @@ class _FlashSaleBanner extends StatelessWidget {
   }
 }
 
-/// Hàng 4 ô cam kết — Chính hãng / Giao 24h / COD / Đổi trả.
 class _TrustRow extends StatelessWidget {
   const _TrustRow();
 
@@ -223,21 +234,8 @@ class _TrustRow extends StatelessWidget {
       ('↩', 'Đổi trả 7 ngày', 'Không cần lý do'),
     ];
 
-    // KHÔNG dùng `GridView.count` + `childAspectRatio` ở đây: lưới ép chiều
-    // cao ô theo công thức, trong khi ô chứa 3 khối xếp dọc (icon + tiêu đề +
-    // mô tả, cả hai đều có thể xuống dòng). Ở khung 400px, `ListView` không
-    // có padding ngang nên lưới rộng đúng 400, `columns = 2`, ô cao 81px —
-    // ít hơn nội dung → RenderFlex tràn, hiện sọc vàng đen. Desktop 4 cột thì
-    // ô cao ~206px nên không lộ, vì thế cả 10 test cũ chạy ở 1400px đều không
-    // bắt được lỗi này.
-    // `Wrap` để chiều cao theo nội dung nên không thể tràn ở bất kỳ bề rộng
-    // nào — cùng cách `web_footer.dart` đã bỏ `GridView` cho 4 cột chân
-    // trang. `WrapCrossAlignment` chỉ có start/end/center, không `stretch`, nên
-    // các ô cùng hàng cao theo nội dung riêng thay vì bị kéo cho bằng nhau:
-    // ở bề rộng bình thường cả bốn đều một dòng nên vẫn đều nhau, khi nào
-    // chữ xuống dòng thì ô đó cao hơn — vẫn đẹp hơn là cắt bớt chữ.
     return LayoutBuilder(
-      builder: (context, constraints) {
+      builder: (_, constraints) {
         const spacing = 11.0;
         final columns = constraints.maxWidth < 1000 ? 2 : 4;
         final itemWidth =
@@ -247,39 +245,39 @@ class _TrustRow extends StatelessWidget {
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            for (final badge in badges)
+            for (final (icon, label, desc) in badges)
               SizedBox(
                 width: itemWidth,
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.line),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
                   ),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(badge.$1, style: const TextStyle(fontSize: 25)),
+                      Text(icon, style: const TextStyle(fontSize: 25)),
                       const SizedBox(height: 5),
                       Text(
-                        badge.$2,
+                        label,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.ink1,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        badge.$3,
+                        desc,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 11.5,
                           height: 1.4,
-                          color: Color(0xFF64748B),
+                          color: AppColors.ink3,
                         ),
                       ),
                     ],
@@ -293,21 +291,18 @@ class _TrustRow extends StatelessWidget {
   }
 }
 
-/// Dải "Chưa có tài khoản DHHShop?" — ẩn đi khi đã đăng nhập.
 class _AccountCallToAction extends ConsumerWidget {
   const _AccountCallToAction();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLoggedIn = ref.watch(authStateProvider).value != null;
-    if (isLoggedIn) return const SizedBox.shrink();
+    if (ref.watch(authStateProvider).value != null) {
+      return const SizedBox.shrink();
+    }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return CustomerCard(
+      color: AppColors.brand50,
+      borderColor: AppColors.line2,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -325,7 +320,7 @@ class _AccountCallToAction extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.ink1,
                   ),
                 ),
                 SizedBox(height: 3),
@@ -335,16 +330,12 @@ class _AccountCallToAction extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: Color(0xFF64748B),
+                    color: AppColors.ink3,
                   ),
                 ),
               ],
             ),
           ),
-          // `Wrap` thay cho `Row(mainAxisSize.min)`: `Row` không co được nên
-          // khi hai nút không vừa bề rộng còn lại thì tràn sang phải. Bề
-          // rộng bình thường hai nút vẫn nằm cùng hàng như cũ, hẹp hơn thì
-          // nút thứ hai tự xuống dòng.
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 9,
@@ -353,9 +344,9 @@ class _AccountCallToAction extends ConsumerWidget {
               OutlinedButton(
                 onPressed: () => context.push('/login'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
+                  foregroundColor: AppColors.ink1,
                   minimumSize: const Size(0, 40),
-                  side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+                  side: const BorderSide(color: AppColors.line2, width: 1.5),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -365,7 +356,7 @@ class _AccountCallToAction extends ConsumerWidget {
               FilledButton(
                 onPressed: () => context.push('/login'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1D4ED8),
+                  backgroundColor: AppColors.brand600,
                   minimumSize: const Size(0, 40),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -382,30 +373,18 @@ class _AccountCallToAction extends ConsumerWidget {
   }
 }
 
-/// Một hàng carousel của 1 danh mục — tối đa 10 sản phẩm, 5 thẻ/vuông nhìn.
-///
-/// Dải này tự lấy listener riêng theo danh mục ([categoryShowcaseProvider])
-/// thay vì dùng chung danh sách nhẹ của trang: chỉ dải trang chủ là nơi cần ảnh
-/// hiện sẵn, và 10 doc/dải thì vẫn nằm dưới trần 10 MiB của Firestore.
 class _CategoryRow extends ConsumerWidget {
   const _CategoryRow({required this.category});
 
   final Category category;
 
-  /// Thêm 1 đơn vị vào giỏ rồi báo bằng SnackBar — cùng cách báo với màn chi
-  /// tiết sản phẩm. Không cần chặn vượt tồn: `ProductCard` đã khoá nút khi
-  /// `!item.inStock` (product_card.dart), mà sản phẩm có tồn thì cộng 1 vẫn
-  /// nằm trong số đang bán.
   void _addToCart(BuildContext context, WidgetRef ref, CatalogItem item) {
     ref.read(cartProvider.notifier).add(item.product.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Đã thêm ${item.product.name} vào giỏ'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    AppFeedback.showSnackBar(
+      context,
+      'Đã thêm ${item.product.name} vào giỏ',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   @override
@@ -426,7 +405,7 @@ class _CategoryRow extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.ink1,
                 ),
               ),
             ),
@@ -434,7 +413,7 @@ class _CategoryRow extends ConsumerWidget {
               onPressed: () =>
                   context.go('/category?cat=${Uri.encodeComponent(category.id)}'),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF1D4ED8),
+                foregroundColor: AppColors.brand600,
                 padding: EdgeInsets.zero,
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -448,17 +427,12 @@ class _CategoryRow extends ConsumerWidget {
         ),
         const SizedBox(height: 11),
         if (showcase.hasError)
-          _RowMessage(text: 'Không tải được ${category.name}.')
+          _RowMessage('Không tải được ${category.name}.')
         else if (products.isEmpty && !showcase.isLoading)
-          const _RowMessage(text: 'Danh mục này chưa có sản phẩm.')
+          const _RowMessage('Danh mục này chưa có sản phẩm.')
         else
           LayoutBuilder(
-            builder: (context, constraints) {
-              // Bề rộng hẹp thì giảm số thẻ một khung nhìn, đúng media query của
-              // prototype (`.pgrid.g5` → 3 cột) và đúng cách
-              // `_RelatedProducts` bên dưới. Chia đều 5 thẻ ở mọi bề rộng thì
-              // ở 400px mỗi thẻ chỉ ~70px, bị chặn sàn 168px và nội dung thẻ
-              // tràn sang phải.
+            builder: (_, constraints) {
               final visible = constraints.maxWidth < 560 ? 2 : 5;
               final cardWidth =
                   (constraints.maxWidth - 13 * (visible - 1)) / visible;
@@ -468,8 +442,8 @@ class _CategoryRow extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   itemCount: products.length,
-                  separatorBuilder: (_, index) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) {
+                  separatorBuilder: (_, __) => const SizedBox(width: 13),
+                  itemBuilder: (_, index) {
                     final item = products[index];
                     return ProductCard(
                       item: item,
@@ -489,105 +463,19 @@ class _CategoryRow extends ConsumerWidget {
   }
 }
 
-/// Khung báo riêng cho một dải danh mục — "chưa có sản phẩm" khác hẳn với
-/// "tải lỗi", và cả hai đều phải nói ra thay vì để hàng trống lặng lẽ.
 class _RowMessage extends StatelessWidget {
-  const _RowMessage({required this.text});
+  const _RowMessage(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return CustomerCard(
+      radius: AppTokens.radiusLarge,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
-      ),
-    );
-  }
-}
-
-/// Dải cam kết cuối trang — gradient #0f172a → #334155 (prototype §5.2).
-class _StorePromiseBanner extends StatelessWidget {
-  const _StorePromiseBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 22),
-      constraints: const BoxConstraints(minHeight: 126),
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F172A), Color(0xFF334155)],
-        ),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  'CAM KẾT CỬA HÀNG',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Hoàn tiền 100% nếu sai cam kết',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Đền bằng tiền thật trong 24 giờ, không cần trả lại sản phẩm '
-                'trước.',
-                style: TextStyle(
-                  color: Color(0xFFE0E7FF),
-                  fontSize: 13.5,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-          Positioned(
-            right: 11,
-            bottom: -16,
-            child: Text(
-              '🛡',
-              style: TextStyle(
-                fontSize: 74,
-                color: Colors.white.withValues(alpha: 0.28),
-              ),
-            ),
-          ),
-        ],
+        style: const TextStyle(fontSize: 13.5, color: AppColors.ink3),
       ),
     );
   }

@@ -72,6 +72,26 @@ class Base64ImageCache {
     return s;
   }
 
+  static String _cleanBase64Payload(String trimmed) {
+    var clean =
+        trimmed.contains(',') ? trimmed.split(',').last.trim() : trimmed;
+    clean = clean
+        .replaceAll(RegExp(r'\s+'), '')
+        .replaceAll('-', '+')
+        .replaceAll('_', '/');
+
+    // Tự động bù dấu '=' padding nếu chuỗi Base64 bị cắt thiếu ở cuối khi copy.
+    final rem = clean.length % 4;
+    if (rem == 1) {
+      clean = clean.substring(0, clean.length - 1);
+    } else if (rem == 2) {
+      clean = '$clean==';
+    } else if (rem == 3) {
+      clean = '$clean=';
+    }
+    return clean;
+  }
+
   /// Giải mã chuỗi Base64 (hoặc Data URI `data:image/...;base64,...`) sang [Uint8List]
   /// có lưu đệm LRU. Trả về `null` nếu chuỗi rỗng hoặc không phải Base64 hợp lệ.
   static Uint8List? decode(String? raw) {
@@ -100,26 +120,7 @@ class Base64ImageCache {
     }
 
     try {
-      var clean =
-          trimmed.contains(',') ? trimmed.split(',').last.trim() : trimmed;
-      // Loại bỏ mọi khoảng trắng, xuống dòng (\r, \n, space) và chuẩn hoá URL-safe Base64
-      clean = clean
-          .replaceAll(RegExp(r'\s+'), '')
-          .replaceAll('-', '+')
-          .replaceAll('_', '/');
-
-      // Tự động bù dấu '=' padding nếu chuỗi Base64 bị cắt thiếu ở cuối khi copy
-      final rem = clean.length % 4;
-      if (rem == 1) {
-        // Độ dài chia 4 dư 1 không bao giờ hợp lệ trong chuẩn Base64 -> cắt ký tự thừa cuối
-        clean = clean.substring(0, clean.length - 1);
-      } else if (rem == 2) {
-        clean = '$clean==';
-      } else if (rem == 3) {
-        clean = '$clean=';
-      }
-
-      final bytes = base64Decode(clean);
+      final bytes = base64Decode(_cleanBase64Payload(trimmed));
       if (!isValidImageBytes(bytes)) {
         _invalidHashes.add(rawHash);
         return null;
@@ -145,24 +146,9 @@ class Base64ImageCache {
     final trimmed = normalizeImageInput(raw);
     if (trimmed.isEmpty) return 'Chuỗi ảnh trống.';
 
-    var clean =
-        trimmed.contains(',') ? trimmed.split(',').last.trim() : trimmed;
-    clean = clean
-        .replaceAll(RegExp(r'\s+'), '')
-        .replaceAll('-', '+')
-        .replaceAll('_', '/');
-
+    final clean = _cleanBase64Payload(trimmed);
     if (clean.length < 16) {
       return 'Chuỗi Base64 quá ngắn hoặc bị cắt thiếu.';
-    }
-
-    final rem = clean.length % 4;
-    if (rem == 1) {
-      clean = clean.substring(0, clean.length - 1);
-    } else if (rem == 2) {
-      clean = '$clean==';
-    } else if (rem == 3) {
-      clean = '$clean=';
     }
 
     Uint8List bytes;

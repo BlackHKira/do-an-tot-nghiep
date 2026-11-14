@@ -1,11 +1,22 @@
 // lib/features/orders/order_providers.dart
-// Riverpod providers cho Đơn hàng, Checkout và Vùng giao hàng.
+// Riverpod providers & helper màu trạng thái cho Đơn hàng, Checkout và Vùng giao hàng.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../repositories/order_repository.dart';
+
+/// Màu badge dùng chung theo trạng thái đơn hàng.
+Color orderStatusColor(OrderStatus status) => switch (status) {
+      OrderStatus.pending => const Color(0xFFEA580C),
+      OrderStatus.confirmed || OrderStatus.packing => const Color(0xFF0284C7),
+      OrderStatus.shipped => const Color(0xFF7C3AED),
+      OrderStatus.delivered || OrderStatus.completed => AppColors.ok,
+      OrderStatus.canceled => AppColors.ink4,
+    };
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   return OrderRepository(ref.watch(firestoreProvider));
