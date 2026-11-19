@@ -1,22 +1,17 @@
 name: CD
 
-# Quy trình phát hành 2 bước theo Tag:
-#   1. STAGING (`stag_*`, VD: `stag_19_11_v01`) — TỰ ĐỘNG CD:
-#      Đánh tag `stag_19_11_v01` → CI tự chạy check/test/build `web-build`
-#      → Ngay khi CI xanh, CD tự động lấy `web-build` của `stag_19_11_v01` đẩy lên Staging.
-#   2. PRODUCTION (`prod_*`, VD: `prod_19_11_v01`) — THỦ CÔNG CD:
-#      Khi Staging đã ổn định, đánh tag `prod_19_11_v01` → CI tự chạy check/test/build `web-build`
+# CD thủ công cho Production (và có thể chạy lại Staging nếu cần):
+#   1. STAGING (`stag_*`, VD: `stag_19_11_v01`):
+#      Tự động chạy ngay trong CI sau khi `rules` + `client` pass (job `deploy-staging`).
+#   2. PRODUCTION (`prod_*`, VD: `prod_19_11_v01`):
+#      Đánh tag `prod_19_11_v01` → CI kiểm thử & build sẵn `web-build`
 #      → Vào Actions → CD → Run workflow, nhập `prod_19_11_v01` (env = prod)
-#      → CD lấy đúng `web-build` của `prod_19_11_v01` đẩy lên Production + build Android APK.
+#      → CD tải đúng `web-build` từ CI của tag đó để đẩy lên Production + build Android APK.
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types:
-      - completed
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Tag cần deploy (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)
+        description: Tag đã pass CI (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)
         required: true
       env:
         description: Môi trường triển khai (prod = Live, stg = Staging Preview)
@@ -28,18 +23,12 @@ on:
           - stg
 
 concurrency:
-  group: cd-${{ github.event_name == 'workflow_run' && 'stg' || github.event.inputs.env }}
+  group: cd-${{ github.event.inputs.env }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: >-
-      Deploy Firebase (${{ github.event_name == 'workflow_run' && 'STAGING' || github.event.inputs.env == 'stg' && 'STAGING' || 'PRODUCTION' }})
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       (startsWith(github.event.workflow_run.head_branch, 'stag_') ||
-        contains(github.event.workflow_run.head_branch, '-rc')))
+    name: Deploy Firebase (${{ github.event.inputs.env }})
     runs-on: ubuntu-latest
     environment: env
     outputs:
@@ -47,20 +36,12 @@ jobs:
       image_tag: ${{ steps.resolve.outputs.image_tag }}
 
     steps:
-      - name: Xác định & Kiểm tra quy ước Tag theo môi trường
+      - name: Kiểm tra quy ước Tag theo môi trường
         id: resolve
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            DEPLOY_ENV="stg"
-            TAG="${{ github.event.workflow_run.head_branch }}"
-            CI_RUN_ID="${{ github.event.workflow_run.id }}"
-          else
-            DEPLOY_ENV="${{ github.event.inputs.env }}"
-            TAG="${{ github.event.inputs.image_tag }}"
-            CI_RUN_ID=""
-          fi
+          DEPLOY_ENV="${{ github.event.inputs.env }}"
+          TAG="${{ github.event.inputs.image_tag }}"
 
-          # Ràng buộc quy ước Tag: prod dùng prod_* (hoặc v*), stg dùng stag_*
           if [ "$DEPLOY_ENV" = "prod" ]; then
             case "$TAG" in
               prod_*|v*) ;;
@@ -81,27 +62,13 @@ jobs:
 
           echo "deploy_env=$DEPLOY_ENV" >> "$GITHUB_OUTPUT"
           echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "checkout_ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
-          echo "ci_run_id=$CI_RUN_ID" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.resolve.outputs.checkout_ref }}
+          ref: refs/tags/${{ steps.resolve.outputs.image_tag }}
 
-      # 1. Tự động tải artifact web-build từ CI (khi chạy tự động Staging sau CI)
-      - name: Tải web-build từ CI (Auto Staging)
-        if: steps.resolve.outputs.ci_run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          name: web-build
-          path: build/web
-          run-id: ${{ steps.resolve.outputs.ci_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # 2. Khi chạy thủ công (Production với tag prod_19_11_v01), tìm CI run xanh của tag đó để lấy web-build
       - name: Tải web-build từ CI của Tag ${{ steps.resolve.outputs.image_tag }}
-        id: fetch_manual
-        if: steps.resolve.outputs.ci_run_id == ''
+        id: fetch_ci
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -117,20 +84,22 @@ jobs:
             echo "==> Đã tải artifact web-build từ CI run #$RUN_ID của tag ${{ steps.resolve.outputs.image_tag }}"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "==> Chưa có artifact CI cho tag ${{ steps.resolve.outputs.image_tag }}, sẽ build trực tiếp tại tag này"
+            echo "==> Chưa có artifact CI cho tag ${{ steps.resolve.outputs.image_tag }}, sẽ kiểm thử & build tại tag này"
           fi
 
       - uses: subosito/flutter-action@v2
-        if: steps.resolve.outputs.ci_run_id == '' && steps.fetch_manual.outputs.found != 'true'
+        if: steps.fetch_ci.outputs.found != 'true'
         with:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
 
-      - name: Fallback build web tại Tag (nếu chưa có artifact từ CI)
-        if: steps.resolve.outputs.ci_run_id == '' && steps.fetch_manual.outputs.found != 'true'
+      - name: Fallback kiểm thử & build web tại Tag (nếu chưa có artifact CI)
+        if: steps.fetch_ci.outputs.found != 'true'
         run: |
           flutter pub get
+          flutter analyze
+          flutter test
           flutter build web --release \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
@@ -151,9 +120,9 @@ jobs:
           ./scripts/deploy.sh
 
   build-android:
-    name: Build Android APK (Production @ ${{ needs.deploy.outputs.image_tag }})
+    name: Build Android APK (Production)
     needs: deploy
-    if: ${{ needs.deploy.outputs.deploy_env == 'prod' }}
+    if: needs.deploy.outputs.deploy_env == 'prod'
     runs-on: ubuntu-latest
     environment: env
 
