@@ -8,6 +8,7 @@ on:
     branches: ['**']
     tags:
       - 'stag_*'
+      - 'prod_*'
       - 'v*'
   pull_request:
     branches: [main]

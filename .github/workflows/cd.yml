@@ -1,13 +1,13 @@
 name: CD
 
-# Tách biệt hoàn toàn CI (Check + Test + Build) và CD (Chỉ lấy artifact từ CI để Deploy):
-#   1. STAGING (Tự động sau khi CI xanh trên tag `stag_*` / `*-rc*`):
-#      Bạn đánh tag `stag_DD.MM.YYYY_vN` và push lên → CI chạy check/test/build `web-build`
-#      → CI xong & xanh → CD tự động tải đúng `web-build` đó và gọi `scripts/deploy.sh` lên Staging.
-#   2. PRODUCTION (Thủ công):
-#      Sau khi kiểm tra Staging ổn, vào Actions → CD → Run workflow → nhập `image_tag` và chọn `prod`
-#      → CD lấy đúng `web-build` từ lượt CI của tag đó (hoặc build đúng tag nếu artifact đã hết hạn)
-#      và đẩy lên Production + build Android APK.
+# Quy trình phát hành 2 bước theo Tag:
+#   1. STAGING (`stag_*`, VD: `stag_19_11_v01`) — TỰ ĐỘNG CD:
+#      Đánh tag `stag_19_11_v01` → CI tự chạy check/test/build `web-build`
+#      → Ngay khi CI xanh, CD tự động lấy `web-build` của `stag_19_11_v01` đẩy lên Staging.
+#   2. PRODUCTION (`prod_*`, VD: `prod_19_11_v01`) — THỦ CÔNG CD:
+#      Khi Staging đã ổn định, đánh tag `prod_19_11_v01` → CI tự chạy check/test/build `web-build`
+#      → Vào Actions → CD → Run workflow, nhập `prod_19_11_v01` (env = prod)
+#      → CD lấy đúng `web-build` của `prod_19_11_v01` đẩy lên Production + build Android APK.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Tag đã pass CI & Staging (VD: stag_19.11.2026_v1)
+        description: Tag cần deploy (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)
         required: true
       env:
         description: Môi trường triển khai (prod = Live, stg = Staging Preview)
@@ -47,27 +47,49 @@ jobs:
       image_tag: ${{ steps.resolve.outputs.image_tag }}
 
     steps:
-      - name: Xác định môi trường, Tag và CI Run ID
+      - name: Xác định & Kiểm tra quy ước Tag theo môi trường
         id: resolve
         run: |
           if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            echo "deploy_env=stg" >> "$GITHUB_OUTPUT"
-            echo "image_tag=${{ github.event.workflow_run.head_branch }}" >> "$GITHUB_OUTPUT"
-            echo "checkout_ref=refs/tags/${{ github.event.workflow_run.head_branch }}" >> "$GITHUB_OUTPUT"
-            echo "ci_run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
+            DEPLOY_ENV="stg"
+            TAG="${{ github.event.workflow_run.head_branch }}"
+            CI_RUN_ID="${{ github.event.workflow_run.id }}"
           else
-            echo "deploy_env=${{ github.event.inputs.env }}" >> "$GITHUB_OUTPUT"
-            echo "image_tag=${{ github.event.inputs.image_tag }}" >> "$GITHUB_OUTPUT"
-            echo "checkout_ref=refs/tags/${{ github.event.inputs.image_tag }}" >> "$GITHUB_OUTPUT"
-            echo "ci_run_id=" >> "$GITHUB_OUTPUT"
+            DEPLOY_ENV="${{ github.event.inputs.env }}"
+            TAG="${{ github.event.inputs.image_tag }}"
+            CI_RUN_ID=""
           fi
+
+          # Ràng buộc quy ước Tag: prod dùng prod_* (hoặc v*), stg dùng stag_*
+          if [ "$DEPLOY_ENV" = "prod" ]; then
+            case "$TAG" in
+              prod_*|v*) ;;
+              *)
+                echo "ERROR: Môi trường PRODUCTION chỉ nhận tag bắt đầu bằng 'prod_' (VD: prod_19_11_v01) hoặc 'v*'."
+                exit 1
+                ;;
+            esac
+          elif [ "$DEPLOY_ENV" = "stg" ]; then
+            case "$TAG" in
+              stag_*|*-rc*) ;;
+              *)
+                echo "ERROR: Môi trường STAGING chỉ nhận tag bắt đầu bằng 'stag_' (VD: stag_19_11_v01)."
+                exit 1
+                ;;
+            esac
+          fi
+
+          echo "deploy_env=$DEPLOY_ENV" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "checkout_ref=refs/tags/$TAG" >> "$GITHUB_OUTPUT"
+          echo "ci_run_id=$CI_RUN_ID" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.resolve.outputs.checkout_ref }}
 
-      # Ưu tiên tải đúng artifact `web-build` đã được CI kiểm thử và build sẵn
-      - name: Tải web-build từ CI (khi chạy tự động sau CI)
+      # 1. Tự động tải artifact web-build từ CI (khi chạy tự động Staging sau CI)
+      - name: Tải web-build từ CI (Auto Staging)
         if: steps.resolve.outputs.ci_run_id != ''
         uses: actions/download-artifact@v4
         with:
@@ -76,9 +98,8 @@ jobs:
           run-id: ${{ steps.resolve.outputs.ci_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Khi chạy thủ công (Production), tìm CI run thành công gần nhất của tag để tải artifact;
-      # chỉ build lại nếu artifact của tag đó đã quá hạn lưu trữ.
-      - name: Tìm & tải web-build từ CI của Tag (khi chạy thủ công)
+      # 2. Khi chạy thủ công (Production với tag prod_19_11_v01), tìm CI run xanh của tag đó để lấy web-build
+      - name: Tải web-build từ CI của Tag ${{ steps.resolve.outputs.image_tag }}
         id: fetch_manual
         if: steps.resolve.outputs.ci_run_id == ''
         env:
@@ -93,10 +114,10 @@ jobs:
             --jq '.[0].databaseId // ""')
           if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n web-build -D build/web; then
             echo "found=true" >> "$GITHUB_OUTPUT"
-            echo "==> Đã tải artifact web-build từ CI run #$RUN_ID"
+            echo "==> Đã tải artifact web-build từ CI run #$RUN_ID của tag ${{ steps.resolve.outputs.image_tag }}"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "==> Không tìm thấy artifact từ CI, sẽ build lại đúng tại tag ${{ steps.resolve.outputs.image_tag }}"
+            echo "==> Chưa có artifact CI cho tag ${{ steps.resolve.outputs.image_tag }}, sẽ build trực tiếp tại tag này"
           fi
 
       - uses: subosito/flutter-action@v2
@@ -106,7 +127,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Fallback build web tại Tag (nếu artifact CI đã hết hạn)
+      - name: Fallback build web tại Tag (nếu chưa có artifact từ CI)
         if: steps.resolve.outputs.ci_run_id == '' && steps.fetch_manual.outputs.found != 'true'
         run: |
           flutter pub get
