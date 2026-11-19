@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Tag đã pass CI (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)
+        description: 'Tag đã pass CI (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)'
         required: true
       env:
-        description: Môi trường triển khai (prod = Live, stg = Staging Preview)
+        description: 'Môi trường triển khai (prod = Live, stg = Staging Preview)'
         type: choice
         required: true
         default: prod
