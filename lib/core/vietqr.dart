@@ -16,10 +16,12 @@ class VietQrHelper {
     final sanitizedAcc = bankAccountNo.trim();
     final roundedAmount = amount.round();
     final encodedContent = Uri.encodeComponent(content.trim());
-    final encodedName = Uri.encodeComponent(accountName.trim());
 
-    return 'https://img.vietqr.io/image/$sanitizedBin-$sanitizedAcc-compact2.png'
-        '?amount=$roundedAmount&addInfo=$encodedContent&accountName=$encodedName';
+    // Sử dụng cổng ảnh PNG của SePay (trả về image/png trực tiếp + CORS *,
+    // tránh img.vietqr.io redirect 301 sang .svg khiến Image.network báo lỗi).
+    return 'https://qr.sepay.vn/img'
+        '?acc=$sanitizedAcc&bank=$sanitizedBin&amount=$roundedAmount'
+        '&des=$encodedContent&template=compact';
   }
 
   /// Sinh chuỗi dữ liệu EMVCo QR code chuẩn Napas (client-side Dart)

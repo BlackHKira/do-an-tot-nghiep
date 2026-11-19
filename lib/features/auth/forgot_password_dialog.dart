@@ -1,9 +1,5 @@
 // lib/features/auth/forgot_password_dialog.dart
-// Hộp thoại quên mật khẩu — prototype `data-act="fgt"` (60-boot.js:807).
-// Nhập email → Firebase gửi link đặt lại mật khẩu (hết hạn sau 30 phút).
-//
-// Mở rộng so với đặc tả: FR-01 chỉ yêu cầu đăng ký / đăng nhập, không có
-// yêu cầu khôi phục mật khẩu. Xem giải thích ở `AuthService.sendPasswordResetEmail`.
+// Hộp thoại quên mật khẩu — gửi email đặt lại mật khẩu (hết hạn sau 30 phút).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,17 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_service.dart';
 import '../../core/theme.dart';
+import 'auth_form_widgets.dart';
 
 /// Mở hộp thoại quên mật khẩu. Trả về khi khách đóng.
-Future<void> showForgotPasswordDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => const ForgotPasswordDialog(),
-  );
-}
+Future<void> showForgotPasswordDialog(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (_) => const ForgotPasswordDialog(),
+    );
 
-/// Hộp thoại quên mật khẩu. Public để test dựng trực tiếp, khách thì gọi
-/// qua [showForgotPasswordDialog].
+/// Hộp thoại quên mật khẩu. Public để test dựng trực tiếp.
 class ForgotPasswordDialog extends ConsumerStatefulWidget {
   const ForgotPasswordDialog({super.key});
 
@@ -33,13 +27,8 @@ class ForgotPasswordDialog extends ConsumerStatefulWidget {
 class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-
   bool _sending = false;
-
-  /// Email đã gửi — hiện trạng thái thành công thay cho form.
   String? _sentTo;
-
-  /// Lỗi từ Firebase, hiện dưới ô email.
   String? _serverError;
 
   @override
@@ -49,19 +38,16 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_sending) return;
-
+    if (!_formKey.currentState!.validate() || _sending) return;
     setState(() {
       _sending = true;
       _serverError = null;
     });
 
     final email = _emailController.text.trim();
-    final result = await ref.read(authServiceProvider).sendPasswordResetEmail(
-          email: email,
-        );
-
+    final result = await ref
+        .read(authServiceProvider)
+        .sendPasswordResetEmail(email: email);
     if (!mounted) return;
 
     setState(() {
@@ -79,36 +65,84 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
     final sent = _sentTo != null;
 
     return AlertDialog(
+      backgroundColor: AppColors.card,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.line),
       ),
-      title: Text(
-        sent ? 'Đã gửi liên kết' : 'Quên mật khẩu',
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19),
+      title: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: sent ? AppColors.emeraldBg : AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              sent ? Icons.mark_email_read_outlined : Icons.lock_reset_rounded,
+              color: sent ? AppColors.emerald : AppColors.navyPrimary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              sent ? 'Đã gửi liên kết' : 'Quên mật khẩu',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: sent ? _SentView(email: _sentTo!) : _form(),
+        child: sent ? _SentView(email: _sentTo!) : _form(context),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       actions: sent
           ? [
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navyPrimary,
+                  minimumSize: const Size(110, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 child: const Text('Đóng'),
               ),
             ]
           : [
               TextButton(
                 onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.onSurfaceVariant,
+                ),
                 child: const Text('Huỷ'),
               ),
               FilledButton(
                 onPressed: _sending ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navyPrimary,
+                  minimumSize: const Size(132, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 child: _sending
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Text('Gửi liên kết'),
               ),
@@ -116,20 +150,20 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
     );
   }
 
-  Form _form() {
+  Widget _form(BuildContext context) {
     return Form(
       key: _formKey,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Nhập email đã đăng ký, hệ thống sẽ gửi link đặt lại mật khẩu. '
             'Liên kết hết hạn sau 30 phút.',
             style: TextStyle(
               fontSize: 13.5,
-              height: 1.6,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.55,
+              color: AppColors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 14),
@@ -141,10 +175,14 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
             textInputAction: TextInputAction.send,
             onFieldSubmitted: (_) => _submit(),
             inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
-            decoration: const InputDecoration(
+            decoration: authInputDecoration(
               labelText: 'Email',
-              hintText: 'email@vidu.com',
-              prefixIcon: Icon(Icons.mail_outline, size: 20),
+              hint: 'email@vidu.com',
+              prefixIcon: const Icon(
+                Icons.mail_outline_rounded,
+                size: 20,
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
             validator: (value) {
               final text = (value ?? '').trim();
@@ -157,21 +195,11 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
           ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.errLight,
-                borderRadius: BorderRadius.circular(AppTokens.radiusSmall),
-              ),
-              child: Text(
-                _serverError!,
-                style: const TextStyle(
-                  color: AppColors.errDark,
-                  fontSize: 12.5,
-                  height: 1.5,
-                ),
-              ),
+            AuthErrorBox(
+              message: _serverError!,
+              showIcon: false,
+              fontSize: 12.5,
+              padding: 10,
             ),
           ],
         ],
@@ -180,10 +208,6 @@ class _ForgotPasswordDialogState extends ConsumerState<ForgotPasswordDialog> {
   }
 }
 
-/// Trạng thái thành công — nói rõ email đã nhận link và bước tiếp theo.
-///
-/// Cố tình **không** nói "email này chưa đăng ký": Firebase trả về thành công
-/// cho cả email có lẫn không có, và phân biệt thì lộ danh sách tài khoản.
 class _SentView extends StatelessWidget {
   const _SentView({required this.email});
 
@@ -196,38 +220,54 @@ class _SentView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 46,
-          height: 46,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            color: AppColors.okLight,
-            shape: BoxShape.circle,
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.emeraldBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.emerald.withValues(alpha: 0.25),
+            ),
           ),
-          child: const Text('📧', style: TextStyle(fontSize: 22)),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.emerald,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Chúng tôi đã gửi liên kết đặt lại mật khẩu tới\n$email',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'Chúng tôi đã gửi liên kết đặt lại mật khẩu tới\n$email',
-          style: const TextStyle(fontSize: 14, height: 1.6),
-        ),
-        const SizedBox(height: 8),
-        Text(
+        const Text(
           'Hãy mở hộp thư (kể cả thư spam) và bấm vào link. Link hết hạn sau '
           '30 phút và chỉ dùng được một lần.',
           style: TextStyle(
             fontSize: 13,
-            height: 1.6,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.55,
+            color: AppColors.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          'Không thấy link? Kiểm tra địa chỉ có gõ đúng không, hoặc thử lại '
-          'sau ít phút.',
+        const SizedBox(height: 8),
+        const Text(
+          'Không thấy link? Kiểm tra địa chỉ có gõ đúng không, hoặc thử lại sau ít phút.',
           style: TextStyle(
             fontSize: 12.5,
-            height: 1.6,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.5,
+            color: AppColors.ink3,
           ),
         ),
       ],

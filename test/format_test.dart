@@ -71,6 +71,23 @@ void main() {
       await tester.pump();
       expect(controller.text, '25.000.000');
     });
+
+    test('loai bo chu cai va giu nguyen con tro o dau neu khong co chu so truoc con tro', () {
+      const f = ThousandsSeparatorInputFormatter(allowNegative: false);
+      const oldVal = TextEditingValue(text: '25.000', selection: TextSelection.collapsed(offset: 0));
+      final blockedWord = f.formatEditUpdate(
+        TextEditingValue.empty,
+        const TextEditingValue(text: '1 tỏi', selection: TextSelection.collapsed(offset: 5)),
+      );
+      expect(blockedWord.text, '1');
+
+      final blockedAtStart = f.formatEditUpdate(
+        oldVal,
+        const TextEditingValue(text: 't25.000', selection: TextSelection.collapsed(offset: 1)),
+      );
+      expect(blockedAtStart.text, '25.000');
+      expect(blockedAtStart.selection.baseOffset, 0);
+    });
   });
 
   group('normalizeSearch', () {

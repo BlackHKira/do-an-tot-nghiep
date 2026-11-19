@@ -3,31 +3,26 @@
 
 import 'package:flutter/services.dart';
 
-/// Định dạng giá kiểu Việt Nam: 1890000 -> "1.890.000₫".
-/// Cách viết tay bằng dấu chấm phân cách hàng nghìn, tránh phụ thuộc locale
-/// của từng nền tảng (Web build không kèm dữ liệu locale mặc định).
-String formatPrice(num value) {
-  final isNegative = value < 0;
-  final digits = value.abs().round().toString();
+String _groupThousandsDigits(String digits) {
   final buffer = StringBuffer();
   for (int i = 0; i < digits.length; i++) {
     if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
     buffer.write(digits[i]);
   }
-  return '${isNegative ? '-' : ''}${buffer.toString()}₫';
+  return buffer.toString();
 }
+
+/// Định dạng giá kiểu Việt Nam: 1890000 -> "1.890.000₫".
+/// Cách viết tay bằng dấu chấm phân cách hàng nghìn, tránh phụ thuộc locale
+/// của từng nền tảng (Web build không kèm dữ liệu locale mặc định).
+String formatPrice(num value) => '${formatThousands(value)}₫';
 
 /// Định dạng số nguyên có dấu chấm phân cách hàng nghìn (không kèm ký hiệu ₫):
 /// 2500000 -> "2.500.000", -500000 -> "-500.000".
 String formatThousands(num value) {
   final isNegative = value < 0;
   final digits = value.abs().round().toString();
-  final buffer = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(digits[i]);
-  }
-  return '${isNegative ? '-' : ''}${buffer.toString()}';
+  return '${isNegative ? '-' : ''}${_groupThousandsDigits(digits)}';
 }
 
 /// Bộ lọc và tự động định dạng số với dấu chấm phân cách hàng nghìn khi người dùng gõ vào ô nhập:
@@ -61,15 +56,8 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
     String cleanDigits = rawDigits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
     if (cleanDigits.isEmpty) cleanDigits = '0';
 
-    final buffer = StringBuffer();
-    for (int i = 0; i < cleanDigits.length; i++) {
-      if (i > 0 && (cleanDigits.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(cleanDigits[i]);
-    }
-
-    final formattedText = '${isNegative ? '-' : ''}${buffer.toString()}';
+    final formattedText =
+        '${isNegative ? '-' : ''}${_groupThousandsDigits(cleanDigits)}';
 
     // Tính toán lại vị trí con trỏ (cursor) tự nhiên khi chèn thêm dấu chấm
     int digitsBeforeCursor = 0;
@@ -81,19 +69,23 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
     }
 
     int newOffset = 0;
-    int digitCount = 0;
-    for (int i = 0; i < formattedText.length; i++) {
-      if (formattedText[i] == '-' && i == 0) {
-        newOffset = 1;
-        continue;
+    if (digitsBeforeCursor > 0) {
+      int digitCount = 0;
+      for (int i = 0; i < formattedText.length; i++) {
+        if (formattedText[i] == '-' && i == 0) {
+          newOffset = 1;
+          continue;
+        }
+        if (RegExp(r'\d').hasMatch(formattedText[i])) {
+          digitCount++;
+        }
+        newOffset = i + 1;
+        if (digitCount >= digitsBeforeCursor) {
+          break;
+        }
       }
-      if (RegExp(r'\d').hasMatch(formattedText[i])) {
-        digitCount++;
-      }
-      newOffset = i + 1;
-      if (digitCount >= digitsBeforeCursor) {
-        break;
-      }
+    } else if (isNegative) {
+      newOffset = 1;
     }
 
     return TextEditingValue(

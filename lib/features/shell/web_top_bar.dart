@@ -1,17 +1,20 @@
 // lib/features/shell/web_top_bar.dart
-// Dải trên cùng của storefront web — prototype §3.1 / webHead.
-// Nền #0f172a, 6 link chính sách, bên phải là Tài khoản / Đăng nhập.
-//
-// Lưu ý: KHÔNG in số tài khoản ngân hàng ở đây — chỉ màn QR, chứng từ
-// thanh toán và trang cấu hình cửa hàng (nguyên tắc 3 điểm, prototype §10).
+// Dải tiện ích trên cùng của storefront web — Stitch Tech Commerce Minimal (#F2F3FF).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase_providers.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../models/user_profile.dart';
 import '../catalog/catalog_providers.dart';
+
+/// Màu nền dải trên — dùng lại trong test hoặc màn khác.
+const webTopBarColor = AppColors.surfaceLow;
+
+const _kDefaultHotline = '1900 6868';
 
 class WebTopBar extends ConsumerWidget {
   const WebTopBar({super.key});
@@ -19,153 +22,196 @@ class WebTopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
-    final isLoggedIn = user != null;
-    final profile = user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
-    final isStaff = profile?.role == UserRole.seller || profile?.role == UserRole.admin;
+    final profile =
+        user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
+    final store = ref.watch(storeSettingsProvider).value;
+    final isStaff =
+        profile?.role == UserRole.seller || profile?.role == UserRole.admin;
+    final hotline =
+        store?.phone.isNotEmpty == true ? store!.phone : _kDefaultHotline;
 
-    return Container(
-      color: const Color(0xFF0F172A),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
-      child: Row(
+    final promoLeft = Text.rich(
+      TextSpan(
+        style: const TextStyle(
+          fontSize: 12,
+          color: AppColors.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
         children: [
-          // 6 link chính sách: `Expanded` + `Wrap` bên trong để khi khung hẹp
-          // chúng tự xuống dòng mà nhóm tài khoản vẫn sát mép phải.
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.start,
-              spacing: 17,
-              runSpacing: 4,
-              children: [
-                _TopLink(
-                  label: 'Bán hàng trực tuyến',
-                  onTap: () => context.go('/category'),
-                ),
-                _TopLink(
-                  label: 'Chính sách bảo hành',
-                  onTap: () => context.go('/info/warranty'),
-                ),
-                _TopLink(
-                  label: 'Đổi trả 7 ngày',
-                  onTap: () => context.go('/info/return7'),
-                ),
-                _TopLink(
-                  label: 'Hướng dẫn thanh toán',
-                  onTap: () => context.go('/info/payguide'),
-                ),
-                _TopLink(
-                  label: 'Tra cứu đơn hàng',
-                  onTap: () => context.go('/info/track'),
-                ),
-                _TopLink(
-                  label: 'Liên hệ',
-                  onTap: () => context.go('/info/contact'),
-                ),
-              ],
+          const TextSpan(text: 'Hotline hỗ trợ: '),
+          TextSpan(
+            text: hotline,
+            style: const TextStyle(
+              color: AppColors.flame,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(width: 24),
-          // Nhóm tài khoản — tương đương `margin-left:auto` của prototype
-          // (shell.html:61). Trước đây cả 8 link nằm chung một `Wrap` canh
-          // giữa nên nhóm này bị dính giữa dải, cách "Liên hệ" đúng 17px.
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 17,
-            children: [
-              if (isStaff)
-                _TopLink(
-                  label: 'Kênh Người Bán',
-                  emphasize: true,
-                  onTap: () => context.go('/seller/orders'),
-                ),
-              _TopLink(
-                label: 'Tài khoản',
-                emphasize: true,
-                onTap: () => context.push('/account'),
-              ),
-              if (isLoggedIn)
-                _TopLink(
-                  label: 'Đăng xuất',
-                  onTap: () => _handleSignOut(context, ref),
-                )
-              else
-                _TopLink(
-                  label: 'Đăng nhập',
-                  emphasize: true,
-                  onTap: () => context.push('/login'),
-                ),
-            ],
+          const TextSpan(
+            text: '  |  ',
+            style: TextStyle(color: AppColors.outlineVariant),
           ),
+          const TextSpan(text: 'Miễn phí giao hàng đơn từ 500k'),
         ],
+      ),
+    );
+
+    final rightLinks = <Widget>[
+      _TopIconLink(
+        icon: Icons.local_shipping_outlined,
+        label: 'Tra cứu đơn hàng',
+        onTap: () => context.go('/info/track'),
+      ),
+      _TopIconLink(
+        icon: Icons.verified_user_outlined,
+        label: 'Chính sách bảo hành',
+        onTap: () => context.go('/info/warranty'),
+      ),
+      _TopIconLink(
+        icon: Icons.storefront_outlined,
+        label: 'Hệ thống cửa hàng',
+        onTap: () => context.go('/info/contact'),
+      ),
+      if (isStaff)
+        _TopIconLink(
+          icon: Icons.dashboard_outlined,
+          label: 'Kênh Người Bán',
+          emphasize: true,
+          onTap: () => context.go(
+            profile?.role == UserRole.admin
+                ? '/admin/dashboard'
+                : '/seller/dashboard',
+          ),
+        ),
+      _TopIconLink(
+        icon: Icons.person_outline_rounded,
+        label: 'Tài khoản',
+        emphasize: true,
+        onTap: () => context.push('/account'),
+      ),
+      if (user != null)
+        _TopIconLink(
+          icon: Icons.logout_rounded,
+          label: 'Đăng xuất',
+          color: AppColors.crimson,
+          emphasize: true,
+          onTap: () => _handleSignOut(context, ref),
+        )
+      else
+        _TopIconLink(
+          icon: Icons.login_rounded,
+          label: 'Đăng nhập / Đăng ký',
+          emphasize: true,
+          onTap: () => context.push('/login'),
+        ),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: webTopBarColor,
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 1200;
+          if (isWide) {
+            return Row(
+              children: [
+                Expanded(child: promoLeft),
+                const SizedBox(width: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < rightLinks.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 14),
+                      rightLinks[i],
+                    ],
+                  ],
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              promoLeft,
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: rightLinks,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Future<void> _handleSignOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Đăng xuất tài khoản'),
-        content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Huỷ'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB91C1C),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Đăng xuất'),
-          ),
-        ],
-      ),
+    final confirmed = await AppFeedback.confirmDialog(
+      context,
+      title: 'Đăng xuất tài khoản',
+      message: 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?',
+      confirmLabel: 'Đăng xuất',
+      isDestructive: true,
     );
-
-    if (confirmed == true) {
+    if (confirmed) {
       await ref.read(firebaseAuthProvider).signOut();
-      if (context.mounted) {
-        context.go('/login');
-      }
+      if (context.mounted) context.go('/login');
     }
   }
 }
 
-class _TopLink extends StatelessWidget {
-  const _TopLink({
+class _TopIconLink extends StatelessWidget {
+  const _TopIconLink({
+    required this.icon,
     required this.label,
     required this.onTap,
     this.emphasize = false,
+    this.color,
   });
 
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool emphasize;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = color ??
+        (emphasize ? AppColors.navyPrimary : AppColors.onSurfaceVariant);
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          color: Colors.transparent,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: emphasize ? Colors.white : const Color(0xFFCBD5E1),
-              fontSize: 12.5,
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: resolvedColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: resolvedColor,
+                  fontSize: 12,
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
-
-/// Màu nền dải trên — dùng lại khi cần trong test hoặc màn khác.
-const webTopBarColor = Color(0xFF0F172A);

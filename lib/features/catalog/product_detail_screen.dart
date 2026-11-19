@@ -1,11 +1,21 @@
+// lib/features/catalog/product_detail_screen.dart
+// Màn hình Chi tiết sản phẩm — Stitch Tech Commerce Minimal (UC-07).
+
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/customer_tier.dart';
+import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/markdown.dart';
+import '../../core/settings_providers.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/app_ui_components.dart';
 import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
@@ -13,19 +23,119 @@ import '../../models/product.dart';
 import '../../models/product_spec.dart';
 import '../../models/store_settings.dart';
 import '../cart/cart_controller.dart';
+import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
 import 'widgets/product_card.dart';
 
-/// Ngưỡng bố cục 2 cột — khớp breakpoint web của CustomerShell (900px).
 const _kDesktopBreakpoint = 900.0;
 
-/// Tên danh mục theo id — trả null nếu danh mục chưa tải xong.
+class _SelectedOptionsNotifier extends Notifier<Map<String, String>> {
+  _SelectedOptionsNotifier(this.productId);
+
+  final String productId;
+
+  @override
+  Map<String, String> build() => const <String, String>{};
+
+  void select(String optionName, String choiceLabel) {
+    state = {...state, optionName: choiceLabel};
+  }
+}
+
+final _selectedOptionsProvider =
+    NotifierProvider.family<_SelectedOptionsNotifier, Map<String, String>, String>(
+  _SelectedOptionsNotifier.new,
+);
+
+Map<String, String> _resolveSelectedOptions(
+  Product product,
+  Map<String, String> overrides,
+) {
+  if (product.options.isEmpty) return const <String, String>{};
+  final result = <String, String>{};
+  for (final opt in product.options) {
+    if (opt.choices.isEmpty) continue;
+    final picked = overrides[opt.name];
+    final valid = picked != null && opt.choices.any((c) => c.label == picked);
+    result[opt.name] = valid ? picked : opt.choices.first.label;
+  }
+  return result;
+}
+
+({double priceDiff, String? variantImage}) _resolveVariantAdjustments(
+  Product product,
+  Map<String, String> resolved,
+) {
+  double diff = 0.0;
+  String? variantImage;
+  for (final opt in product.options) {
+    final label = resolved[opt.name];
+    if (label == null) continue;
+    for (final choice in opt.choices) {
+      if (choice.label == label) {
+        diff += choice.priceDiff;
+        if (choice.imageData != null && choice.imageData!.trim().isNotEmpty) {
+          variantImage = choice.imageData!.trim();
+        }
+        break;
+      }
+    }
+  }
+  return (priceDiff: diff, variantImage: variantImage);
+}
+
 String? _categoryName(List<Category> categories, String categoryId) {
-  for (final category in categories) {
-    if (category.id == categoryId) return category.name;
+  for (final c in categories) {
+    if (c.id == categoryId) return c.name;
   }
   return null;
+}
+
+String _addSelectedToCart(
+  BuildContext context,
+  WidgetRef ref, {
+  required Product product,
+  required int stockAvailable,
+  bool showFeedback = true,
+}) {
+  final overrides = ref.read(_selectedOptionsProvider(product.id));
+  final resolved = _resolveSelectedOptions(product, overrides);
+  final cartKey = buildCartKey(product.id, resolved);
+
+  final requested = ref.read(quantityProvider(product.id));
+  final currentQty = ref.read(cartProvider)[cartKey] ?? 0;
+  final targetQty = currentQty + requested;
+  final quantity =
+      stockAvailable > 0 && targetQty > stockAvailable ? stockAvailable : targetQty;
+  ref.read(cartProvider.notifier).setQuantity(cartKey, quantity);
+  if (showFeedback) {
+    AppFeedback.showSnackBar(
+      context,
+      'Đã thêm $requested × ${product.name} vào giỏ',
+      duration: const Duration(seconds: 2),
+    );
+  }
+  return cartKey;
+}
+
+Future<void> _buyNow(
+  BuildContext context,
+  WidgetRef ref, {
+  required Product product,
+  required int stockAvailable,
+}) async {
+  final cartKey = _addSelectedToCart(
+    context,
+    ref,
+    product: product,
+    stockAvailable: stockAvailable,
+    showFeedback: false,
+  );
+  await ref.read(cartSelectionProvider.notifier).selectAll([cartKey]);
+  if (context.mounted) {
+    context.push('/checkout');
+  }
 }
 
 class ProductDetailScreen extends ConsumerWidget {
@@ -38,30 +148,27 @@ class ProductDetailScreen extends ConsumerWidget {
     final product = ref.watch(productProvider(productId));
     final stock = ref.watch(productStockProvider(productId));
     final isDesktop = MediaQuery.sizeOf(context).width >= _kDesktopBreakpoint;
-
-    // Thanh mua dựng ngoài `when` để lấy đúng model sản phẩm đang hiện —
-    // biến trong nhánh `data:` chỉ sống trong nhánh đó nên không dùng ở
-    // `bottomNavigationBar:` được.
     final current = product.value;
     final stockAvailable = stock.value?.stockAvailable ?? 0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: AppColors.canvas,
       body: product.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _MessageState(
-          title: 'Không tải được sản phẩm',
-          detail: '$error',
-          actionLabel: 'Thử lại',
-          onAction: () => ref.invalidate(productProvider(productId)),
+        loading: () => const AppLoadingState(),
+        error: (error, _) => AppErrorState(
+          message: 'Không tải được sản phẩm: $error',
+          onRetry: () => ref.invalidate(productProvider(productId)),
         ),
         data: (item) {
           if (item == null) {
-            return _MessageState(
+            return AppEmptyState(
+              icon: Icons.inventory_2_outlined,
               title: 'Không tìm thấy sản phẩm',
-              detail: 'Sản phẩm có thể đã bị gỡ khỏi cửa hàng.',
-              actionLabel: 'Về trang chủ',
-              onAction: () => context.go('/'),
+              subtitle: 'Sản phẩm có thể đã bị gỡ khỏi cửa hàng.',
+              action: FilledButton(
+                onPressed: () => context.go('/'),
+                child: const Text('Về trang chủ'),
+              ),
             );
           }
           return _ProductBody(
@@ -96,207 +203,251 @@ class _ProductBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final specs = ref.watch(productSpecsProvider(product.id));
-    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
     final categoryName = _categoryName(categories, product.categoryId);
+    final related = ref
+            .watch(relatedProductsProvider((
+              categoryId: product.categoryId,
+              excludeId: product.id,
+              limit: 6,
+            )))
+            .value ??
+        const <CatalogItem>[];
+    final optionOverrides = ref.watch(_selectedOptionsProvider(product.id));
+    final resolvedOptions = _resolveSelectedOptions(product, optionOverrides);
+    final variant = _resolveVariantAdjustments(product, resolvedOptions);
+    final effectivePrice = product.price + variant.priceDiff;
 
-    // Sản phẩm cùng nhóm đi qua listener riêng giới hạn số doc — không quét
-    // lại toàn catalog, vì mỗi sản phẩm mang ảnh base64 ~54 KB. Lỗi ở đây
-    // chỉ làm mất khối gợi ý, không được làm hỏng cả màn chi tiết nên bỏ
-    // trống thay vì ném ra.
-    final relatedAsync = ref.watch(
-      relatedProductsProvider((
-        categoryId: product.categoryId,
-        excludeId: product.id,
-        limit: 5,
-      )),
-    );
-    final related = relatedAsync.value ?? const <CatalogItem>[];
-
-    final gallery = [
-      _GalleryImage(product: product, cacheWidth: 800),
-      ...related.take(4).map((i) => _GalleryImage(product: i.product, cacheWidth: 200)),
+    final productImages = <String>[
+      if (variant.variantImage != null) variant.variantImage!,
+      ...product.images.where((img) => img != variant.variantImage),
+      if (product.images.isEmpty &&
+          product.imageData != null &&
+          product.imageData!.trim().isNotEmpty &&
+          product.imageData != variant.variantImage)
+        product.imageData!,
     ];
+
+    final gallery = productImages.isNotEmpty
+        ? [
+            for (final img in productImages)
+              ProductImage(
+                product: product,
+                customImageData: img,
+                cacheWidth: 800,
+              ),
+          ]
+        : [
+            ProductImage(product: product, cacheWidth: 800),
+            for (final item in related.take(4))
+              ProductImage(product: item.product, cacheWidth: 200),
+          ];
+
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final hPad = isDesktop ? 24.0 : 14.0;
+    final specsList = specs.value ?? const <ProductSpec>[];
+    final policy =
+        _StorePolicy.fromSettings(ref.watch(storeSettingsProvider).value);
 
     final galleryWidget = _Gallery(
       gallery: gallery,
-      onAddToCart: () => _quickAddToCart(context, ref),
       inStock: stockAvailable > 0,
+      isDesktop: isDesktop,
+      onAddToCart: () => _quickAddToCart(context, ref, resolvedOptions),
     );
 
-    final info = _ProductInfo(
+    final galleryColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        galleryWidget,
+        if (isDesktop) ...[
+          const SizedBox(height: 12),
+          const _GuaranteeRows(),
+        ],
+      ],
+    );
+
+    final configuratorColumn = _ProductConfigurator(
       product: product,
-      specs: specs.value ?? const <ProductSpec>[],
+      categoryName: categoryName,
       stockAvailable: stockAvailable,
+      effectivePrice: effectivePrice,
+      resolvedOptions: resolvedOptions,
+      policy: policy,
+      isDesktop: isDesktop,
+      onSelectOption: (optName, choiceLabel) => ref
+          .read(_selectedOptionsProvider(product.id).notifier)
+          .select(optName, choiceLabel),
+    );
+
+    final detailsColumn = _ProductDetailsSections(
+      product: product,
+      specs: specsList,
+      policy: policy,
     );
 
     return ListView(
-      // `bottom: 0` vì `WebFooter` là con cuối cùng — chừa padding sẽ để
-      // lộ nền xám của trang bên dưới nền footer tối.
-      padding: const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(top: isMobile ? 12 : 16),
       children: [
-        _Breadcrumb(
-          categoryId: product.categoryId,
-          categoryName: categoryName,
-          productName: product.name,
-        ),
-        if (isDesktop)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // minmax(0,1fr) của prototype: cột trái co được, không tràn.
-                Expanded(
-                  flex: 100,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      galleryWidget,
-                      const SizedBox(height: 13),
-                      _QuickCompare(
-                        current: product,
-                        currentStock: stockAvailable,
-                        others: related.take(3).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 26),
-                Expanded(flex: 115, child: info),
-              ],
-            ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1280),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                galleryWidget,
-                const SizedBox(height: 4),
-                info,
+                _Breadcrumb(
+                  categoryId: product.categoryId,
+                  categoryName: categoryName,
+                  productName: product.name,
+                  hPad: hPad,
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  child: isDesktop
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 100, child: galleryColumn),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 112, child: configuratorColumn),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            galleryColumn,
+                            const SizedBox(height: 16),
+                            configuratorColumn,
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 22),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  child: isDesktop
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 12, child: detailsColumn),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              flex: 8,
+                              child: _QuickCompare(
+                                current: product,
+                                currentStock: stockAvailable,
+                                others: related.take(3).toList(),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            detailsColumn,
+                            const SizedBox(height: 14),
+                            const _GuaranteeRows(),
+                            if (related.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              _QuickCompare(
+                                current: product,
+                                currentStock: stockAvailable,
+                                others: related.take(3).toList(),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
+                if (related.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: hPad),
+                    child: _RelatedProducts(items: related),
+                  ),
+                ],
+                const SizedBox(height: 22),
               ],
             ),
           ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 14),
-          child: isDesktop
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _RelatedProducts(items: related),
-                    ),
-                    const SizedBox(width: 20),
-                    SizedBox(
-                      width: 296,
-                      child: _BuyPanel(
-                        product: product,
-                        categoryName: categoryName,
-                        stockAvailable: stockAvailable,
-                      ),
-                    ),
-                  ],
-                )
-              : _RelatedProducts(items: related.take(4).toList()),
         ),
-        // Mobile cũng có footer — xem `home_screen.dart` để biết lý do bỏ
-        // chặn `isDesktop`.
         const WebFooter(),
       ],
     );
   }
 
-  /// Nút tròn 🛒 trên ảnh — thêm nhanh **1 đơn vị**, không qua bộ chọn số
-  /// lượng như nút "Thêm giỏ" trong panel.
-  ///
-  /// Không đọc `quantityProvider`: đó là lựa chọn của khách ở panel, còn ở đây
-  /// một cú bấm phải ra một sản phẩm. Vẫn chặn theo tồn (NFR-04) vì giỏ có
-  /// thể đã chứa sản phẩm này từ lần thêm trước, và tồn realtime có thể tụt
-  /// sau lúc khách đang xem.
-  void _quickAddToCart(BuildContext context, WidgetRef ref) {
-    final cart = ref.read(cartProvider);
-    final inCart = cart[product.id] ?? 0;
+  void _quickAddToCart(
+    BuildContext context,
+    WidgetRef ref,
+    Map<String, String> resolvedOptions,
+  ) {
+    final cartKey = buildCartKey(product.id, resolvedOptions);
+    final inCart = ref.read(cartProvider)[cartKey] ?? 0;
     if (stockAvailable > 0 && inCart >= stockAvailable) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Trong giỏ đã đủ số lượng tồn của sản phẩm này.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
+      AppFeedback.showSnackBar(
+        context,
+        'Trong giỏ đã đủ số lượng tồn của sản phẩm này.',
+        duration: const Duration(seconds: 2),
+      );
       return;
     }
-
-    ref.read(cartProvider.notifier).add(product.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Đã thêm ${product.name} vào giỏ'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    ref.read(cartProvider.notifier).add(cartKey);
+    AppFeedback.showSnackBar(
+      context,
+      'Đã thêm ${product.name} vào giỏ',
+      duration: const Duration(seconds: 2),
+    );
   }
 }
 
-/// Breadcrumb: Trang chủ › Danh mục › Tên sản phẩm (prototype CW.pd).
-/// `?cat=` nhận **categoryId** — khớp `home_screen.dart` và `CategoryScreen`.
 class _Breadcrumb extends StatelessWidget {
   const _Breadcrumb({
     required this.categoryId,
     required this.categoryName,
     required this.productName,
+    required this.hPad,
   });
 
   final String categoryId;
   final String? categoryName;
   final String productName;
+  final double hPad;
 
   @override
   Widget build(BuildContext context) {
+    const linkStyle = TextStyle(
+      fontSize: 13,
+      color: AppColors.navyPrimary,
+      fontWeight: FontWeight.w500,
+    );
+    const sep = Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4));
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 6,
+        runSpacing: 4,
         children: [
           InkWell(
             onTap: () => context.go('/'),
-            child: const Text(
-              '🏠 Trang chủ',
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.brand600,
-                decoration: TextDecoration.underline,
-              ),
-            ),
+            child: const Text('🏠 Trang chủ', style: linkStyle),
           ),
-          const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
+          sep,
           InkWell(
             onTap: () => context.go(
               categoryId.isEmpty
                   ? '/category'
                   : '/category?cat=${Uri.encodeQueryComponent(categoryId)}',
             ),
-            child: Text(
-              categoryName ?? 'Danh mục',
-              style: const TextStyle(
-                fontSize: 13.5,
-                color: AppColors.brand600,
-                decoration: TextDecoration.underline,
-              ),
-            ),
+            child: Text(categoryName ?? 'Danh mục', style: linkStyle),
           ),
-          const Text('›', style: TextStyle(fontSize: 13.5, color: AppColors.ink4)),
+          sep,
           Text(
             productName,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink1,
+              color: AppColors.onSurface,
             ),
           ),
         ],
@@ -305,243 +456,876 @@ class _Breadcrumb extends StatelessWidget {
   }
 }
 
-/// Ảnh vuông 1:1 + chip "Chính hãng" + nút thêm giỏ.
-///
-/// Nút ♡ yêu thích đã bỏ: không có mục nào trong FR-01…FR-20 đòi tính năng
-/// lưu sản phẩm yêu thích, nên dựng thêm sẽ là nút giả trong báo cáo.
-class _Gallery extends StatelessWidget {
+class _Gallery extends StatefulWidget {
   const _Gallery({
     required this.gallery,
     required this.onAddToCart,
     required this.inStock,
+    required this.isDesktop,
   });
 
   final List<Widget> gallery;
   final VoidCallback onAddToCart;
-
-  /// Hết hàng thì nút tròn xám và không bấm được.
   final bool inStock;
+  final bool isDesktop;
+
+  @override
+  State<_Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<_Gallery> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeIndex = widget.gallery.isEmpty
+        ? 0
+        : _selectedIndex.clamp(0, widget.gallery.length - 1);
+
+    return CustomerCard(
+      radius: 16,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            constraints: widget.isDesktop
+                ? null
+                : const BoxConstraints(maxHeight: 330),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLow,
+              border: Border.all(color: AppColors.surfaceHigh),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AspectRatio(
+              aspectRatio: widget.isDesktop ? 16 / 10 : 1.05,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (widget.gallery.isNotEmpty) widget.gallery[safeIndex],
+                  if (widget.gallery.length > 1) ...[
+                    Positioned(
+                      left: 10,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _DetailCarouselButton(
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: 'Ảnh trước',
+                          onPressed: () => setState(() {
+                            _selectedIndex =
+                                (safeIndex - 1 + widget.gallery.length) %
+                                    widget.gallery.length;
+                          }),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 10,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _DetailCarouselButton(
+                          icon: Icons.chevron_right_rounded,
+                          tooltip: 'Ảnh tiếp',
+                          onPressed: () => setState(() {
+                            _selectedIndex =
+                                (safeIndex + 1) % widget.gallery.length;
+                          }),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.primaryFixed),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified_rounded,
+                            size: 13,
+                            color: AppColors.navyPrimary,
+                          ),
+                          SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'Chính hãng',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.navyPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 12,
+                    right: 12,
+                    child: Tooltip(
+                      message: 'Thêm vào giỏ',
+                      child: Material(
+                        color:
+                            widget.inStock ? Colors.white : AppColors.surfaceLow,
+                        elevation: 2,
+                        shadowColor: Colors.black12,
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color:
+                                widget.inStock ? AppColors.line : AppColors.line2,
+                          ),
+                        ),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: widget.inStock ? widget.onAddToCart : null,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Text(
+                              '🛒',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: widget.inStock ? null : AppColors.ink4,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.gallery.length > 1) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (var i = 0; i < widget.gallery.length && i < 4; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedIndex = i),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceLow,
+                          border: Border.all(
+                            color: i == safeIndex
+                                ? AppColors.navyPrimary
+                                : AppColors.line,
+                            width: i == safeIndex ? 2 : 1,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: AspectRatio(
+                          aspectRatio: 1.15,
+                          child: widget.gallery[i],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GuaranteeRows extends StatelessWidget {
+  const _GuaranteeRows();
+
+  @override
+  Widget build(BuildContext context) {
+    const guarantees = [
+      (
+        Icons.verified_user_outlined,
+        AppColors.surfaceContainer,
+        AppColors.navyPrimary,
+        'Bảo hành chính hãng 12–24 tháng',
+        'Lỗi kỹ thuật nhà sản xuất 1 đổi 1 trong 7 ngày',
+      ),
+      (
+        Icons.local_shipping_outlined,
+        AppColors.flameSoft,
+        AppColors.flame,
+        'Giao hàng hỏa tốc toàn quốc',
+        'Miễn phí vận chuyển cho thành viên VIP & đơn đủ ngưỡng',
+      ),
+      (
+        Icons.qr_code_scanner_rounded,
+        AppColors.emeraldBg,
+        AppColors.emerald,
+        'Thanh toán VietQR EMVCo & COD an toàn',
+        'Xuất hóa đơn VAT điện tử đầy đủ theo yêu cầu',
+      ),
+    ];
+
+    return CustomerCard(
+      radius: 14,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          for (var i = 0; i < guarantees.length; i++) ...[
+            if (i > 0) ...[
+              const SizedBox(height: 10),
+              const Divider(height: 1, color: AppColors.line),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: guarantees[i].$2,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    guarantees[i].$1,
+                    size: 18,
+                    color: guarantees[i].$3,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        guarantees[i].$4,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                      Text(
+                        guarantees[i].$5,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductConfigurator extends ConsumerWidget {
+  const _ProductConfigurator({
+    required this.product,
+    required this.categoryName,
+    required this.stockAvailable,
+    required this.effectivePrice,
+    required this.resolvedOptions,
+    required this.policy,
+    required this.isDesktop,
+    required this.onSelectOption,
+  });
+
+  final Product product;
+  final String? categoryName;
+  final int stockAvailable;
+  final double effectivePrice;
+  final Map<String, String> resolvedOptions;
+  final _StorePolicy policy;
+  final bool isDesktop;
+  final void Function(String optionName, String choiceLabel) onSelectOption;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inStock = stockAvailable > 0;
+    final authUser = ref.watch(authStateProvider).value;
+    final loyalty =
+        authUser != null ? ref.watch(currentCustomerLoyaltyProvider) : null;
+    final vouchers =
+        ref.watch(voucherSettingsProvider).value?.items.where((v) => v.enabled).take(3).toList() ??
+            const [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const CustomerBadge(
+              label: 'CHÍNH HÃNG DHHSHOP',
+              bgColor: AppColors.surfaceContainer,
+              fgColor: AppColors.navyPrimary,
+            ),
+            if (product.sku.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Text(
+                  'SKU: ${product.sku}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          product.name,
+          style: TextStyle(
+            fontSize: isDesktop ? 26 : 22,
+            fontWeight: FontWeight.w800,
+            color: AppColors.onSurface,
+            letterSpacing: -0.5,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
+                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
+                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
+                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
+                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
+                SizedBox(width: 5),
+                Text(
+                  '4.9 / 5.0',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+            const Text('•', style: TextStyle(color: AppColors.outlineVariant)),
+            StockChip(stockAvailable: stockAvailable),
+            Text(
+              '$stockAvailable sản phẩm',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.surfaceHigh),
+            boxShadow: AppTokens.cardShadows,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                formatPrice(effectivePrice),
+                style: TextStyle(
+                  fontSize: isDesktop ? 32 : 28,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.flame,
+                  letterSpacing: -0.9,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.surfaceHigh),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: const BoxDecoration(
+                        color: AppColors.flame,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        loyalty != null && loyalty.currentTier.discountPercent > 0
+                            ? 'Ưu đãi độc quyền ${loyalty.currentTier.label}: giảm thêm ${loyalty.currentTier.formattedDiscountPercent} khi thanh toán.'
+                            : 'Thành viên VIP DHHShop được giảm thêm đến 3% & miễn phí vận chuyển.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (product.options.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          for (final opt in product.options)
+            if (opt.choices.isNotEmpty) ...[
+              Text(
+                'Chọn ${opt.name}:',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final choice in opt.choices)
+                    _OptionChoiceCard(
+                      label: choice.label,
+                      priceDiff: choice.priceDiff,
+                      selected: resolvedOptions[opt.name] == choice.label,
+                      onTap: () => onSelectOption(opt.name, choice.label),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+        ] else
+          const SizedBox(height: 14),
+        CustomerCard(
+          radius: 14,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _KeyValueRow(label: 'SKU', value: product.sku, mono: true),
+              _KeyValueRow(label: 'Danh mục', value: categoryName ?? '—'),
+              if (policy.warehouse != null)
+                _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+              if (policy.updatedAt != null)
+                _KeyValueRow(label: 'Cập nhật', value: policy.updatedAt!),
+              const SizedBox(height: 10),
+              _QuantityPicker(productId: product.id, max: stockAvailable),
+              if (isDesktop) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: inStock
+                            ? () => _addSelectedToCart(
+                                  context,
+                                  ref,
+                                  product: product,
+                                  stockAvailable: stockAvailable,
+                                )
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.navyPrimary,
+                          backgroundColor: AppColors.surfaceContainer,
+                          disabledBackgroundColor: AppColors.surfaceLow,
+                          disabledForegroundColor: AppColors.outline,
+                          minimumSize: const Size(0, 48),
+                          side: BorderSide(
+                            color: inStock
+                                ? AppColors.navyPrimary
+                                : AppColors.line,
+                            width: 1.4,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: const Text(
+                          '🛒 Thêm giỏ',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: inStock
+                            ? () => _buyNow(
+                                  context,
+                                  ref,
+                                  product: product,
+                                  stockAvailable: stockAvailable,
+                                )
+                            : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.flame,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: const Text(
+                          'Mua ngay',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              _VoucherStrip(
+                vouchers: vouchers.isNotEmpty
+                    ? [
+                        for (final v in vouchers)
+                          (code: v.code, title: v.title),
+                      ]
+                    : [
+                        for (final v in kAvailableShopVouchers.take(3))
+                          (code: v.code, title: v.title),
+                      ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OptionChoiceCard extends StatelessWidget {
+  const _OptionChoiceCard({
+    required this.label,
+    required this.priceDiff,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double priceDiff;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.surfaceContainer : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.navyPrimary : AppColors.line,
+            width: selected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected) ...[
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 15,
+                color: AppColors.navyPrimary,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected
+                          ? AppColors.navyPrimary
+                          : AppColors.onSurface,
+                    ),
+                  ),
+                  if (priceDiff > 0)
+                    Text(
+                      '+${formatPrice(priceDiff)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.flame,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VoucherStrip extends StatelessWidget {
+  const _VoucherStrip({required this.vouchers});
+
+  final List<({String code, String title})> vouchers;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vouchers.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Mã ưu đãi áp dụng khi thanh toán:',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final v in vouchers)
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: v.code));
+                  AppFeedback.showSnackBar(
+                    context,
+                    'Đã sao chép mã ${v.code}',
+                    duration: const Duration(seconds: 2),
+                  );
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.flameSoft.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.flame.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.confirmation_number_outlined,
+                        size: 13,
+                        color: AppColors.flame,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          '${v.code} • ${v.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onFlameSoft,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductDetailsSections extends StatelessWidget {
+  const _ProductDetailsSections({
+    required this.product,
+    required this.specs,
+    required this.policy,
+  });
+
+  final Product product;
+  final List<ProductSpec> specs;
+  final _StorePolicy policy;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (gallery.isNotEmpty) gallery.first,
-                const Positioned(
-                  top: 11,
-                  left: 11,
-                  child: _Chip(text: 'Chính hãng', bg: AppColors.brand100,
-                      fg: AppColors.brand700),
-                ),
-                Positioned(
-                  bottom: 11,
-                  right: 11,
-                  child: _RoundIconButton(
-                    icon: '🛒',
-                    tooltip: 'Thêm vào giỏ',
-                    onTap: inStock ? onAddToCart : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (gallery.length > 1) ...[
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              for (var i = 0; i < gallery.length && i < 4; i++) ...[
-                if (i > 0) const SizedBox(width: 9),
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      border: Border.all(
-                        color: i == 0 ? AppColors.brand600 : AppColors.line,
-                        width: i == 0 ? 1.5 : 1,
-                      ),
-                      borderRadius: BorderRadius.circular(9),
+        _Section(
+          title: 'Thông số kỹ thuật',
+          child: specs.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    'Sản phẩm chưa có thông số.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: AppColors.onSurfaceVariant,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AspectRatio(aspectRatio: 1, child: gallery[i]),
+                  ),
+                )
+              : Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < specs.length; i++)
+                        Container(
+                          color: i.isEven ? AppColors.surfaceLow : Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 38,
+                                child: Text(
+                                  specKeyLabels[specs[i].key] ?? specs[i].key,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 62,
+                                child: Text(
+                                  specs[i].value,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Một ô ảnh — `products` chỉ có một ảnh base64 nên các ô còn lại lấy ảnh
-/// của sản phẩm cùng nhóm, đúng cách prototype dựng gallery.
-class _GalleryImage extends StatelessWidget {
-  const _GalleryImage({required this.product, this.cacheWidth = 800});
-  final int cacheWidth;
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) {
-    return ProductImage(product: product, cacheWidth: cacheWidth);
-  }
-}
-
-/// Cột thông tin: giá → tên → tồn kho → bảng thông số kỹ thuật → mô tả →
-/// chính sách cửa hàng.
-class _ProductInfo extends ConsumerWidget {
-  const _ProductInfo({
-    required this.product,
-    required this.specs,
-    required this.stockAvailable,
-  });
-
-  final Product product;
-  final List<ProductSpec> specs;
-  final int stockAvailable;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(storeSettingsProvider).value;
-    final policy = _StorePolicy.fromSettings(settings);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          formatPrice(product.price),
-          style: const TextStyle(
-            fontSize: 33,
-            fontWeight: FontWeight.w800,
-            color: AppColors.errDark,
-            letterSpacing: -1,
-          ),
         ),
-        const SizedBox(height: 7),
-        Text(
-          product.name,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink1,
-            letterSpacing: -0.4,
-            height: 1.3,
-          ),
-        ),
-        const SizedBox(height: 11),
-        Row(
-          children: [
-            StockChip(stockAvailable: stockAvailable),
-            const SizedBox(width: 9),
-            Text(
-              '$stockAvailable sản phẩm',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
-            ),
-          ],
-        ),
-        const SizedBox(height: 15),
-        _SpecTable(specs: specs),
-        // Mô tả và chính sách là hai khối theo prototype, nhưng bỏ trống
-        // hoàn toàn khi không có dữ liệu thật để điền — không dựng dòng trống
-        // chỉ để giống bản mockup.
         if (product.description != null &&
             product.description!.trim().isNotEmpty) ...[
-          const SizedBox(height: 11),
-          _Description(markdown: product.description!),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Mô tả',
+            child: MarkdownBody(
+              data: sanitizeMarkdown(product.description!),
+              softLineBreak: true,
+              selectable: true,
+              styleSheet:
+                  MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+                p: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.6,
+                  color: AppColors.onSurfaceVariant,
+                ),
+                tableBorder: TableBorder.all(color: AppColors.line2),
+              ),
+            ),
+          ),
         ],
         if (policy.hasAnyRow) ...[
-          const SizedBox(height: 11),
-          _PolicySection(policy: policy),
+          const SizedBox(height: 12),
+          _Section(
+            title: 'Chính sách',
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              children: [
+                if (policy.warehouse != null)
+                  _KeyValueRow(label: 'Kho', value: policy.warehouse!),
+                if (policy.deliveryFee != null)
+                  _KeyValueRow(label: 'Phí giao', value: policy.deliveryFee!),
+              ],
+            ),
+          ),
         ],
       ],
     );
   }
 }
 
-/// Khối mô tả sản phẩm — Markdown do seller nhập, sanitize trước khi render
-/// (rule nghiệp vụ của chính UC-03, đề tài §8.4.3).
-class _Description extends StatelessWidget {
-  const _Description({required this.markdown});
-
-  final String markdown;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Section(
-      title: 'Mô tả',
-      child: MarkdownBody(
-        data: sanitizeMarkdown(markdown),
-        softLineBreak: true,
-        selectable: true,
-        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-          p: const TextStyle(
-            fontSize: 13.5,
-            height: 1.55,
-            color: AppColors.ink2,
-          ),
-          tableBorder: TableBorder.all(color: AppColors.line2),
-        ),
-      ),
-    );
-  }
-}
-
-/// Khối chính sách — chỉ những dòng có dữ liệu thật từ `settings/store`
-/// (CW.pd "Khuyến mãi & bảo hành" / CM.pd "Khuyến mãi" + "Chính sách").
-class _PolicySection extends StatelessWidget {
-  const _PolicySection({required this.policy});
-
-  final _StorePolicy policy;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Section(
-      title: 'Chính sách',
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      child: Column(
-        children: [
-          if (policy.warehouse != null)
-            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
-          if (policy.deliveryFee != null)
-            _KeyValueRow(label: 'Phí giao', value: policy.deliveryFee!),
-        ],
-      ),
-    );
-  }
-}
-
-/// Các dòng chính sách đọc được từ `settings/store`. `settings/store` không có
-/// Rules validate nên doc có thể chỉnh tay qua Console — chỉ nhận trường nào
-/// đọc được giá trị thật, còn lại để null và bỏ luôn dòng đó.
 class _StorePolicy {
   const _StorePolicy({this.warehouse, this.deliveryFee, this.updatedAt});
 
   factory _StorePolicy.fromSettings(StoreSettings? store) {
     if (store == null) return const _StorePolicy();
-
     return _StorePolicy(
       warehouse: store.hasWarehouse ? store.address : null,
-      deliveryFee: store.deliveryFeeFlat > 0
-          ? formatPrice(store.deliveryFeeFlat)
-          : null,
-      updatedAt: store.updatedAt == null
-          ? null
-          : formatDateTime(store.updatedAt!),
+      deliveryFee:
+          store.deliveryFeeFlat > 0 ? formatPrice(store.deliveryFeeFlat) : null,
+      updatedAt:
+          store.updatedAt == null ? null : formatDateTime(store.updatedAt!),
     );
   }
 
@@ -549,46 +1333,9 @@ class _StorePolicy {
   final String? deliveryFee;
   final String? updatedAt;
 
-  /// Còn dòng nào cho khối chính sách không. `updatedAt` hiện ở panel phải
-  /// của bản web nên không tính vào đây.
   bool get hasAnyRow => warehouse != null || deliveryFee != null;
 }
 
-/// Bảng thông số kỹ thuật từ subcollection `products/{id}/specs`.
-/// Web prototype đặt bảng này cạnh ảnh, mobile đặt dưới — cùng một widget.
-class _SpecTable extends StatelessWidget {
-  const _SpecTable({required this.specs});
-
-  final List<ProductSpec> specs;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Section(
-      title: 'Thông số kỹ thuật',
-      child: specs.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                'Sản phẩm chưa có thông số.',
-                style: TextStyle(fontSize: 13.5, color: AppColors.ink3),
-              ),
-            )
-          : Column(
-              children: [
-                for (final spec in specs) _KeyValueRow(
-                  label: specKeyLabels[spec.key] ?? spec.key,
-                  value: spec.value,
-                  labelWidth: 0.38,
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-/// Bảng so sánh nhanh với 3 sản phẩm cùng nhóm (chỉ có ở bản web).
-/// Cột RAM/Bộ nhớ đọc từ `specs` của từng sản phẩm — tốn 3 read thêm mỗi lần
-/// mở màn, chấp nhận được vì giới hạn cứng 3 sản phẩm.
 class _QuickCompare extends StatelessWidget {
   const _QuickCompare({
     required this.current,
@@ -605,10 +1352,7 @@ class _QuickCompare extends StatelessWidget {
     final rows = [
       CatalogItem(
         product: current,
-        stock: InventoryStock(
-          productId: current.id,
-          stockAvailable: currentStock,
-        ),
+        stock: InventoryStock(productId: current.id, stockAvailable: currentStock),
       ),
       ...others,
     ];
@@ -618,36 +1362,43 @@ class _QuickCompare extends StatelessWidget {
       child: Column(
         children: [
           const _CompareRow(
-            cells: ['Sản phẩm', 'Giá', 'RAM', 'Bộ nhớ', 'Tồn'],
+            name: 'Sản phẩm',
+            price: 'Giá',
             isHeader: true,
           ),
-          for (final item in rows)
-            _CompareRow(cells: [
-              item.product.name,
-              formatPrice(item.product.price),
-              '',
-              '',
-              '',
-            ], item: item),
+          for (var i = 0; i < rows.length; i++)
+            _CompareRow(
+              name: rows[i].product.name,
+              price: formatPrice(rows[i].product.price),
+              item: rows[i],
+              highlight: i == 0,
+            ),
         ],
       ),
     );
   }
 }
 
-/// Một dòng của bảng so sánh — ô RAM/Bộ nhớ/Tồn tự điền trong build.
 class _CompareRow extends ConsumerWidget {
-  const _CompareRow({required this.cells, this.item, this.isHeader = false});
+  const _CompareRow({
+    required this.name,
+    required this.price,
+    this.item,
+    this.isHeader = false,
+    this.highlight = false,
+  });
 
-  final List<String> cells;
+  final String name;
+  final String price;
   final CatalogItem? item;
   final bool isHeader;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    String ram = '';
-    String rom = '';
-    String stock = '';
+    var ram = '';
+    var rom = '';
+    var stock = '';
 
     if (!isHeader && item != null) {
       final specs = ref.watch(productSpecsProvider(item!.product.id)).value;
@@ -661,16 +1412,19 @@ class _CompareRow extends ConsumerWidget {
     }
 
     final style = TextStyle(
-      fontSize: 13,
-      height: 1.45,
-      fontWeight: isHeader ? FontWeight.w700 : FontWeight.w400,
-      color: isHeader ? AppColors.ink1 : AppColors.ink2,
+      fontSize: 12.5,
+      height: 1.4,
+      fontWeight: isHeader ? FontWeight.w700 : FontWeight.w500,
+      color: isHeader ? AppColors.navyPrimary : AppColors.onSurfaceVariant,
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.line)),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      decoration: BoxDecoration(
+        color: isHeader
+            ? AppColors.surfaceContainer
+            : (highlight ? AppColors.surfaceLow : Colors.transparent),
+        border: const Border(bottom: BorderSide(color: AppColors.line)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -678,210 +1432,186 @@ class _CompareRow extends ConsumerWidget {
           Expanded(
             flex: 34,
             child: Text(
-              cells[0],
+              name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: style.copyWith(
-                fontWeight:
-                    isHeader ? FontWeight.w700 : FontWeight.w700,
+                fontWeight: FontWeight.w700,
+                color: isHeader ? AppColors.navyPrimary : AppColors.onSurface,
               ),
             ),
           ),
           Expanded(
-            flex: 20,
+            flex: 22,
             child: Text(
-              cells[1],
+              price,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: isHeader
                   ? style
                   : style.copyWith(
-                      color: AppColors.errDark,
-                      fontWeight: FontWeight.w700,
+                      color: AppColors.flame,
+                      fontWeight: FontWeight.w800,
                     ),
             ),
           ),
-          Expanded(
-            flex: 15,
-            child: Text(ram.isEmpty ? '—' : ram, style: style),
-          ),
-          Expanded(
-            flex: 15,
-            child: Text(rom.isEmpty ? '—' : rom, style: style),
-          ),
-          Expanded(
-            flex: 16,
-            child: Text(
-              stock.isEmpty ? '—' : stock,
-              style: style,
+          for (final (flex, val) in [
+            (14, ram),
+            (14, rom),
+            (16, stock),
+          ])
+            Expanded(
+              flex: flex,
+              child: Text(
+                val.isEmpty ? '—' : val,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-/// Lưới "Sản phẩm cùng nhóm" (prototype CW.pd / CM.pd).
-class _RelatedProducts extends ConsumerWidget {
+class _RelatedProducts extends ConsumerStatefulWidget {
   const _RelatedProducts({required this.items});
 
   final List<CatalogItem> items;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    return _Section(
-      title: 'Sản phẩm cùng nhóm',
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth < 560 ? 2 : 5;
-          final cardWidth = (constraints.maxWidth - 13 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 13,
-            runSpacing: 13,
-            children: [
-              for (final item in items)
-                // `ProductCard` có `Expanded` cho ảnh nên bắt buộc chiều cao
-                // hữu hạn. `Wrap` cho con chiều cao vô hạn → RenderFlex assert
-                // "children have non-zero flex but incoming height constraints
-                // are unbounded", làm sập màn chi tiết. Dải carousel trang
-                // chủ đã bọc `SizedBox(height: 300)` từ trước, ở đây thì
-                // quên nên lỗi mới lộ khi bấm vào một sản phẩm.
-                SizedBox(
-                  height: 300,
-                  child: ProductCard(
-                    item: item,
-                    width: cardWidth < 160 ? 160 : cardWidth,
-                    onTap: () => context.push(
-                      '/product/${Uri.encodeComponent(item.product.id)}',
-                    ),
-                    onAddToCart: () =>
-                        ref.read(cartProvider.notifier).add(item.product.id),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+  ConsumerState<_RelatedProducts> createState() => _RelatedProductsState();
 }
 
-/// Thêm số lượng đang chọn ở bộ chọn vào giỏ — dùng chung cho nút trong
-/// panel phải (web) và thanh dính đáy (mobile) để hai bề mặt không lệch.
-///
-/// Chặn trần theo tồn kho đang hiển thị: tồn realtime có thể tụt sau lúc
-/// khách chọn, nên giá trị trong `quantityProvider` có thể vượt tồn
-/// (bộ chọn chỉ chặn ở tầng hiển thị). Không chặn ở đây thì giỏ nhận số
-/// lượng vượt tồn — vi phạm NFR-04.
-void _addSelectedToCart(
-  BuildContext context,
-  WidgetRef ref, {
-  required Product product,
-  required int stockAvailable,
-}) {
-  final requested = ref.read(quantityProvider(product.id));
-  final quantity = stockAvailable > 0 && requested > stockAvailable
-      ? stockAvailable
-      : requested;
-  ref.read(cartProvider.notifier).setQuantity(product.id, quantity);
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Đã thêm $quantity × ${product.name} vào giỏ'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-}
-
-/// Panel dính bên phải: SKU, danh mục, chọn số lượng, Thêm giỏ / Mua ngay.
-class _BuyPanel extends ConsumerWidget {
-  const _BuyPanel({
-    required this.product,
-    required this.categoryName,
-    required this.stockAvailable,
-  });
-
-  final Product product;
-  final String? categoryName;
-  final int stockAvailable;
+class _RelatedProductsState extends ConsumerState<_RelatedProducts> {
+  final ScrollController _scrollController = ScrollController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final policy = _StorePolicy.fromSettings(
-      ref.watch(storeSettingsProvider).value,
-    );
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
-    return _Section(
-      title: null,
+  void _scrollBy(double delta) {
+    if (!_scrollController.hasClients) return;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    final target = (_scrollController.offset + delta).clamp(0.0, maxExtent);
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return CustomerCard(
+      radius: 16,
+      padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _KeyValueRow(label: 'SKU', value: product.sku, mono: true),
-          _KeyValueRow(label: 'Danh mục', value: categoryName ?? '—'),
-          // CW.pd đặt Kho / Xuất xứ / Cập nhật ở panel phải. "Xuất xứ" không
-          // có trường nào trong `settings/store` lẫn `products` nên bỏ hẳn
-          // dòng đó chứ không hiện ô trống.
-          if (policy.warehouse != null)
-            _KeyValueRow(label: 'Kho', value: policy.warehouse!),
-          if (policy.updatedAt != null)
-            _KeyValueRow(label: 'Cập nhật', value: policy.updatedAt!),
-          const SizedBox(height: 4),
-          _QuantityPicker(productId: product.id, max: stockAvailable),
-          const SizedBox(height: 4),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: stockAvailable > 0
-                      ? () => _addSelectedToCart(
-                            context,
-                            ref,
-                            product: product,
-                            stockAvailable: stockAvailable,
-                          )
-                      : null,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.brand600,
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppTokens.radiusSmall),
-                    ),
-                  ),
-                  child: const Text(
-                    '🛒 Thêm giỏ',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+              Container(
+                width: 4,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: AppColors.flame,
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton(
-                  onPressed: stockAvailable > 0
-                      ? () {
-                          _addSelectedToCart(
-                            context,
-                            ref,
-                            product: product,
-                            stockAvailable: stockAvailable,
-                          );
-                          context.push('/checkout');
-                        }
-                      : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppTokens.radiusSmall),
-                    ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Sản phẩm cùng nhóm',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
                   ),
-                  child: const Text('Mua ngay'),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 560;
+              final columns = isMobile ? 2 : 4;
+              final spacing = isMobile ? 10.0 : 13.0;
+              final cardWidth =
+                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+              final effectiveCardWidth = cardWidth < 160 ? 160.0 : cardWidth;
+              final scrollStep = (effectiveCardWidth + spacing) * 2;
+
+              return SizedBox(
+                height: isMobile ? 286 : 312,
+                child: Stack(
+                  children: [
+                    ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        dragDevices: const {
+                          PointerDeviceKind.touch,
+                          PointerDeviceKind.mouse,
+                          PointerDeviceKind.trackpad,
+                        },
+                      ),
+                      child: ListView.separated(
+                        controller: _scrollController,
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => SizedBox(width: spacing),
+                        itemBuilder: (_, index) {
+                          final item = items[index];
+                          return ProductCard(
+                            item: item,
+                            width: effectiveCardWidth,
+                            onTap: () => context.push(
+                              '/product/${Uri.encodeComponent(item.product.id)}',
+                            ),
+                            onAddToCart: () => ref
+                                .read(cartProvider.notifier)
+                                .add(item.product.id),
+                          );
+                        },
+                      ),
+                    ),
+                    Positioned(
+                      left: 4,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _DetailCarouselButton(
+                          icon: Icons.chevron_left_rounded,
+                          tooltip: 'Trước',
+                          onPressed: () => _scrollBy(-scrollStep),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 4,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _DetailCarouselButton(
+                          icon: Icons.chevron_right_rounded,
+                          tooltip: 'Tiếp',
+                          onPressed: () => _scrollBy(scrollStep),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -889,7 +1619,41 @@ class _BuyPanel extends ConsumerWidget {
   }
 }
 
-/// Bộ chọn số lượng (prototype §5.4 yêu cầu) — trần theo tồn kho đang hiển thị.
+class _DetailCarouselButton extends StatelessWidget {
+  const _DetailCarouselButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.96),
+      elevation: 3,
+      shadowColor: Colors.black26,
+      shape: const CircleBorder(
+        side: BorderSide(color: AppColors.line),
+      ),
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 22, color: AppColors.navyPrimary),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuantityPicker extends ConsumerWidget {
   const _QuantityPicker({required this.productId, required this.max});
 
@@ -899,30 +1663,48 @@ class _QuantityPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final quantity = ref.watch(quantityProvider(productId));
-    // Tồn kho realtime có thể giảm dưới số lượng đang chọn — hiển thị lại tồn
-    // thay vì cho thêm vượt.
     final capped = max > 0 && quantity > max ? max : quantity;
+    void setQty(int next) =>
+        ref.read(quantityProvider(productId).notifier).set(next);
+
+    Widget stepBtn(String icon, VoidCallback? onTap) => InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(
+              icon,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: onTap == null ? AppColors.outline : AppColors.onSurface,
+              ),
+            ),
+          ),
+        );
 
     return Row(
       children: [
         const Text(
           'Số lượng',
-          style: TextStyle(fontSize: 13.5, color: AppColors.ink3),
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.onSurfaceVariant,
+          ),
         ),
         const Spacer(),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.line2),
-            borderRadius: BorderRadius.circular(8),
+            color: AppColors.surfaceLow,
+            border: Border.all(color: AppColors.line),
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _StepButton(
-                icon: '−',
-                onPressed: max > 0 && capped > 1
-                    ? () => _change(ref, capped - 1)
-                    : null,
+              stepBtn(
+                '−',
+                max > 0 && capped > 1 ? () => setQty(capped - 1) : null,
               ),
               SizedBox(
                 width: 38,
@@ -931,15 +1713,14 @@ class _QuantityPicker extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
                   ),
                 ),
               ),
-              _StepButton(
-                icon: '+',
-                onPressed: max > 0 && capped < max
-                    ? () => _change(ref, capped + 1)
-                    : null,
+              stepBtn(
+                '+',
+                max > 0 && capped < max ? () => setQty(capped + 1) : null,
               ),
             ],
           ),
@@ -947,39 +1728,8 @@ class _QuantityPicker extends ConsumerWidget {
       ],
     );
   }
-
-  void _change(WidgetRef ref, int next) {
-    ref.read(quantityProvider(productId).notifier).set(next);
-  }
 }
 
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onPressed});
-
-  final String icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        child: Text(
-          icon,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: onPressed == null ? AppColors.ink4 : AppColors.ink1,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Thanh mua dính đáy ở mobile (prototype CM.pd `.pop`) — web đã có nút trong
-/// panel phải nên không hiện.
 class _MobileBuyBar extends ConsumerWidget {
   const _MobileBuyBar({
     required this.product,
@@ -994,7 +1744,6 @@ class _MobileBuyBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isDesktop) return const SizedBox.shrink();
-
     final inStock = stockAvailable > 0;
 
     return SafeArea(
@@ -1007,9 +1756,6 @@ class _MobileBuyBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            // Tỉ lệ 5:7 (= 1 : 1.4) theo prototype mobile `20-customer-mobile.js`
-            // dòng 207. Trước đây là 1:7 nên nút giỏ chỉ còn ~45px ở khung
-            // 400px, chữ "🛒 Giỏ" vỡ thành cột dọc một chữ mỗi dòng.
             Expanded(
               flex: 5,
               child: OutlinedButton(
@@ -1022,13 +1768,21 @@ class _MobileBuyBar extends ConsumerWidget {
                         )
                     : null,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.brand600,
+                  foregroundColor: AppColors.navyPrimary,
+                  backgroundColor: AppColors.surfaceContainer,
+                  side: BorderSide(
+                    color: inStock ? AppColors.navyPrimary : AppColors.line,
+                  ),
                   minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: const Text(
                   '🛒 Giỏ',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -1037,23 +1791,25 @@ class _MobileBuyBar extends ConsumerWidget {
               flex: 7,
               child: FilledButton(
                 onPressed: inStock
-                    ? () {
-                        _addSelectedToCart(
+                    ? () => _buyNow(
                           context,
                           ref,
                           product: product,
                           stockAvailable: stockAvailable,
-                        );
-                        context.push('/checkout');
-                      }
+                        )
                     : null,
                 style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.flame,
                   minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 child: const Text(
                   'Mua ngay',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -1064,12 +1820,11 @@ class _MobileBuyBar extends ConsumerWidget {
   }
 }
 
-/// Khung tiêu đề + nội dung dùng chung cho các khối của màn chi tiết.
 class _Section extends StatelessWidget {
   const _Section({
     required this.child,
     this.title,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(16),
   });
 
   final String? title;
@@ -1084,21 +1839,39 @@ class _Section extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.card,
         border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null) ...[
-            Text(
-              title!,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink1,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: AppColors.navyPrimary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 11),
+            const SizedBox(height: 12),
           ],
           child,
         ],
@@ -1107,18 +1880,15 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Dòng nhãn/giá trị — dùng cho bảng thông số và panel thông tin.
 class _KeyValueRow extends StatelessWidget {
   const _KeyValueRow({
     required this.label,
     required this.value,
-    this.labelWidth = 0.38,
     this.mono = false,
   });
 
   final String label;
   final String value;
-  final double labelWidth;
   final bool mono;
 
   @override
@@ -1132,149 +1902,28 @@ class _KeyValueRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            flex: (labelWidth * 100).round(),
+            flex: 38,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13, color: AppColors.ink3),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
-            flex: ((1 - labelWidth) * 100).round(),
+            flex: 62,
             child: Text(
               value,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppColors.ink1,
+                color: AppColors.onSurface,
                 fontFamily: mono ? 'monospace' : null,
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, required this.bg, required this.fg});
-
-  final String text;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: fg,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final String icon;
-  final String tooltip;
-
-  /// Null thì nút xám và không bấm được — dùng khi hết hàng.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: enabled ? Colors.white : const Color(0xFFE2E8F0),
-        shape: CircleBorder(
-          side: BorderSide(
-            color: enabled ? AppColors.line : AppColors.line2,
-          ),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(9),
-            child: Text(
-              icon,
-              style: TextStyle(
-                fontSize: 16,
-                color: enabled ? null : AppColors.ink4,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Trạng thái rỗng / lỗi — nút quay lại để khách không bị kẹt.
-class _MessageState extends StatelessWidget {
-  const _MessageState({
-    required this.title,
-    required this.detail,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final String title;
-  final String detail;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('📦', style: TextStyle(fontSize: 54)),
-            const SizedBox(height: 13),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink1,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13.5, color: AppColors.ink3),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: onAction,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(200, 46),
-              ),
-              child: Text(actionLabel),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -5,3 +5,7 @@ Future<String?> pickCsvOrTextFile() async {
   return null;
 }
 
+Future<String?> pickImageFileAsDataUrl() async {
+  return null;
+}
+

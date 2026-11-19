@@ -1,16 +1,12 @@
 // lib/features/shell/web_footer.dart
-// Footer storefront web — prototype §3.1 / §12.15.
-// Nền #0f172a, 4 cột trên cùng dòng copyright.
-//
-// Footer **không** thuộc CustomerShell: nó nằm cuối nội dung của từng màn,
-// nên cuộn tới mới thấy — giống web thật. Gắn nó vào shell sẽ khiến nó bị
-// ghim đáy khung nhìn và mỗi màn đã tự có footer lại hiện hai cái.
-// Màn nào quên gắn thì màn đó không có footer — xem `category_screen.dart`.
+// Footer storefront web — Stitch Tech Commerce Minimal:
+// Dải cam kết #F2F3FF (4 mục) + thân trắng 4 cột + thanh bản quyền.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme.dart';
 import '../catalog/catalog_providers.dart';
 
 class WebFooter extends ConsumerWidget {
@@ -20,162 +16,350 @@ class WebFooter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
     final width = MediaQuery.sizeOf(context).width;
-    // Rất hẹp thì 4 khối xếp dọc hẳn, không chia 2×2: ở 400px mỗi cột 2×
-    // chỉ còn ~180px, chữ link vỡ dòng liên tục. 560–1000px mới chia 2×2.
     final oneCol = width < 560;
     final twoCol = !oneCol && width < 1000;
+    final trustTwoCol = !oneCol && width < 760;
+
+    final copyrightText = Text(
+      store?.copyright.isNotEmpty == true
+          ? store!.copyright
+          : '© 2026 ${store?.name.isNotEmpty == true ? store!.name : 'DHHShop'}. Bản quyền thuộc DHHShop.',
+      style: const TextStyle(
+        fontSize: 12,
+        color: AppColors.onSurfaceVariant,
+      ),
+    );
 
     return Container(
-      color: const Color(0xFF0F172A),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.only(top: 18),
+      color: Colors.white,
+      margin: const EdgeInsets.only(top: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          _TrustStrip(oneCol: oneCol, twoCol: trustTwoCol),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+            padding: EdgeInsets.fromLTRB(
+              oneCol ? 16 : 24,
+              oneCol ? 14 : 18,
+              oneCol ? 16 : 24,
+              oneCol ? 12 : 16,
+            ),
             child: _columns(twoCol, oneCol),
           ),
           Container(
             decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+              color: AppColors.surfaceLow,
+              border: Border(top: BorderSide(color: AppColors.line)),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    store?.copyright.isNotEmpty == true
-                        ? store!.copyright
-                        : '© 2026 ${store?.name.isNotEmpty == true ? store!.name : 'DHHShop'}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  ),
-                ),
-              ],
+            padding: EdgeInsets.symmetric(
+              horizontal: oneCol ? 16 : 24,
+              vertical: oneCol ? 9 : 11,
             ),
+            child: width >= 1000
+                ? Row(
+                    children: [
+                      Expanded(child: copyrightText),
+                      const SizedBox(width: 16),
+                      const Flexible(
+                        child: Text(
+                          'Thiết kế theo tiêu chuẩn thương mại điện tử công nghệ cao cấp.',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.outline,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : SizedBox(width: double.infinity, child: copyrightText),
           ),
         ],
       ),
     );
   }
 
-  /// 4 cột — bề rộng giữ tỉ lệ 1.4 / 1 / 1 / 1.2 như prototype.
-  ///
-  /// Trước đây là `GridView.count` + `childAspectRatio`: mỗi cột bị ép cao đúng
-  /// công thức, trong khi cột "Thông tin cửa hàng" có khung chờ bản đồ nên luôn
-  /// cao hơn → RenderFlex tràn, hiện sọc vàng đen giữa trang. `Row` + `Expanded`
-  /// cho phép mỗi cột cao theo nội dung riêng.
   Widget _columns(bool twoCol, bool oneCol) {
-    final weights = twoCol
-        ? const [1.0, 1.0, 1.0, 1.0]
-        : const [1.4, 1.0, 1.0, 1.2];
-
+    final weights =
+        twoCol ? const [1.0, 1.0, 1.0, 1.0] : const [1.35, 1.0, 1.0, 1.25];
     final cells = <Widget>[
       const _AboutColumn(),
-      const _LinkColumn(
+      _LinkColumn(
         title: 'Về DHHShop',
-        links: [
-          _FooterLink('Giới thiệu', '/info/about'),
-          _FooterLink('Tuyển dụng', '/info/careers'),
-          _FooterLink('Liên hệ', '/info/contact'),
+        compact: oneCol,
+        links: const [
+          ('Giới thiệu', '/info/about'),
+          ('Tuyển dụng', '/info/careers'),
+          ('Liên hệ', '/info/contact'),
         ],
       ),
-      const _LinkColumn(
+      _LinkColumn(
         title: 'Hỗ trợ khách hàng',
-        links: [
-          _FooterLink('Chính sách bảo hành', '/info/warranty'),
-          _FooterLink('Đổi trả 7 ngày', '/info/return7'),
-          _FooterLink('Hướng dẫn thanh toán', '/info/payguide'),
-          _FooterLink('Tra cứu đơn hàng', '/info/track'),
+        compact: oneCol,
+        links: const [
+          ('Chính sách bảo hành', '/info/warranty'),
+          ('Đổi trả 7 ngày', '/info/return7'),
+          ('Hướng dẫn thanh toán', '/info/payguide'),
+          ('Tra cứu đơn hàng', '/info/track'),
         ],
       ),
       const StoreInfoColumn(),
     ];
-
-    Widget row(List<Widget> part, List<double> w) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < part.length; i++) ...[
-            if (i > 0) const SizedBox(width: 20),
-            Expanded(flex: (w[i] * 10).round(), child: part[i]),
-          ],
-        ],
-      );
-    }
 
     if (oneCol) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < cells.length; i++) ...[
-            if (i > 0) const SizedBox(height: 20),
+            if (i > 0) const SizedBox(height: 14),
             cells[i],
           ],
         ],
       );
     }
 
-    if (!twoCol) return row(cells, weights);
+    Widget row(List<Widget> part, List<double> w) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < part.length; i++) ...[
+              if (i > 0) const SizedBox(width: 24),
+              Expanded(flex: (w[i] * 10).round(), child: part[i]),
+            ],
+          ],
+        );
 
+    if (!twoCol) return row(cells, weights);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         row(cells.sublist(0, 2), weights.sublist(0, 2)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         row(cells.sublist(2, 4), weights.sublist(2, 4)),
       ],
     );
   }
 }
 
-/// Cột 1: logo + mô tả ngắn (không có tiêu đề h4).
+class _TrustStrip extends StatelessWidget {
+  const _TrustStrip({required this.oneCol, required this.twoCol});
+
+  final bool oneCol;
+  final bool twoCol;
+
+  static const _items = <({
+    IconData icon,
+    Color accent,
+    Color bg,
+    String title,
+    String subtitle,
+  })>[
+    (
+      icon: Icons.verified_outlined,
+      accent: AppColors.navyPrimary,
+      bg: AppColors.primaryFixed,
+      title: '100% Chính Hãng',
+      subtitle: 'Bảo hành chính hãng 12–24 tháng',
+    ),
+    (
+      icon: Icons.sync_rounded,
+      accent: AppColors.flame,
+      bg: AppColors.flameSoft,
+      title: 'Đổi Mới 7 Ngày',
+      subtitle: 'Lỗi nhà sản xuất là đổi mới ngay',
+    ),
+    (
+      icon: Icons.local_shipping_outlined,
+      accent: AppColors.navyPrimary,
+      bg: AppColors.primaryFixed,
+      title: 'Giao Hàng Miễn Phí',
+      subtitle: 'Nội thành 2h & đơn từ 500.000₫',
+    ),
+    (
+      icon: Icons.qr_code_2_rounded,
+      accent: AppColors.flame,
+      bg: AppColors.flameSoft,
+      title: 'VietQR EMVCo & COD',
+      subtitle: 'Thanh toán an toàn, linh hoạt',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [for (final item in _items) _TrustItemTile(item: item)];
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceLow,
+        border: Border.symmetric(
+          horizontal: BorderSide(color: AppColors.line),
+        ),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: oneCol ? 16 : 24,
+        vertical: oneCol ? 10 : 12,
+      ),
+      child: oneCol
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  tiles[i],
+                ],
+              ],
+            )
+          : twoCol
+              ? Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: tiles[0]),
+                        const SizedBox(width: 16),
+                        Expanded(child: tiles[1]),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: tiles[2]),
+                        const SizedBox(width: 16),
+                        Expanded(child: tiles[3]),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 16),
+                      Expanded(child: tiles[i]),
+                    ],
+                  ],
+                ),
+    );
+  }
+}
+
+class _TrustItemTile extends StatelessWidget {
+  const _TrustItemTile({required this.item});
+
+  final ({
+    IconData icon,
+    Color accent,
+    Color bg,
+    String title,
+    String subtitle,
+  }) item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: item.bg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(item.icon, size: 20, color: item.accent),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item.title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              Text(
+                item.subtitle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AboutColumn extends ConsumerWidget {
   const _AboutColumn();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
+    final name = store?.name.isNotEmpty == true ? store!.name : 'DHHShop';
     final desc = store?.footerDescription.isNotEmpty == true
         ? store!.footerDescription
         : (store != null && store.hasInfo
             ? ''
-            : 'Cửa hàng điện tử gia đình, sản phẩm chính hãng.');
+            : 'Hệ thống phân phối thiết bị công nghệ, điện thoại di động, máy tính xách tay và phụ kiện thông minh chính hãng.');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RichText(
-          text: TextSpan(
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.navyPrimary, AppColors.brand700],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.memory_rounded, color: Colors.white, size: 14),
+                  SizedBox(width: 4),
+                  Text(
+                    'DHHSHOP',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            children: [
-              TextSpan(
-                text: store?.name.isNotEmpty == true
-                    ? (store!.name.length > 3 ? store.name.substring(0, 3) : store.name)
-                    : 'DHH',
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyPrimary,
+                  letterSpacing: -0.4,
+                ),
               ),
-              TextSpan(
-                text: store?.name.isNotEmpty == true
-                    ? (store!.name.length > 3 ? store.name.substring(3) : '')
-                    : 'Shop',
-                style: const TextStyle(color: Color(0xFF1D4ED8)),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         if (desc.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             desc,
             style: const TextStyle(
               fontSize: 13,
-              height: 1.45,
-              color: Color(0xFFCBD5E1),
+              height: 1.5,
+              color: AppColors.onSurfaceVariant,
             ),
           ),
         ],
@@ -184,70 +368,91 @@ class _AboutColumn extends ConsumerWidget {
   }
 }
 
-class _FooterLink {
-  const _FooterLink(this.label, this.route);
-  final String label;
-  final String route;
-}
-
-/// Cột 2/3: tiêu đề + danh sách link.
 class _LinkColumn extends StatelessWidget {
   const _LinkColumn({
     required this.title,
     required this.links,
+    this.compact = false,
   });
 
   final String title;
-  final List<_FooterLink> links;
+  final List<(String, String)> links;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final linkWidgets = [
+      for (final (label, route) in links)
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: compact ? 2 : 3),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => context.go(route),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
           style: const TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
+            color: AppColors.onSurface,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
-        for (final link in links)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => context.go(link.route),
-                child: Text(
-                  link.label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFCBD5E1),
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        SizedBox(height: compact ? 4 : 8),
+        if (compact)
+          Wrap(
+            spacing: 14,
+            runSpacing: 2,
+            children: linkWidgets,
+          )
+        else
+          ...linkWidgets,
       ],
     );
   }
 }
 
-/// Cột 4: thông tin cửa hàng (đọc từ `settings/store`) + khung chờ bản đồ.
+/// Cột 4: thông tin cửa hàng (đọc từ `settings/store`) + chip thanh toán + khung chờ bản đồ.
 class StoreInfoColumn extends ConsumerWidget {
   const StoreInfoColumn({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(storeSettingsProvider).value;
-
+    final compact = MediaQuery.sizeOf(context).width < 560;
     final badgeText = store != null
         ? store.footerBadge
         : '🛡 Hàng chính hãng · tem bảo hành';
+    final infoLines = [
+      for (final line in [store?.address, store?.phone, store?.openingHours])
+        if (line != null && line.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: compact ? 1.5 : 2.5),
+            child: Text(
+              line,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,53 +460,78 @@ class StoreInfoColumn extends ConsumerWidget {
         const Text(
           'Thông tin cửa hàng',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
+            color: AppColors.onSurface,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
-        for (final line in [
-          store?.address,
-          store?.phone,
-          store?.openingHours,
-        ])
-          if (line != null && line.isNotEmpty) _StoreLine(text: line),
+        SizedBox(height: compact ? 4 : 8),
+        if (compact)
+          Wrap(
+            spacing: 14,
+            runSpacing: 2,
+            children: infoLines,
+          )
+        else
+          ...infoLines,
         if (badgeText.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               badgeText,
-              style: const TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.navyPrimary,
+              ),
             ),
           ),
         if (store?.showMap ?? true) ...[
           const SizedBox(height: 8),
           _StoreMapPlaceholder(note: store?.mapNote),
         ],
+        const SizedBox(height: 10),
+        const Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _PaymentChip('VietQR'),
+            _PaymentChip('EMVCo'),
+            _PaymentChip('COD'),
+            _PaymentChip('Visa/Mastercard'),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _StoreLine extends StatelessWidget {
-  const _StoreLine({required this.text});
+class _PaymentChip extends StatelessWidget {
+  const _PaymentChip(this.label);
 
-  final String text;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.line),
+      ),
       child: Text(
-        text,
-        style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFFCBD5E1)),
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.onSurfaceVariant,
+        ),
       ),
     );
   }
 }
 
-/// Khung vuông chờ bản đồ thật.
 class _StoreMapPlaceholder extends StatelessWidget {
   const _StoreMapPlaceholder({this.note});
 
@@ -310,39 +540,40 @@ class _StoreMapPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caption = note ?? 'Bản đồ sẽ được cập nhật.';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '📍 Vị trí cửa hàng',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 80, maxWidth: 140),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              border: Border.all(color: const Color(0xFF334155)),
-              borderRadius: BorderRadius.circular(8),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '📍 Vị trí cửa hàng',
+              style: TextStyle(
+                color: AppColors.onSurface,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            child: const SizedBox(height: 80, width: 140),
-          ),
+            if (caption.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                caption,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.25,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
-        if (caption.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            caption,
-            style: const TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF94A3B8)),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
-

@@ -180,5 +180,134 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(CartScreen)));
       expect(container.read(cartLinesProvider).value!.single.effectiveQuantity, 5);
     });
+
+    testWidgets('gom nhom san pham cha khi co >= 2 bien the cung productId va dong bo checkbox 2 chieu', (tester) async {
+      final k1 = buildCartKey('g1', {'RAM': '16GB'});
+      final k2 = buildCartKey('g1', {'RAM': '32GB'});
+      await pumpCart(
+        tester,
+        initial: [
+          CartEntry(productId: k1, quantity: 1),
+          CartEntry(productId: k2, quantity: 2),
+        ],
+      );
+
+      expect(find.byKey(const ValueKey('cart-group-g1')), findsOneWidget);
+      expect(find.text('2 phân loại'), findsOneWidget);
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(CartScreen)));
+      await container.read(cartSelectionProvider.notifier).selectAll([k1, k2]);
+      await tester.pumpAndSettle();
+
+      // Bỏ chọn 1 biến thể con -> checkbox sản phẩm cha tự bỏ chọn
+      await tester.tap(find.byKey(ValueKey('cart-checkbox-$k1')));
+      await tester.pumpAndSettle();
+      final groupCheckboxAfterUncheck = tester.widget<Checkbox>(
+        find.byKey(const ValueKey('cart-group-checkbox-g1')),
+      );
+      expect(groupCheckboxAfterUncheck.value, isFalse);
+
+      // Tick lại checkbox sản phẩm cha -> chọn toàn bộ biến thể con của g1
+      await tester.tap(find.byKey(const ValueKey('cart-group-checkbox-g1')));
+      await tester.pumpAndSettle();
+      final selectedKeys = container.read(cartSelectionProvider).value ?? <String>{};
+      expect(selectedKeys.containsAll([k1, k2]), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('popup nhap truc tiep so luong chan ky tu chu va gioi han theo ton kho', (tester) async {
+      await pumpCart(tester, initial: [const CartEntry(productId: 'g1', quantity: 1)]);
+      final container = ProviderScope.containerOf(tester.element(find.byType(CartScreen)));
+
+      await tester.tap(find.byKey(const ValueKey('cart-qty-display-g1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nhập số lượng mua'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('cart-qty-input-field')), 'abc99');
+      await tester.tap(find.byKey(const ValueKey('cart-qty-confirm-button')));
+      await tester.pumpAndSettle();
+
+      // Tồn kho của g1 là 5 -> tự động giới hạn về 5 và báo "Mua tối đa 5 sản phẩm"
+      expect(container.read(cartCountProvider), 5);
+      expect(find.text('Mua tối đa 5 sản phẩm'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('giao dien Mobile 390x844 hien Sticky Bottom Bar va khong bi tran viền', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final router = GoRouter(
+        initialLocation: '/cart',
+        routes: [
+          GoRoute(path: '/cart', builder: (context, state) => const CartScreen()),
+          GoRoute(
+            path: '/checkout',
+            builder: (context, state) => const Scaffold(body: Text('Checkout')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authStateProvider.overrideWith((ref) => Stream.value(null)),
+            cartRepositoryProvider.overrideWithValue(_NoopCartRepository()),
+            productProvider.overrideWith((ref, id) async => _products[id]),
+            productStockProvider.overrideWith(
+              (ref, id) => Stream.value(_stock(id == 'g1' ? 5 : 0)),
+            ),
+            productImageProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(CartScreen)));
+      await container.read(cartSelectionProvider.notifier).future;
+      await container.read(cartProvider.notifier).replaceAll([
+        const CartEntry(productId: 'g1', quantity: 2),
+      ]);
+      await container.read(cartSelectionProvider.notifier).selectAll(['g1']);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mua hàng (1)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('cart-checkout-button')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('chon va bo chon o ma giam gia Voucher cap nhat tong thanh toan', (tester) async {
+      await pumpCart(tester, initial: [const CartEntry(productId: 'g1', quantity: 1)]);
+      final container = ProviderScope.containerOf(tester.element(find.byType(CartScreen)));
+      await container.read(cartSelectionProvider.notifier).selectAll(['g1']);
+      await tester.pumpAndSettle();
+
+      // Mặc định chọn DHHFLASH2026 (-100.000₫) -> tổng 15.000.000₫ - 100.000₫ = 14.900.000₫
+      expect(find.text('-100.000₫'), findsOneWidget);
+      expect(find.text('14.900.000₫'), findsOneWidget);
+
+      // Chạm vào ô chọn DHHTECH250K (Đơn từ 10Tr, giảm 250.000₫)
+      final voucherTile = find.byKey(const ValueKey('cart-voucher-option-DHHTECH250K'));
+      await tester.ensureVisible(voucherTile);
+      await tester.tap(voucherTile);
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedVoucherCodeProvider), 'DHHTECH250K');
+      expect(find.text('-250.000₫'), findsOneWidget);
+      expect(find.text('14.750.000₫'), findsOneWidget);
+
+      // Bấm "Bỏ chọn mã" -> không giảm voucher, tổng về 15.000.000₫
+      final clearBtn = find.byKey(const ValueKey('cart-voucher-clear-btn'));
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedVoucherCodeProvider), isNull);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

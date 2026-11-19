@@ -15,6 +15,7 @@ analyzer:
     - web/**
     - flutter_demo/**
     - android/**
+    - ios/**
   errors:
     deprecated_member_use: ignore
     unnecessary_underscores: ignore

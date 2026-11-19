@@ -23,10 +23,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -62,6 +59,17 @@ class DefaultFirebaseOptions {
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCb0eEN4lRi6gLMsGO1bhTfpRJDJTrsao0',
     appId: '1:594463240617:android:6c2e6c919d97142710d4b8',
+    messagingSenderId: '594463240617',
+    projectId: 'hddshop-bea07',
+    storageBucket: 'hddshop-bea07.firebasestorage.app',
+  );
+
+  // Placeholder iOS config matching project hddshop-bea07.
+  // Replace appId / iosBundleId by running `flutterfire configure` on macOS
+  // after downloading GoogleService-Info.plist from Firebase Console.
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCb0eEN4lRi6gLMsGO1bhTfpRJDJTrsao0',
+    appId: '1:594463240617:ios:6c2e6c919d97142710d4b8',
     messagingSenderId: '594463240617',
     projectId: 'hddshop-bea07',
     storageBucket: 'hddshop-bea07.firebasestorage.app',

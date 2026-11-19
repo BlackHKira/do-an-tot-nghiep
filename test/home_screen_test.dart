@@ -206,6 +206,41 @@ void main() {
       expect(navigations, hasLength(1));
       expect(navigations.single.queryParameters['cat'], 'dien-thoai');
     });
+
+    testWidgets(
+        'hiển thị nút điều hướng trái/phải trên dải sản phẩm và bấm cuộn ngang mượt',
+        (tester) async {
+      await pumpHome(
+        tester,
+        categories: [_phone],
+        showcase: [
+          for (var i = 1; i <= 8; i++) _product('p$i', 'dien-thoai'),
+        ],
+      );
+
+      final leftBtn = find.byIcon(Icons.chevron_left_rounded);
+      final rightBtn = find.byIcon(Icons.chevron_right_rounded);
+      expect(leftBtn, findsOneWidget);
+      expect(rightBtn, findsOneWidget);
+
+      final horizontalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+      );
+      expect(horizontalScrollable, findsOneWidget);
+
+      final scrollableState = tester.state<ScrollableState>(horizontalScrollable);
+      expect(scrollableState.position.pixels, 0.0);
+
+      await tester.tap(rightBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(scrollableState.position.pixels, greaterThan(0.0));
+
+      await tester.tap(leftBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(scrollableState.position.pixels, 0.0);
+    });
   });
 
   group('Trang chủ kéo xuống có footer', () {

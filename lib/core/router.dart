@@ -29,11 +29,14 @@ import '../features/info/info_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/admin/admin_break_glass_screen.dart';
+import '../features/admin/admin_categories_screen.dart';
 import '../features/admin/admin_dashboard_screen.dart';
 import '../features/admin/admin_audit_logs_screen.dart';
 import '../features/admin/admin_content_screen.dart';
+import '../features/admin/admin_invoices_screen.dart';
 import '../features/admin/admin_settings_screen.dart';
 import '../features/admin/admin_stores_screen.dart';
+import '../features/admin/admin_system_overview_screen.dart';
 import '../features/admin/admin_users_screen.dart';
 import '../features/seller/seller_inventory_screen.dart';
 import '../features/seller/seller_orders_screen.dart';
@@ -58,7 +61,7 @@ class RouteGuardNotifier extends ChangeNotifier {
         return;
       }
       _docSub = ref
-          .watch(firestoreProvider)
+          .read(firestoreProvider)
           .collection('users')
           .doc(user.uid)
           .snapshots()
@@ -152,7 +155,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => CustomerShell(child: child),
+        builder: (context, state, child) => CustomerShell(
+          showChat: state.uri.path != '/chat',
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/',
@@ -253,11 +259,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/dashboard',
-            builder: (context, state) => const AdminDashboardScreen(),
+            builder: (context, state) => const AdminSystemOverviewScreen(),
           ),
           GoRoute(
             path: '/admin/users',
             builder: (context, state) => const AdminUsersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/categories',
+            builder: (context, state) => const AdminCategoriesScreen(),
+          ),
+          GoRoute(
+            path: '/admin/invoices',
+            builder: (context, state) => const AdminInvoicesScreen(),
           ),
           GoRoute(
             path: '/admin/stores',

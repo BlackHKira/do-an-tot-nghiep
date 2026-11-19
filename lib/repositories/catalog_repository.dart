@@ -127,8 +127,65 @@ class CatalogRepository {
     });
   }
 
+  static const _categoryIntentKeywords = <String, String>{
+    'man hinh': 'man-hinh',
+    'dien thoai': 'dien-thoai',
+    'smartphone': 'dien-thoai',
+    'laptop': 'laptop',
+    'notebook': 'laptop',
+    'may tinh bang': 'may-tinh-bang',
+    'tablet': 'may-tinh-bang',
+    'ipad': 'may-tinh-bang',
+    'dong ho thong minh': 'smartwatch',
+    'dong ho': 'smartwatch',
+    'smartwatch': 'smartwatch',
+    'tai nghe loa': 'am-thanh',
+    'tai nghe': 'am-thanh',
+    'loa': 'am-thanh',
+    'am thanh': 'am-thanh',
+    'may anh camera': 'camera',
+    'may anh': 'camera',
+    'camera': 'camera',
+    'linh kien may tinh': 'linh-kien-pc',
+    'linh kien pc': 'linh-kien-pc',
+    'linh kien': 'linh-kien-pc',
+    'pc nguyen bo': 'pc-nguyen-bo',
+    'gaming gear': 'gaming-gear',
+    'phu kien': 'phu-kien',
+  };
+
+  static String _collapseSpaces(String raw) =>
+      raw.replaceAll('&', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static ({String categoryId, String keyword, String remainder})?
+      _matchCategoryIntent(String normQuery) {
+    final clean = _collapseSpaces(normQuery);
+    if (clean.isEmpty) return null;
+    final exactCat = _categoryIntentKeywords[clean];
+    if (exactCat != null) {
+      return (categoryId: exactCat, keyword: clean, remainder: '');
+    }
+    final keys = _categoryIntentKeywords.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    for (final key in keys) {
+      if (clean.startsWith('$key ')) {
+        return (
+          categoryId: _categoryIntentKeywords[key]!,
+          keyword: key,
+          remainder: clean.substring(key.length).trim(),
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Ánh xạ từ khóa tìm kiếm danh mục đã chuẩn hóa sang `categoryId`.
+  static String? _resolveCategoryIntent(String normQuery) =>
+      _matchCategoryIntent(normQuery)?.categoryId;
+
   /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — sử dụng bộ nhớ đệm [fetchAllProducts]
-  /// và chuẩn hoá tiếng Việt không dấu ([normalizeSearch]) để lọc tức thì ở client.
+  /// và chuẩn hoá tiếng Việt không dấu ([normalizeSearch]) với nhận diện ý định danh mục
+  /// và xếp hạng độ liên quan.
   Future<List<Product>> searchProducts(
     String query, {
     int limit = 200,
@@ -143,20 +200,88 @@ class CatalogRepository {
       return allProducts;
     }
     final lower = trimmed.toLowerCase();
-    final normQuery = normalizeSearch(trimmed);
+    final normQuery = normalizeSearch(trimmed).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final intent = _matchCategoryIntent(normQuery);
+    final matchedCategoryId = _resolveCategoryIntent(normQuery);
+    final isMonitorIntent =
+        normQuery == 'man hinh' || normQuery.startsWith('man hinh ');
+    final wordBoundary = normQuery.isEmpty
+        ? null
+        : RegExp(r'(^|\s)' + RegExp.escape(normQuery) + r'(\s|$)');
 
-    return allProducts.where((p) {
+    final matches = allProducts.where((p) {
       final nameLower = p.name.toLowerCase();
       final skuLower = p.sku.toLowerCase();
+      final normName =
+          normalizeSearch(p.name).replaceAll(RegExp(r'\s+'), ' ').trim();
+      final normSku =
+          normalizeSearch(p.sku).replaceAll(RegExp(r'\s+'), ' ').trim();
+
+      if (isMonitorIntent) {
+        final allowedByCatOrPrefix =
+            p.categoryId == 'man-hinh' || normName.startsWith('man hinh');
+        if (!allowedByCatOrPrefix) return false;
+      }
+
+      if (matchedCategoryId != null) {
+        final kw = intent!.keyword;
+        final allowedByCatOrPrefix = p.categoryId == matchedCategoryId ||
+            normName == kw ||
+            normName.startsWith('$kw ') ||
+            normName.startsWith(normQuery);
+        if (!allowedByCatOrPrefix) return false;
+
+        final remainder = intent.remainder;
+        if (remainder.isEmpty) {
+          return true;
+        }
+        if (normName.contains(normQuery) ||
+            normSku.contains(normQuery) ||
+            normName.contains(remainder) ||
+            normSku.contains(remainder)) {
+          return true;
+        }
+        final tokens = remainder.split(' ').where((t) => t.isNotEmpty);
+        return tokens.every((t) => normName.contains(t) || normSku.contains(t));
+      }
+
       if (nameLower.contains(lower) || skuLower.contains(lower)) {
         return true;
       }
       if (normQuery.isNotEmpty) {
-        return normalizeSearch(p.name).contains(normQuery) ||
-            normalizeSearch(p.sku).contains(normQuery);
+        return normName.contains(normQuery) || normSku.contains(normQuery);
       }
       return false;
     }).toList();
+
+    int rankOf(Product p) {
+      final normName =
+          normalizeSearch(p.name).replaceAll(RegExp(r'\s+'), ' ').trim();
+      final normSku =
+          normalizeSearch(p.sku).replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (matchedCategoryId != null &&
+          p.categoryId == matchedCategoryId &&
+          normName.startsWith(normQuery)) {
+        return 0;
+      }
+      if (normName.startsWith(normQuery) || normSku.startsWith(normQuery)) {
+        return 1;
+      }
+      if (matchedCategoryId != null && p.categoryId == matchedCategoryId) {
+        return 2;
+      }
+      if (wordBoundary != null && wordBoundary.hasMatch(normName)) {
+        return 3;
+      }
+      return 4;
+    }
+
+    matches.sort((a, b) {
+      final cmp = rankOf(a).compareTo(rankOf(b));
+      return cmp != 0 ? cmp : a.name.compareTo(b.name);
+    });
+
+    return matches;
   }
 
   Stream<String?> productImageStream(String productId) {
