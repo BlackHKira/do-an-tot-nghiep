@@ -1,19 +1,22 @@
 name: CD
 
-# Mô hình phát hành theo Tag (tương tự f2c-ecommerce):
-#   1. STAGING (Tự động): Chọn nhánh cần test, đánh tag `stag_DD.MM.YYYY_vN` (vd: stag_19.11.2026_v1)
-#      rồi push tag lên GitHub → Workflow tự động test, build và deploy lên kênh Staging.
-#   2. PRODUCTION (Thủ công): Sau khi kiểm tra Staging ổn định, vào Actions → CD → Run workflow,
-#      nhập đúng Tag đã pass Staging (vd: stag_19.11.2026_v1) và chọn env = prod → Deploy Live + Build APK.
+# Tách biệt hoàn toàn CI (Check + Test + Build) và CD (Chỉ lấy artifact từ CI để Deploy):
+#   1. STAGING (Tự động sau khi CI xanh trên tag `stag_*` / `*-rc*`):
+#      Bạn đánh tag `stag_DD.MM.YYYY_vN` và push lên → CI chạy check/test/build `web-build`
+#      → CI xong & xanh → CD tự động tải đúng `web-build` đó và gọi `scripts/deploy.sh` lên Staging.
+#   2. PRODUCTION (Thủ công):
+#      Sau khi kiểm tra Staging ổn, vào Actions → CD → Run workflow → nhập `image_tag` và chọn `prod`
+#      → CD lấy đúng `web-build` từ lượt CI của tag đó (hoặc build đúng tag nếu artifact đã hết hạn)
+#      và đẩy lên Production + build Android APK.
 on:
-  push:
-    tags:
-      - 'stag_*'
-      - 'v*-rc*'
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Tag đã pass Staging cần phát hành (VD: stag_19.11.2026_v1)
+        description: Tag đã pass CI & Staging (VD: stag_19.11.2026_v1)
         required: true
       env:
         description: Môi trường triển khai (prod = Live, stg = Staging Preview)
@@ -25,13 +28,18 @@ on:
           - stg
 
 concurrency:
-  group: cd-${{ github.event_name == 'push' && 'stg' || github.event.inputs.env }}
+  group: cd-${{ github.event_name == 'workflow_run' && 'stg' || github.event.inputs.env }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     name: >-
-      Build & Deploy (${{ github.event_name == 'push' && 'STAGING' || github.event.inputs.env == 'stg' && 'STAGING' || 'PRODUCTION' }})
+      Deploy Firebase (${{ github.event_name == 'workflow_run' && 'STAGING' || github.event.inputs.env == 'stg' && 'STAGING' || 'PRODUCTION' }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (startsWith(github.event.workflow_run.head_branch, 'stag_') ||
+        contains(github.event.workflow_run.head_branch, '-rc')))
     runs-on: ubuntu-latest
     environment: env
     outputs:
@@ -39,43 +47,69 @@ jobs:
       image_tag: ${{ steps.resolve.outputs.image_tag }}
 
     steps:
-      - name: Xác định môi trường và Tag phát hành
+      - name: Xác định môi trường, Tag và CI Run ID
         id: resolve
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
             echo "deploy_env=stg" >> "$GITHUB_OUTPUT"
-            echo "image_tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "checkout_ref=${{ github.ref }}" >> "$GITHUB_OUTPUT"
+            echo "image_tag=${{ github.event.workflow_run.head_branch }}" >> "$GITHUB_OUTPUT"
+            echo "checkout_ref=refs/tags/${{ github.event.workflow_run.head_branch }}" >> "$GITHUB_OUTPUT"
+            echo "ci_run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
           else
             echo "deploy_env=${{ github.event.inputs.env }}" >> "$GITHUB_OUTPUT"
             echo "image_tag=${{ github.event.inputs.image_tag }}" >> "$GITHUB_OUTPUT"
             echo "checkout_ref=refs/tags/${{ github.event.inputs.image_tag }}" >> "$GITHUB_OUTPUT"
+            echo "ci_run_id=" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.resolve.outputs.checkout_ref }}
 
+      # Ưu tiên tải đúng artifact `web-build` đã được CI kiểm thử và build sẵn
+      - name: Tải web-build từ CI (khi chạy tự động sau CI)
+        if: steps.resolve.outputs.ci_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          run-id: ${{ steps.resolve.outputs.ci_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Khi chạy thủ công (Production), tìm CI run thành công gần nhất của tag để tải artifact;
+      # chỉ build lại nếu artifact của tag đó đã quá hạn lưu trữ.
+      - name: Tìm & tải web-build từ CI của Tag (khi chạy thủ công)
+        id: fetch_manual
+        if: steps.resolve.outputs.ci_run_id == ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID=$(gh run list \
+            --workflow=ci.yml \
+            --branch "${{ steps.resolve.outputs.image_tag }}" \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId // ""')
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n web-build -D build/web; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "==> Đã tải artifact web-build từ CI run #$RUN_ID"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "==> Không tìm thấy artifact từ CI, sẽ build lại đúng tại tag ${{ steps.resolve.outputs.image_tag }}"
+          fi
+
       - uses: subosito/flutter-action@v2
+        if: steps.resolve.outputs.ci_run_id == '' && steps.fetch_manual.outputs.found != 'true'
         with:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
 
-      - name: flutter pub get
-        run: flutter pub get
-
-      - name: flutter analyze
-        run: flutter analyze
-
-      - name: flutter test
-        run: flutter test
-
-      - name: Integration Test — AI Chatbox & RAG
-        run: flutter test test/ai_chatbox_integration_test.dart test/chat_panel_test.dart
-
-      - name: flutter build web
+      - name: Fallback build web tại Tag (nếu artifact CI đã hết hạn)
+        if: steps.resolve.outputs.ci_run_id == '' && steps.fetch_manual.outputs.found != 'true'
         run: |
+          flutter pub get
           flutter build web --release \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
