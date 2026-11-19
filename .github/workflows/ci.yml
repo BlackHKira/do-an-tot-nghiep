@@ -98,6 +98,9 @@ jobs:
       - name: flutter test
         run: flutter test
 
+      - name: Integration Test — AI Chatbox & RAG (Staging Check)
+        run: flutter test test/ai_chatbox_integration_test.dart test/chat_panel_test.dart
+
       # Chỉ verify build được — bản deploy do job CD làm.
       - name: flutter build web
         run: |
