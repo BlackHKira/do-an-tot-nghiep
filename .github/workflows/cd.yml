@@ -23,12 +23,12 @@ on:
           - stg
 
 concurrency:
-  group: cd-${{ github.event.inputs.env }}
+  group: cd-manual
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy Firebase (${{ github.event.inputs.env }})
+    name: Deploy Firebase (CD)
     runs-on: ubuntu-latest
     environment: env
     outputs:
@@ -67,10 +67,10 @@ jobs:
         with:
           ref: refs/tags/${{ steps.resolve.outputs.image_tag }}
 
-      - name: Tải web-build từ CI của Tag ${{ steps.resolve.outputs.image_tag }}
+      - name: Tải web-build từ CI của Tag
         id: fetch_ci
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           RUN_ID=$(gh run list \
             --workflow=ci.yml \
