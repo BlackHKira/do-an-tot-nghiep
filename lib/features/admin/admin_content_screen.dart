@@ -1,5 +1,5 @@
 // lib/features/admin/admin_content_screen.dart
-// Màn hình Quản lý Tuyển dụng & Nội dung DHHShop (CMS) dành cho Admin.
+// Màn hình Quản lý Tuyển dụng & Nội dung DHHShop (CMS) theo Stitch Screen 19 UC-25.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,30 +27,27 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 640;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: ListView(
         padding: EdgeInsets.all(isMobile ? 14 : 24),
         children: [
-          Text(
-            'Quản lý Tuyển dụng & Nội dung',
-            style: TextStyle(
-              fontSize: isMobile ? 20 : 24,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
-              letterSpacing: -0.5,
-            ),
+          const AdminPageHeader(
+            breadcrumbs: [
+              'HỆ THỐNG QUẢN TRỊ',
+              'PHÂN HỆ ADMIN (UC-25)',
+              'CMS TUYỂN DỤNG & FOOTER',
+            ],
+            title: 'Quản lý Tuyển dụng & Nội dung',
+            subtitle:
+                'Đăng tin tuyển dụng nhân viên, bật/tắt nhận hồ sơ và biên tập bài viết giới thiệu, cam kết cùng xem trước trực tiếp chân trang (Footer).',
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Đăng tin tuyển dụng nhân viên, bật/tắt nhận hồ sơ và biên tập bài viết giới thiệu, cam kết, tùy chỉnh toàn bộ chân trang (Footer).',
-            style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
             ),
             child: Row(
               children: [
@@ -58,7 +55,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                   title: 'Tin Tuyển Dụng',
                   icon: Icons.work_outline_rounded,
                   isSelected: _activeTab == 0,
-                  activeIconColor: AppColors.brand600,
+                  activeIconColor: AppColors.navyPrimary,
                   onTap: () => setState(() => _activeTab = 0),
                 ),
                 AppTabButton(
@@ -67,7 +64,7 @@ class _AdminContentScreenState extends ConsumerState<AdminContentScreen> {
                       : 'Giới thiệu & Chân trang (Footer)',
                   icon: Icons.article_outlined,
                   isSelected: _activeTab == 1,
-                  activeIconColor: AppColors.brand600,
+                  activeIconColor: AppColors.navyPrimary,
                   onTap: () => setState(() => _activeTab = 1),
                 ),
               ],
@@ -158,7 +155,7 @@ class _CareersManagementSectionState
       context: context,
       errorPrefix: 'Lỗi xóa bài',
       successMessage: 'Đã xóa bài tuyển dụng "${career.title}"',
-      successColor: const Color(0xFF334155),
+      successColor: AppColors.inverseSurface,
       action: (uid, email) => ref.read(adminRepositoryProvider).deleteCareer(
             careerId: career.id,
             title: career.title,
@@ -194,7 +191,8 @@ class _CareersManagementSectionState
           toggled.isPositive
               ? 'Đã đổi "${item.text}" thành: ✓ Được làm / Nên có'
               : 'Đã đổi "${item.text}" thành: ✗ Không nên có / Tránh',
-          backgroundColor: toggled.isPositive ? AppColors.ok : AppColors.err,
+          backgroundColor:
+              toggled.isPositive ? AppColors.emerald : AppColors.crimson,
           duration: const Duration(milliseconds: 1500),
         );
       }
@@ -214,7 +212,7 @@ class _CareersManagementSectionState
           ? 'Đã mở nhận hồ sơ: "${career.title}"'
           : 'Đã tạm dừng nhận hồ sơ: "${career.title}"',
       successColor:
-          nextStatus == 'active' ? AppColors.ok : const Color(0xFFD97706),
+          nextStatus == 'active' ? AppColors.emerald : AppColors.amberWarn,
       action: (uid, email) =>
           ref.read(adminRepositoryProvider).toggleCareerStatus(
                 careerId: career.id,
@@ -231,7 +229,8 @@ class _CareersManagementSectionState
     final careersAsync = ref.watch(careersStreamProvider);
     return careersAsync.when(
       loading: () => const AppLoadingState(),
-      error: (e, _) => AppErrorState(message: 'Lỗi tải danh sách tuyển dụng: $e'),
+      error: (e, _) =>
+          AppErrorState(message: 'Lỗi tải danh sách tuyển dụng: $e'),
       data: (careers) {
         final activeCount = careers.where((c) => c.isActive).length;
         final pausedCount = careers.where((c) => c.isPaused).length;
@@ -247,7 +246,7 @@ class _CareersManagementSectionState
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: adminCardDecoration(radius: 12),
+              decoration: adminCardDecoration(radius: 14),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -259,9 +258,9 @@ class _CareersManagementSectionState
                     runSpacing: 8,
                     children: [
                       for (final (key, label, count, color) in [
-                        ('all', 'Tất cả', careers.length, AppColors.ink1),
-                        ('active', 'Đang tuyển', activeCount, AppColors.ok),
-                        ('paused', 'Tạm dừng', pausedCount, const Color(0xFFD97706)),
+                        ('all', 'Tất cả', careers.length, null),
+                        ('active', 'Đang tuyển', activeCount, AppColors.emerald),
+                        ('paused', 'Tạm dừng', pausedCount, AppColors.amberWarn),
                       ])
                         AppFilterChip(
                           label: label,
@@ -275,16 +274,15 @@ class _CareersManagementSectionState
                   ElevatedButton.icon(
                     onPressed: () => _showCareerDialog(),
                     icon: const Icon(Icons.add_rounded, size: 20),
-                    label: const Text('Đăng Tin Mới'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brand600,
-                      foregroundColor: Colors.white,
+                    label: const Text(
+                      'Đăng Tin Mới',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: adminPrimaryButtonStyle(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        horizontal: 18,
+                        vertical: 12,
                       ),
-                      elevation: 0,
                     ),
                   ),
                 ],
@@ -310,7 +308,8 @@ class _CareersManagementSectionState
                     career: career,
                     onEdit: () => _showCareerDialog(existing: career),
                     onDelete: () => _confirmDelete(career),
-                    onToggleRequirement: (idx) => _toggleRequirement(career, idx),
+                    onToggleRequirement: (idx) =>
+                        _toggleRequirement(career, idx),
                     onToggleStatus: (next) => _toggleStatus(career, next),
                   );
                 },
@@ -339,9 +338,11 @@ class _CareerReqChip extends StatelessWidget {
     final tooltip = isPos
         ? 'Đang là [✓ Được làm / Nên có] — Bấm để đổi sang [✗ Không nên có / Tránh]'
         : 'Đang là [✗ Không nên có / Tránh] — Bấm để đổi sang [✓ Được làm / Nên có]';
-    final fg = isPos ? const Color(0xFF065F46) : const Color(0xFF991B1B);
-    final bg = isPos ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2);
-    final border = isPos ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA);
+    final fg = isPos ? AppColors.emerald : AppColors.crimson;
+    final bg = isPos ? AppColors.emeraldBg : AppColors.crimsonBg;
+    final border = isPos
+        ? AppColors.emerald.withValues(alpha: 0.25)
+        : AppColors.crimson.withValues(alpha: 0.25);
 
     final labelRow = Row(
       mainAxisSize: MainAxisSize.min,
@@ -349,13 +350,17 @@ class _CareerReqChip extends StatelessWidget {
         Icon(
           isPos ? Icons.check_circle_rounded : Icons.cancel_rounded,
           size: onDelete == null ? 15 : 16,
-          color: isPos ? AppColors.ok : AppColors.err,
+          color: fg,
         ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             req.text,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
           ),
         ),
       ],
@@ -368,7 +373,7 @@ class _CareerReqChip extends StatelessWidget {
           : const EdgeInsets.fromLTRB(8, 4, 4, 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: border),
       ),
       child: onDelete == null
@@ -385,7 +390,7 @@ class _CareerReqChip extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   iconSize: 16,
-                  icon: const Icon(Icons.close_rounded, color: AppColors.ink4),
+                  icon: const Icon(Icons.close_rounded, color: AppColors.outline),
                   tooltip: 'Xóa yêu cầu này',
                   onPressed: onDelete,
                 ),
@@ -398,7 +403,7 @@ class _CareerReqChip extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onToggle,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         child: box,
       ),
     );
@@ -423,7 +428,8 @@ class _CareerAdminCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final activeColor = career.isActive ? AppColors.ok : const Color(0xFFD97706);
+    final activeColor =
+        career.isActive ? AppColors.emerald : AppColors.amberWarn;
 
     final titleAndMeta = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,17 +443,19 @@ class _CareerAdminCard extends StatelessWidget {
               career.title,
               style: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: career.isActive ? AppColors.ink1 : AppColors.ink3,
+                fontWeight: FontWeight.w800,
+                color: career.isActive
+                    ? AppColors.onSurface
+                    : AppColors.onSurfaceVariant,
               ),
             ),
             adminPillBadge(
               career.pay,
-              fg: AppColors.brand600,
-              bg: AppColors.brand50,
-              borderColor: AppColors.brand200,
+              fg: AppColors.navyPrimary,
+              bg: AppColors.surfaceLow,
+              borderColor: AppColors.primaryFixed,
               fontSize: 12,
-              radius: 12,
+              radius: 999,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             ),
           ],
@@ -459,16 +467,14 @@ class _CareerAdminCard extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: career.isActive
-                    ? const Color(0xFFECFDF5)
-                    : const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(6),
+                    ? AppColors.emeraldBg
+                    : AppColors.amberBg,
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: career.isActive
-                      ? const Color(0xFFA7F3D0)
-                      : const Color(0xFFFDE68A),
+                  color: activeColor.withValues(alpha: 0.25),
                 ),
               ),
               child: Row(
@@ -477,17 +483,20 @@ class _CareerAdminCard extends StatelessWidget {
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: activeColor),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: activeColor,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    career.isActive ? 'Đang tuyển dụng' : 'Tạm dừng nhận hồ sơ',
+                    career.isActive
+                        ? 'Đang tuyển dụng'
+                        : 'Tạm dừng nhận hồ sơ',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: career.isActive
-                          ? const Color(0xFF047857)
-                          : const Color(0xFFB45309),
+                      color: activeColor,
                     ),
                   ),
                 ],
@@ -496,7 +505,7 @@ class _CareerAdminCard extends StatelessWidget {
             if (career.updatedAt != null)
               Text(
                 'Cập nhật: ${formatDateTime(career.updatedAt!)}',
-                style: const TextStyle(fontSize: 12, color: AppColors.ink4),
+                style: const TextStyle(fontSize: 12, color: AppColors.outline),
               ),
           ],
         ),
@@ -510,44 +519,52 @@ class _CareerAdminCard extends StatelessWidget {
           career.isActive ? 'Nhận hồ sơ' : 'Tạm dừng',
           style: TextStyle(
             fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: career.isActive ? AppColors.ok : AppColors.ink3,
+            fontWeight: FontWeight.w700,
+            color: career.isActive
+                ? AppColors.emerald
+                : AppColors.onSurfaceVariant,
           ),
         ),
         const SizedBox(width: 4),
         Switch(
           value: career.isActive,
-          activeThumbColor: AppColors.ok,
+          activeThumbColor: Colors.white,
+          activeTrackColor: AppColors.navyPrimary,
           onChanged: (val) => onToggleStatus(val ? 'active' : 'paused'),
         ),
         const SizedBox(width: 4),
         IconButton(
-          icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF475569)),
+          icon: const Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: AppColors.navyPrimary,
+          ),
           tooltip: 'Chỉnh sửa tin',
           onPressed: onEdit,
         ),
         IconButton(
-          icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.err),
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            size: 20,
+            color: AppColors.crimson,
+          ),
           tooltip: 'Xóa bài đăng',
           onPressed: onDelete,
         ),
       ],
     );
 
-    return Container(
+    return AdminLeftAccentCard(
+      accentColor: career.isActive ? AppColors.navyPrimary : AppColors.amberWarn,
+      accentWidth: 3,
       padding: EdgeInsets.all(isMobile ? 16 : 20),
-      decoration: adminCardDecoration(
-        radius: 12,
-        borderColor: career.isActive ? AppColors.line : const Color(0xFFF1F5F9),
-        shadow: true,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (isMobile) ...[
             titleAndMeta,
             const SizedBox(height: 8),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            const Divider(height: 1, color: AppColors.surfaceContainer),
             const SizedBox(height: 4),
             Align(alignment: Alignment.centerRight, child: actionControls),
           ] else
@@ -565,7 +582,7 @@ class _CareerAdminCard extends StatelessWidget {
               career.description,
               style: const TextStyle(
                 fontSize: 13.5,
-                color: Color(0xFF475569),
+                color: AppColors.onSurfaceVariant,
                 height: 1.45,
               ),
             ),
@@ -581,8 +598,8 @@ class _CareerAdminCard extends StatelessWidget {
                   'YÊU CẦU ỨNG VIÊN:',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink4,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.outline,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -591,12 +608,12 @@ class _CareerAdminCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontStyle: FontStyle.italic,
-                    color: AppColors.ink4,
+                    color: AppColors.outline,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -725,10 +742,13 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
   Widget build(BuildContext context) {
     final isNew = widget.existing == null;
     return AlertDialog(
+      backgroundColor: AppColors.card,
+      surfaceTintColor: Colors.transparent,
       insetPadding: adminDialogInsetPadding(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: adminDialogTitle(
         isNew ? Icons.add_circle_outline_rounded : Icons.edit_note_rounded,
-        AppColors.brand600,
+        AppColors.navyPrimary,
         isNew ? 'Đăng Tin Tuyển Dụng Mới' : 'Chỉnh Sửa Tin Tuyển Dụng',
       ),
       content: ConstrainedBox(
@@ -742,11 +762,10 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
               children: [
                 TextFormField(
                   controller: _titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Vị trí / Chức danh tuyển dụng *',
-                    hintText: 'Ví dụ: Nhân viên bán hàng, Kỹ thuật viên IT',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.badge_outlined),
+                  decoration: adminInputDecoration(
+                    label: 'Vị trí / Chức danh tuyển dụng *',
+                    hint: 'Ví dụ: Nhân viên bán hàng, Kỹ thuật viên IT',
+                    prefixIcon: const Icon(Icons.badge_outlined),
                   ),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Vui lòng nhập vị trí tuyển dụng'
@@ -755,11 +774,10 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _payCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Mức lương / Thu nhập *',
-                    hintText: 'Ví dụ: 4 – 5 triệu/tháng, Thỏa thuận',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.payments_outlined),
+                  decoration: adminInputDecoration(
+                    label: 'Mức lương / Thu nhập *',
+                    hint: 'Ví dụ: 4 – 5 triệu/tháng, Thỏa thuận',
+                    prefixIcon: const Icon(Icons.payments_outlined),
                   ),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Vui lòng nhập mức lương'
@@ -767,11 +785,14 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                 ),
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: adminCardDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderColor: AppColors.line2,
-                    radius: 8,
+                    color: AppColors.surfaceLow,
+                    radius: 10,
+                    shadow: false,
                   ),
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -779,22 +800,30 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      const Text('Trạng thái tiếp nhận:',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Trạng thái tiếp nhận:',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
                       Wrap(
                         spacing: 8,
                         children: [
                           for (final (key, label, selBg, selFg) in [
-                            ('active', 'Đang tuyển', const Color(0xFFD1FAE5), const Color(0xFF065F46)),
-                            ('paused', 'Tạm dừng', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
+                            ('active', 'Đang tuyển', AppColors.emeraldBg, AppColors.emerald),
+                            ('paused', 'Tạm dừng', AppColors.amberBg, AppColors.amberWarn),
                           ])
                             ChoiceChip(
                               label: Text(label),
                               selected: _status == key,
                               selectedColor: selBg,
                               labelStyle: TextStyle(
-                                color: _status == key ? selFg : const Color(0xFF475569),
-                                fontWeight: FontWeight.w600,
+                                color: _status == key
+                                    ? selFg
+                                    : AppColors.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
                               ),
                               onSelected: (val) {
                                 if (val) setState(() => _status = key);
@@ -809,20 +838,19 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                 TextFormField(
                   controller: _descCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Mô tả công việc',
-                    hintText:
+                  decoration: adminInputDecoration(
+                    label: 'Mô tả công việc',
+                    hint:
                         'Tư vấn khách tại quầy, gói hàng, hướng dẫn kiểm tra tem bảo hành...',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
                   ),
                 ),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: adminCardDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    radius: 8,
+                    color: AppColors.surfaceLow,
+                    radius: 10,
+                    shadow: false,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -835,7 +863,7 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
+                                color: AppColors.onSurface,
                               ),
                             ),
                           ),
@@ -843,7 +871,9 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                           TextButton.icon(
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -865,10 +895,10 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                         TextFormField(
                           controller: _bulkPasteCtrl,
                           maxLines: 3,
-                          decoration: const InputDecoration(
-                            hintText:
+                          decoration: adminInputDecoration(
+                            hint:
                                 'Dán nhiều dòng (Mỗi dòng một tiêu chí; có "!" hoặc "[x]" tự thành ✗ Đỏ)',
-                            border: OutlineInputBorder(),
+                            fillColor: Colors.white,
                             isDense: true,
                           ),
                         ),
@@ -876,13 +906,17 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
+                            style: adminPrimaryButtonStyle(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                             ),
                             onPressed: _importBulkPaste,
-                            child: const Text('Thêm các dòng này',
-                                style: TextStyle(fontSize: 12)),
+                            child: const Text(
+                              'Thêm các dòng này',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -899,16 +933,18 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                                   : 'Đang chọn: ✗ Không nên có / Tránh (Bấm để đổi thành ✓ Được làm)',
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 10),
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _newReqIsPositive
-                                      ? const Color(0xFFECFDF5)
-                                      : const Color(0xFFFEF2F2),
+                                      ? AppColors.emeraldBg
+                                      : AppColors.crimsonBg,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: _newReqIsPositive
-                                        ? const Color(0xFFA7F3D0)
-                                        : const Color(0xFFFECACA),
+                                        ? AppColors.emerald.withValues(alpha: 0.3)
+                                        : AppColors.crimson.withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Row(
@@ -920,8 +956,8 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                                           : Icons.cancel_rounded,
                                       size: 16,
                                       color: _newReqIsPositive
-                                          ? AppColors.ok
-                                          : AppColors.err,
+                                          ? AppColors.emerald
+                                          : AppColors.crimson,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -930,8 +966,8 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: _newReqIsPositive
-                                            ? const Color(0xFF065F46)
-                                            : const Color(0xFF991B1B),
+                                            ? AppColors.emerald
+                                            : AppColors.crimson,
                                       ),
                                     ),
                                   ],
@@ -943,27 +979,26 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                           Expanded(
                             child: TextFormField(
                               controller: _newReqCtrl,
-                              decoration: InputDecoration(
-                                hintText: _newReqIsPositive
+                              decoration: adminInputDecoration(
+                                hint: _newReqIsPositive
                                     ? 'Ví dụ: Có xe máy, Biết dùng vi tính...'
                                     : 'Ví dụ: Không được ngồi nhìn, Tránh đi muộn...',
-                                border: const OutlineInputBorder(),
+                                fillColor: Colors.white,
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 12),
+                                  horizontal: 12,
+                                  vertical: 12,
+                                ),
                               ),
                               onFieldSubmitted: (_) => _addRequirement(),
                             ),
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.brand600,
-                              foregroundColor: Colors.white,
+                            style: adminPrimaryButtonStyle(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                horizontal: 14,
+                                vertical: 12,
                               ),
                             ),
                             onPressed: _addRequirement,
@@ -977,7 +1012,10 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Text(
                             'Chưa có yêu cầu nào. Nhập vào ô trên và bấm "Thêm".',
-                            style: TextStyle(fontSize: 12.5, color: AppColors.ink4),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.outline,
+                            ),
                           ),
                         )
                       else
@@ -989,7 +1027,8 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
                               _CareerReqChip(
                                 req: _reqList[i],
                                 onToggle: () => setState(
-                                    () => _reqList[i] = _reqList[i].toggle()),
+                                  () => _reqList[i] = _reqList[i].toggle(),
+                                ),
                                 onDelete: () =>
                                     setState(() => _reqList.removeAt(i)),
                               ),
@@ -1009,10 +1048,7 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
           child: const Text('Hủy'),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.brand600,
-            foregroundColor: Colors.white,
-          ),
+          style: adminPrimaryButtonStyle(),
           onPressed: _saving ? null : _submit,
           child: _saving
               ? const SizedBox(
@@ -1031,7 +1067,7 @@ class _CareerFormDialogState extends State<_CareerFormDialog> {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// SECTION 2: BIÊN TẬP NỘI DUNG GIỚI THIỆU & CAM KẾT (ABOUT CMS)
+// SECTION 2: BIÊN TẬP NỘI DUNG GIỚI THIỆU & CAM KẾT + LIVE FOOTER PREVIEW
 // ═════════════════════════════════════════════════════════════════════════════
 
 class _StoreContentSection extends ConsumerStatefulWidget {
@@ -1058,6 +1094,29 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
   bool _initialized = false;
   bool _saving = false;
 
+  void _refreshPreview() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [
+      _nameCtrl,
+      _phoneCtrl,
+      _addressCtrl,
+      _hoursCtrl,
+      _introCtrl,
+      _commitmentsCtrl,
+      _footerDescCtrl,
+      _footerBadgeCtrl,
+      _mapNoteCtrl,
+      _copyrightCtrl,
+    ]) {
+      c.addListener(_refreshPreview);
+    }
+  }
+
   @override
   void dispose() {
     for (final c in [
@@ -1072,6 +1131,7 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
       _mapNoteCtrl,
       _copyrightCtrl,
     ]) {
+      c.removeListener(_refreshPreview);
       c.dispose();
     }
     super.dispose();
@@ -1162,13 +1222,11 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
+      decoration: adminInputDecoration(
+        label: label,
+        hint: hint,
         helperText: helper,
-        border: const OutlineInputBorder(),
         prefixIcon: icon != null ? Icon(icon) : null,
-        alignLabelWithHint: maxLines > 1,
         isDense: isDense,
       ),
       validator: requiredField
@@ -1183,24 +1241,359 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
       children: [
         Row(
           children: [
-            Icon(icon, color: AppColors.brand600),
-            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceLow,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: AppColors.navyPrimary, size: 19),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink1,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(subtitle,
-            style: const TextStyle(fontSize: 13, color: AppColors.ink3)),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _buildLiveBrowserPreview() {
+    final storeName =
+        _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : 'DHHShop';
+    final desc = _footerDescCtrl.text.trim().isNotEmpty
+        ? _footerDescCtrl.text.trim()
+        : 'Cửa hàng điện tử gia đình, sản phẩm chính hãng.';
+    final phone = _phoneCtrl.text.trim();
+    final address = _addressCtrl.text.trim();
+    final hours = _hoursCtrl.text.trim();
+    final badge = _footerBadgeCtrl.text.trim();
+    final mapNote = _mapNoteCtrl.text.trim();
+    final copyright = _copyrightCtrl.text.trim().isNotEmpty
+        ? _copyrightCtrl.text.trim()
+        : '© 2026 $storeName';
+    final commitments = _commitmentsCtrl.text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(3)
+        .toList();
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: adminCardDecoration(radius: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceLow,
+              border: Border(bottom: BorderSide(color: AppColors.line)),
+            ),
+            child: Row(
+              children: [
+                for (final c in [
+                  const Color(0xFFEF4444),
+                  const Color(0xFFF59E0B),
+                  const Color(0xFF10B981),
+                ]) ...[
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: const Text(
+                      'https://dhhshop.vn/info/about',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.outline,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                adminPillBadge(
+                  'Live Preview',
+                  fg: AppColors.emerald,
+                  bg: AppColors.emeraldBg,
+                  borderColor: Colors.transparent,
+                  fontSize: 10.5,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Giới thiệu $storeName',
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navyPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _introCtrl.text.trim().isNotEmpty
+                      ? _introCtrl.text.trim()
+                      : 'Chưa có nội dung dẫn nhập.',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                if (commitments.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  for (final c in commitments)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 13,
+                            color: AppColors.emerald,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              c,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            color: AppColors.surfaceLow,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: const Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '✓ Chính hãng 100%',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navyPrimary,
+                  ),
+                ),
+                Text(
+                  '⚡ Giao 24h',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.flame,
+                  ),
+                ),
+                Text(
+                  '↺ Đổi trả 7 ngày',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.emerald,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.navyPrimary,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'DHHSHOP',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        storeName,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  desc,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                const Text(
+                  'Thông tin cửa hàng',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (address.isNotEmpty)
+                  Text(
+                    address,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                if (phone.isNotEmpty)
+                  Text(
+                    phone,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                if (hours.isNotEmpty)
+                  Text(
+                    hours,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                if (badge.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    badge,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navyPrimary,
+                    ),
+                  ),
+                ],
+                if (_showMap) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceLow,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '📍 Vị trí cửa hàng',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        if (mapNote.isNotEmpty)
+                          Text(
+                            mapNote,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.outline,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 8),
+                Text(
+                  copyright,
+                  style: const TextStyle(fontSize: 11, color: AppColors.outline),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1211,20 +1604,26 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
 
     return settingsAsync.when(
       loading: () => const Center(
-        child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: CircularProgressIndicator(color: AppColors.navyPrimary),
+        ),
       ),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
-          child: Text('Lỗi tải cấu hình: $e',
-              style: const TextStyle(color: AppColors.err)),
+          child: Text(
+            'Lỗi tải cấu hình: $e',
+            style: const TextStyle(color: AppColors.crimson),
+          ),
         ),
       ),
       data: (settings) {
         _populate(settings);
-        return Container(
+
+        final editorCard = Container(
           padding: EdgeInsets.all(isCompact ? 16 : 24),
-          decoration: adminCardDecoration(radius: 12),
+          decoration: adminCardDecoration(radius: 14),
           child: Form(
             key: _formKey,
             child: Column(
@@ -1324,8 +1723,9 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: adminCardDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    radius: 8,
+                    color: AppColors.surfaceLow,
+                    radius: 10,
+                    shadow: false,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1334,14 +1734,22 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
                           'Hiển thị ô vị trí/bản đồ cửa hàng ở Footer',
-                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: AppColors.onSurface,
+                          ),
                         ),
                         subtitle: const Text(
                           'Bật để hiển thị khung sơ đồ vị trí cửa hàng tại cột Thông tin cửa hàng.',
-                          style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.onSurfaceVariant,
+                          ),
                         ),
                         value: _showMap,
-                        activeThumbColor: AppColors.ok,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: AppColors.navyPrimary,
                         onChanged: (val) => setState(() => _showMap = val),
                       ),
                       if (_showMap) ...[
@@ -1350,7 +1758,8 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
                           controller: _mapNoteCtrl,
                           label: 'Ghi chú dưới khung bản đồ',
                           hint: 'Ví dụ: Bản đồ sẽ được cập nhật.',
-                          helper: 'Để trống nếu không muốn hiển thị dòng chú thích này.',
+                          helper:
+                              'Để trống nếu không muốn hiển thị dòng chú thích này.',
                           icon: Icons.map_outlined,
                           isDense: true,
                         ),
@@ -1364,20 +1773,17 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
                   label: 'Dòng bản quyền chân trang (Thanh đáy Copyright)',
                   hint: 'Ví dụ: © 2026 DHHShop',
                   helper:
-                      'Hiển thị ở thanh xám đáy cùng trang web. Mặc định: © 2026 DHHShop.',
+                      'Hiển thị ở thanh đáy cùng trang web. Mặc định: © 2026 DHHShop.',
                   icon: Icons.copyright_rounded,
                 ),
                 const SizedBox(height: 24),
                 Align(
                   alignment: Alignment.centerRight,
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brand600,
-                      foregroundColor: Colors.white,
+                    style: adminPrimaryButtonStyle(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        horizontal: 24,
+                        vertical: 14,
                       ),
                     ),
                     onPressed: _saving ? null : () => _save(settings),
@@ -1392,14 +1798,40 @@ class _StoreContentSectionState extends ConsumerState<_StoreContentSection> {
                             ),
                           )
                         : const Icon(Icons.save_rounded, size: 20),
-                    label: Text(_saving
-                        ? 'Đang lưu nội dung...'
-                        : 'Lưu Cập Nhật Nội Dung'),
+                    label: Text(
+                      _saving
+                          ? 'Đang lưu nội dung...'
+                          : 'Lưu Cập Nhật Nội Dung',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+        );
+
+        return LayoutBuilder(
+          builder: (_, constraints) {
+            if (constraints.maxWidth < 1080) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  editorCard,
+                  const SizedBox(height: 18),
+                  _buildLiveBrowserPreview(),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 7, child: editorCard),
+                const SizedBox(width: 20),
+                Expanded(flex: 5, child: _buildLiveBrowserPreview()),
+              ],
+            );
+          },
         );
       },
     );

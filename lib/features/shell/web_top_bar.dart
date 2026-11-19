@@ -1,5 +1,5 @@
 // lib/features/shell/web_top_bar.dart
-// Dải trên cùng của storefront web — prototype §3.1 / webHead.
+// Dải tiện ích trên cùng của storefront web — Stitch Tech Commerce Minimal (#F2F3FF).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,16 +12,9 @@ import '../../models/user_profile.dart';
 import '../catalog/catalog_providers.dart';
 
 /// Màu nền dải trên — dùng lại trong test hoặc màn khác.
-const webTopBarColor = AppColors.ink1;
+const webTopBarColor = AppColors.surfaceLow;
 
-const _kPolicyLinks = <(String, String)>[
-  ('Bán hàng trực tuyến', '/category'),
-  ('Chính sách bảo hành', '/info/warranty'),
-  ('Đổi trả 7 ngày', '/info/return7'),
-  ('Hướng dẫn thanh toán', '/info/payguide'),
-  ('Tra cứu đơn hàng', '/info/track'),
-  ('Liên hệ', '/info/contact'),
-];
+const _kDefaultHotline = '1900 6868';
 
 class WebTopBar extends ConsumerWidget {
   const WebTopBar({super.key});
@@ -31,59 +24,131 @@ class WebTopBar extends ConsumerWidget {
     final user = ref.watch(authStateProvider).value;
     final profile =
         user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
+    final store = ref.watch(storeSettingsProvider).value;
     final isStaff =
         profile?.role == UserRole.seller || profile?.role == UserRole.admin;
+    final hotline =
+        store?.phone.isNotEmpty == true ? store!.phone : _kDefaultHotline;
 
-    return Container(
-      color: webTopBarColor,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
-      child: Row(
+    final promoLeft = Text.rich(
+      TextSpan(
+        style: const TextStyle(
+          fontSize: 12,
+          color: AppColors.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
         children: [
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.start,
-              spacing: 17,
-              runSpacing: 4,
-              children: [
-                for (final (label, route) in _kPolicyLinks)
-                  _TopLink(label: label, onTap: () => context.go(route)),
-              ],
+          const TextSpan(text: 'Hotline hỗ trợ: '),
+          TextSpan(
+            text: hotline,
+            style: const TextStyle(
+              color: AppColors.flame,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(width: 24),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 17,
-            children: [
-              if (isStaff)
-                _TopLink(
-                  label: 'Kênh Người Bán',
-                  emphasize: true,
-                  onTap: () => context.go(
-                    profile?.role == UserRole.admin
-                        ? '/admin/dashboard'
-                        : '/seller/dashboard',
-                  ),
-                ),
-              _TopLink(
-                label: 'Tài khoản',
-                emphasize: true,
-                onTap: () => context.push('/account'),
-              ),
-              if (user != null)
-                _TopLink(
-                  label: 'Đăng xuất',
-                  onTap: () => _handleSignOut(context, ref),
-                )
-              else
-                _TopLink(
-                  label: 'Đăng nhập',
-                  emphasize: true,
-                  onTap: () => context.push('/login'),
-                ),
-            ],
+          const TextSpan(
+            text: '  |  ',
+            style: TextStyle(color: AppColors.outlineVariant),
           ),
+          const TextSpan(text: 'Miễn phí giao hàng đơn từ 500k'),
         ],
+      ),
+    );
+
+    final rightLinks = <Widget>[
+      _TopIconLink(
+        icon: Icons.local_shipping_outlined,
+        label: 'Tra cứu đơn hàng',
+        onTap: () => context.go('/info/track'),
+      ),
+      _TopIconLink(
+        icon: Icons.verified_user_outlined,
+        label: 'Chính sách bảo hành',
+        onTap: () => context.go('/info/warranty'),
+      ),
+      _TopIconLink(
+        icon: Icons.storefront_outlined,
+        label: 'Hệ thống cửa hàng',
+        onTap: () => context.go('/info/contact'),
+      ),
+      if (isStaff)
+        _TopIconLink(
+          icon: Icons.dashboard_outlined,
+          label: 'Kênh Người Bán',
+          emphasize: true,
+          onTap: () => context.go(
+            profile?.role == UserRole.admin
+                ? '/admin/dashboard'
+                : '/seller/dashboard',
+          ),
+        ),
+      _TopIconLink(
+        icon: Icons.person_outline_rounded,
+        label: 'Tài khoản',
+        emphasize: true,
+        onTap: () => context.push('/account'),
+      ),
+      if (user != null)
+        _TopIconLink(
+          icon: Icons.logout_rounded,
+          label: 'Đăng xuất',
+          color: AppColors.crimson,
+          emphasize: true,
+          onTap: () => _handleSignOut(context, ref),
+        )
+      else
+        _TopIconLink(
+          icon: Icons.login_rounded,
+          label: 'Đăng nhập / Đăng ký',
+          emphasize: true,
+          onTap: () => context.push('/login'),
+        ),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: webTopBarColor,
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 1200;
+          if (isWide) {
+            return Row(
+              children: [
+                Expanded(child: promoLeft),
+                const SizedBox(width: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < rightLinks.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 14),
+                      rightLinks[i],
+                    ],
+                  ],
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              promoLeft,
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: rightLinks,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -103,34 +168,47 @@ class WebTopBar extends ConsumerWidget {
   }
 }
 
-class _TopLink extends StatelessWidget {
-  const _TopLink({
+class _TopIconLink extends StatelessWidget {
+  const _TopIconLink({
+    required this.icon,
     required this.label,
     required this.onTap,
     this.emphasize = false,
+    this.color,
   });
 
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool emphasize;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = color ??
+        (emphasize ? AppColors.navyPrimary : AppColors.onSurfaceVariant);
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          color: Colors.transparent,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: emphasize ? Colors.white : AppColors.line2,
-              fontSize: 12.5,
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: resolvedColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: resolvedColor,
+                  fontSize: 12,
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),

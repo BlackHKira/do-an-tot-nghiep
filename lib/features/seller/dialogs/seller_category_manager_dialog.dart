@@ -209,8 +209,12 @@ class _CategoryManagerDialogState extends ConsumerState<CategoryManagerDialog> {
                     _editingCategoryId == null ? 'Thêm danh mục' : 'Cập nhật',
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brand600,
+                    backgroundColor: AppColors.navyPrimary,
                     foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ],

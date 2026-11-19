@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 
-/// Khung thẻ trắng bo góc + viền chuẩn, hỗ trợ tiêu đề kèm gạch phân cách.
+/// Khung thẻ trắng bo góc + viền chuẩn Stitch Tech Commerce Minimal,
+/// hỗ trợ tiêu đề kèm gạch phân cách và bóng đổ tinh tế.
 class CustomerCard extends StatelessWidget {
   const CustomerCard({
     super.key,
@@ -39,7 +40,7 @@ class CustomerCard extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: borderColor),
-        boxShadow: boxShadow,
+        boxShadow: boxShadow ?? AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,7 +57,7 @@ class CustomerCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.ink1,
+                        color: AppColors.onSurface,
                       ),
                     ),
                   ),
@@ -80,11 +81,12 @@ class CustomerKVRow extends StatelessWidget {
     required this.label,
     this.value,
     this.valueWidget,
-    this.labelStyle = const TextStyle(fontSize: 13.5, color: AppColors.ink3),
+    this.labelStyle =
+        const TextStyle(fontSize: 13.5, color: AppColors.onSurfaceVariant),
     this.valueStyle = const TextStyle(
       fontSize: 13.5,
       fontWeight: FontWeight.w700,
-      color: AppColors.ink1,
+      color: AppColors.onSurface,
     ),
     this.padding = const EdgeInsets.symmetric(vertical: 4),
   });
@@ -146,6 +148,7 @@ class CatalogErrorBox extends StatelessWidget {
         color: Colors.white,
         border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -156,13 +159,16 @@ class CatalogErrorBox extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: AppColors.errDark,
+              color: AppColors.crimson,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             detail,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.onSurfaceVariant,
+            ),
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 10),
@@ -184,8 +190,8 @@ class CustomerBadge extends StatelessWidget {
     this.borderColor,
     this.icon,
     this.fontSize = 11,
-    this.radius = 6,
-    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    this.radius = 999,
+    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
     this.fontWeight = FontWeight.w700,
     this.letterSpacing,
   });
@@ -242,9 +248,9 @@ class CustomerBanner extends StatelessWidget {
     required this.child,
     this.icon,
     this.iconColor,
-    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     this.margin,
-    this.radius = 8,
+    this.radius = 10,
   });
 
   final Color bgColor;

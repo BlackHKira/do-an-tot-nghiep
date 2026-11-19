@@ -1,8 +1,5 @@
 // lib/features/admin/admin_audit_logs_screen.dart
-// Màn hình Tra cứu & Giám sát Nhật ký Kiểm toán Toàn hệ thống (Audit Logs)
-// Phục vụ đặc tả §6.1 (Quyền 6) & §12.6, Checklist GĐ 2.4:
-// - Lưu trữ và hiển thị bằng chứng mọi can thiệp ngoại lệ, phân quyền, sửa giá, kho, huỷ đơn
-// - Bất biến: Không sửa, không xoá được bởi bất kỳ ai theo Security Rules
+// Màn hình Tra cứu & Giám sát Nhật ký Kiểm toán Toàn hệ thống (Stitch Screen 20 UC-26).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/csv_exporter.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/app_ui_components.dart';
 import '../../models/audit_log_entry.dart';
 import '../../repositories/admin_repository.dart';
@@ -59,7 +57,7 @@ class AdminAuditLogsScreen extends ConsumerWidget {
       downloaded
           ? 'Đã xuất file CSV ${logs.length} dòng nhật ký kiểm toán.'
           : 'Đã sao chép bảng CSV Audit Logs vào bộ nhớ tạm.',
-      backgroundColor: const Color(0xFF10B981),
+      backgroundColor: AppColors.emerald,
     );
   }
 
@@ -68,24 +66,14 @@ class AdminAuditLogsScreen extends ConsumerWidget {
     final logsAsync = ref.watch(adminAuditLogsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: logsAsync.when(
-        loading: () => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 12),
-              Text(
-                'Đang tải nhật ký kiểm toán hệ thống...',
-                style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-              ),
-            ],
-          ),
+        loading: () => const AppLoadingState(
+          message: 'Đang tải nhật ký kiểm toán hệ thống...',
         ),
-        error: (err, _) => Center(
-          child: Text('Lỗi tải nhật ký kiểm toán: $err',
-              style: const TextStyle(color: Colors.red)),
+        error: (err, _) => AppErrorState(
+          message: 'Lỗi tải nhật ký kiểm toán: $err',
+          onRetry: () => ref.invalidate(adminAuditLogsProvider),
         ),
         data: (allLogs) => ListView(
           padding: EdgeInsets.all(
@@ -104,61 +92,29 @@ class AdminAuditLogsScreen extends ConsumerWidget {
   }
 
   Widget _buildHeader(BuildContext context, List<AuditLogEntry> filteredLogs) {
-    final isMobile = MediaQuery.sizeOf(context).width < 600;
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.history_edu_rounded,
-                      color: Color(0xFF0F172A), size: 24),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    'Nhật Ký Kiểm Toán (Audit Logs)',
-                    style: TextStyle(
-                      fontSize: isMobile ? 20 : 24,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Ghi nhận bất biến toàn bộ hành vi nhạy cảm: can thiệp dữ liệu ngoại lệ, phân quyền tài khoản, thay đổi kho, danh mục, hoá đơn VAT và cấu hình.',
-              style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
+    return AdminPageHeader(
+      breadcrumbs: const [
+        'HỆ THỐNG QUẢN TRỊ',
+        'PHÂN HỆ ADMIN (UC-26)',
+        'NHẬT KÝ KIỂM TOÁN',
+      ],
+      title: 'Nhật Ký Kiểm Toán (Audit Logs)',
+      leadingIcon: Icons.history_edu_rounded,
+      leadingIconColor: AppColors.navyPrimary,
+      leadingIconBg: AppColors.surfaceLow,
+      subtitle:
+          'Ghi nhận bất biến toàn bộ hành vi nhạy cảm: can thiệp dữ liệu ngoại lệ, phân quyền tài khoản, thay đổi kho, danh mục, hoá đơn VAT và cấu hình.',
+      actions: [
         ElevatedButton.icon(
           onPressed: filteredLogs.isEmpty
               ? null
               : () => _exportAuditCsv(context, filteredLogs),
           icon: const Icon(Icons.file_download_outlined, size: 18),
-          label: const Text('Xuất CSV Audit Logs',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0F172A),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          label: const Text(
+            'Xuất CSV Audit Logs',
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
+          style: adminPrimaryButtonStyle(),
         ),
       ],
     );
@@ -189,15 +145,15 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
   String _searchQuery = '';
   bool _sortNewestFirst = true;
 
-  static const _filterOptions = <(String, String)>[
-    ('all', 'Tất cả nhóm hành động'),
-    ('break_glass', '🚨 Can thiệp khẩn cấp (Break-Glass)'),
-    ('user', '👥 Người dùng & Phân quyền'),
-    ('store', '🏬 Quản lý Cửa hàng'),
-    ('settings', '⚙️ Cấu hình Hệ thống & VietQR'),
-    ('inventory', '📦 Kho hàng & Biến động tồn'),
-    ('category', '🗂️ Danh mục Sản phẩm'),
-    ('order', '🧾 Hoá đơn VAT & Đơn hàng'),
+  static const _filterOptions = <(String, String, Color?)>[
+    ('all', 'Tất cả', null),
+    ('break_glass', 'Break-Glass', AppColors.crimson),
+    ('user', 'Users & RBAC', AppColors.navyPrimary),
+    ('store', 'Cửa hàng', AppColors.emerald),
+    ('settings', 'Cấu hình & VietQR', null),
+    ('inventory', 'Kho hàng', AppColors.amberWarn),
+    ('category', 'Danh mục', null),
+    ('order', 'VAT & Đơn hàng', AppColors.flame),
   ];
 
   bool _matchesCategory(AuditLogEntry log) {
@@ -243,6 +199,29 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
     return filtered;
   }
 
+  static (Color color, Color bg, IconData icon) _metaForAction(String action) {
+    if (action.startsWith('break_glass.')) {
+      return (AppColors.crimson, AppColors.crimsonBg, Icons.gavel_rounded);
+    }
+    if (action.startsWith('user.')) {
+      return (
+        AppColors.navyPrimary,
+        AppColors.primaryFixed,
+        Icons.person_rounded,
+      );
+    }
+    if (action.startsWith('store.')) {
+      return (AppColors.emerald, AppColors.emeraldBg, Icons.store_rounded);
+    }
+    if (action.startsWith('category.')) {
+      return (AppColors.amberWarn, AppColors.amberBg, Icons.category_rounded);
+    }
+    if (action.startsWith('order.')) {
+      return (AppColors.flame, AppColors.flameSoft, Icons.receipt_long_rounded);
+    }
+    return (AppColors.emerald, AppColors.emeraldBg, Icons.tune_rounded);
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _applyFilter();
@@ -253,14 +232,16 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
       children: [
         if (widget.headerBuilder != null) ...[
           widget.headerBuilder!(context, filtered),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
         ],
         if (widget.showStats) ...[
           _buildStatBadges(widget.logs),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
         ],
+        _buildImmutableBanner(),
+        const SizedBox(height: 16),
         _buildFilterBar(isMobile),
-        SizedBox(height: widget.compact ? 16 : 20),
+        SizedBox(height: widget.compact ? 14 : 16),
         _buildLogList(filtered),
       ],
     );
@@ -268,52 +249,100 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
     if (!widget.compact) return body;
     return Container(
       padding: EdgeInsets.all(isMobile ? 14 : 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      decoration: adminCardDecoration(radius: 14),
       child: body,
+    );
+  }
+
+  Widget _buildImmutableBanner() {
+    return AdminLeftAccentCard(
+      accentColor: AppColors.navyPrimary,
+      accentWidth: 3,
+      backgroundColor: AppColors.surfaceLow,
+      borderColor: AppColors.primaryFixed,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      shadow: false,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: 18,
+                color: AppColors.navyPrimary,
+              ),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Cơ chế lưu trữ bất biến theo Firestore Security Rules: không thể sửa hoặc xoá bản ghi đã ghi nhận.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          adminPillBadge(
+            'Immutable / Append-only',
+            fg: AppColors.navyPrimary,
+            bg: Colors.white,
+            borderColor: AppColors.primaryFixed,
+            icon: Icons.lock_outline_rounded,
+            fontSize: 11,
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildStatBadges(List<AuditLogEntry> allLogs) {
     final stats = [
       (
-        label: 'Tổng Nhật Ký',
+        label: 'TỔNG NHẬT KÝ',
         count: '${allLogs.length}',
+        sub: 'Bản ghi gần nhất',
         icon: Icons.list_alt_rounded,
-        color: const Color(0xFF3B82F6),
-        bg: const Color(0xFFEFF6FF),
+        color: AppColors.navyPrimary,
+        bg: AppColors.surfaceLow,
       ),
       (
-        label: 'Can Thiệp Break-Glass',
+        label: 'CAN THIỆP BREAK-GLASS',
         count:
             '${allLogs.where((l) => l.action.startsWith('break_glass.')).length}',
+        sub: 'Thao tác khẩn cấp',
         icon: Icons.gavel_rounded,
-        color: const Color(0xFFDC2626),
-        bg: const Color(0xFFFEF2F2),
+        color: AppColors.crimson,
+        bg: AppColors.crimsonBg,
       ),
       (
-        label: 'Phân Quyền & Tài Khoản',
+        label: 'PHÂN QUYỀN & TÀI KHOẢN',
         count: '${allLogs.where((l) => l.action.startsWith('user.')).length}',
+        sub: 'RBAC & Khoá/Mở',
         icon: Icons.manage_accounts_rounded,
-        color: const Color(0xFF7C3AED),
-        bg: const Color(0xFFF5F3FF),
+        color: AppColors.tertiary,
+        bg: AppColors.primaryFixed,
       ),
       (
-        label: 'Cấu Hình & Chi Nhánh',
+        label: 'CẤU HÌNH & CHI NHÁNH',
         count:
             '${allLogs.where((l) => l.action.startsWith('settings.') || l.action.startsWith('store.')).length}',
+        sub: 'VietQR, Ops & Hubs',
         icon: Icons.settings_suggest_rounded,
-        color: const Color(0xFF059669),
-        bg: const Color(0xFFECFDF5),
+        color: AppColors.emerald,
+        bg: AppColors.emeraldBg,
       ),
     ];
 
     return LayoutBuilder(
       builder: (_, constraints) {
-        final isNarrow = constraints.maxWidth < 800;
+        final isNarrow = constraints.maxWidth < 760;
         final itemWidth = isNarrow
             ? (constraints.maxWidth - 12) / 2
             : (constraints.maxWidth - 36) / 4;
@@ -322,47 +351,15 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
           runSpacing: 12,
           children: [
             for (final item in stats)
-              SizedBox(
+              AppMetricCard(
+                title: item.label,
+                value: item.count,
+                subtitle: item.sub,
+                icon: item.icon,
+                color: item.color,
+                iconBgColor: item.bg,
                 width: itemWidth,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: item.bg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(item.icon, color: item.color, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item.label,
-                                style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF64748B))),
-                            Text(item.count,
-                                style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: item.color)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                iconOnRight: true,
               ),
           ],
         );
@@ -371,166 +368,197 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
   }
 
   Widget _buildFilterBar(bool isMobile) {
-    final controls = Wrap(
-      spacing: 16,
-      runSpacing: 12,
+    final searchField = TextField(
+      decoration: adminInputDecoration(
+        hint: 'Tìm theo hành động, ID, lý do, email...',
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        isDense: true,
+      ),
+      onChanged: (val) => setState(() => _searchQuery = val),
+    );
+
+    final sortButton = Wrap(
+      spacing: 6,
+      runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: isMobile ? 0 : 240,
-            maxWidth: isMobile ? double.infinity : 400,
-          ),
-          child: TextField(
-            decoration: InputDecoration(
-              hintText: 'Tìm theo hành động, ID, lý do, email...',
-              hintStyle:
-                  const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
+        const Text(
+          'Sắp xếp:',
+          style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+        ),
+        InkWell(
+          onTap: () => setState(() => _sortNewestFirst = !_sortNewestFirst),
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.line),
             ),
-            onChanged: (val) => setState(() => _searchQuery = val),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _sortNewestFirst
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                  size: 16,
+                  color: AppColors.navyPrimary,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    _sortNewestFirst ? 'Mới nhất trước' : 'Cũ nhất trước',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: isMobile ? double.infinity : 320,
-          ),
-          child: DropdownButton<String>(
-            value: _categoryFilter,
-            isExpanded: isMobile,
-            underline: const SizedBox(),
-            items: [
-              for (final opt in _filterOptions)
-                DropdownMenuItem(
-                  value: opt.$1,
-                  child: Text(opt.$2, overflow: TextOverflow.ellipsis),
-                ),
+      ],
+    );
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isMobile) ...[
+          searchField,
+          const SizedBox(height: 10),
+          sortButton,
+        ] else
+          Row(
+            children: [
+              Expanded(child: searchField),
+              const SizedBox(width: 14),
+              sortButton,
             ],
-            onChanged: (val) {
-              if (val != null) setState(() => _categoryFilter = val);
-            },
           ),
-        ),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            const Text('Sắp xếp:',
-                style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-            InkWell(
-              onTap: () =>
-                  setState(() => _sortNewestFirst = !_sortNewestFirst),
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _sortNewestFirst
-                          ? Icons.arrow_downward_rounded
-                          : Icons.arrow_upward_rounded,
-                      size: 16,
-                      color: const Color(0xFF334155),
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        _sortNewestFirst ? 'Mới nhất trước' : 'Cũ nhất trước',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF334155),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            for (final (key, label, accent) in _filterOptions)
+              AppFilterChip(
+                label: label,
+                isSelected: _categoryFilter == key,
+                selectedColor: accent,
+                onTap: () => setState(() => _categoryFilter = key),
               ),
-            ),
           ],
         ),
       ],
     );
 
-    if (widget.compact) return controls;
+    if (widget.compact) return content;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: controls,
+      decoration: adminCardDecoration(radius: 14),
+      child: content,
     );
   }
 
   Widget _buildLogList(List<AuditLogEntry> logs) {
     if (logs.isEmpty) {
       return Container(
-        padding: const EdgeInsets.all(48),
+        padding: const EdgeInsets.all(40),
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: widget.compact
-              ? null
-              : Border.all(color: const Color(0xFFE2E8F0)),
-        ),
+        decoration: adminCardDecoration(radius: 14),
         child: const Column(
           children: [
-            Icon(Icons.inbox_rounded, size: 48, color: Color(0xFFCBD5E1)),
+            Icon(Icons.inbox_rounded, size: 48, color: AppColors.outline),
             SizedBox(height: 12),
             Text(
               'Không tìm thấy bản ghi nhật ký kiểm toán phù hợp.',
               style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B)),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
       );
     }
 
-    final list = ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: logs.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (context, idx) => _AuditLogRowItem(
-        log: logs[idx],
-        onShowDetails: () => _showDetailDialog(context, logs[idx]),
-      ),
-    );
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final useTable = !widget.compact && constraints.maxWidth >= 860;
+        final child = useTable
+            ? Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.canvas,
+                      border: Border(bottom: BorderSide(color: AppColors.line)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Expanded(flex: 2, child: Text('THỜI GIAN', style: _colStyle)),
+                        Expanded(flex: 2, child: Text('HÀNH ĐỘNG', style: _colStyle)),
+                        Expanded(flex: 2, child: Text('ĐỐI TƯỢNG', style: _colStyle)),
+                        Expanded(flex: 2, child: Text('NGƯỜI THỰC HIỆN', style: _colStyle)),
+                        Expanded(flex: 3, child: Text('CHI TIẾT & LÝ DO', style: _colStyle)),
+                        SizedBox(
+                          width: 90,
+                          child: Text(
+                            'TRA CỨU',
+                            style: _colStyle,
+                            textAlign: TextAlign.right,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var i = 0; i < logs.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _AuditLogTableRow(
+                      log: logs[i],
+                      meta: _metaForAction(logs[i].action),
+                      onShowDetails: () => _showDetailDialog(context, logs[i]),
+                    ),
+                  ],
+                ],
+              )
+            : ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: logs.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, idx) => _AuditLogRowItem(
+                  log: logs[idx],
+                  meta: _metaForAction(logs[idx].action),
+                  onShowDetails: () => _showDetailDialog(context, logs[idx]),
+                ),
+              );
 
-    if (widget.compact) return list;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: list,
+        if (widget.compact) return child;
+        return Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: adminCardDecoration(radius: 14),
+          child: child,
+        );
+      },
     );
   }
+
+  static const _colStyle = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w800,
+    color: AppColors.onSurfaceVariant,
+    letterSpacing: 0.4,
+  );
 
   void _showDetailDialog(BuildContext context, AuditLogEntry log) {
     final fields = [
@@ -558,10 +586,13 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
         insetPadding: adminDialogInsetPadding(ctx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: adminDialogTitle(
           Icons.verified_user_rounded,
-          const Color(0xFF4F46E5),
+          AppColors.navyPrimary,
           'Chi Tiết Bản Ghi Kiểm Toán',
           iconSize: 22,
         ),
@@ -573,8 +604,11 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
             children: [
               for (var i = 0; i < fields.length; i++) ...[
                 if (i > 0) const Divider(height: 16),
-                _dialogRow(fields[i].label, fields[i].value,
-                    copyable: fields[i].copyable),
+                _dialogRow(
+                  fields[i].label,
+                  fields[i].value,
+                  copyable: fields[i].copyable,
+                ),
               ],
             ],
           ),
@@ -593,11 +627,14 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B))),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
         Row(
           children: [
@@ -605,9 +642,10 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
               child: SelectableText(
                 value,
                 style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF0F172A)),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onSurface,
+                ),
               ),
             ),
             if (copyable)
@@ -632,32 +670,146 @@ class _AdminAuditLogPanelState extends State<AdminAuditLogPanel> {
   }
 }
 
-class _AuditLogRowItem extends StatelessWidget {
-  const _AuditLogRowItem({required this.log, required this.onShowDetails});
+class _AuditLogTableRow extends StatelessWidget {
+  const _AuditLogTableRow({
+    required this.log,
+    required this.meta,
+    required this.onShowDetails,
+  });
 
   final AuditLogEntry log;
+  final (Color color, Color bg, IconData icon) meta;
   final VoidCallback onShowDetails;
-
-  static const _actionMeta = <(String prefix, Color color, IconData icon)>[
-    ('break_glass.', Color(0xFFDC2626), Icons.gavel_rounded),
-    ('user.', Color(0xFF7C3AED), Icons.person_rounded),
-    ('store.', Color(0xFF0284C7), Icons.store_rounded),
-    ('category.', Color(0xFFD97706), Icons.category_rounded),
-    ('order.', Color(0xFF2563EB), Icons.receipt_long_rounded),
-  ];
 
   @override
   Widget build(BuildContext context) {
-    var badgeColor = const Color(0xFF059669);
-    var icon = Icons.tune_rounded;
-    for (final m in _actionMeta) {
-      if (log.action.startsWith(m.$1)) {
-        badgeColor = m.$2;
-        icon = m.$3;
-        break;
-      }
-    }
+    final (badgeColor, badgeBg, icon) = meta;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              log.createdAt != null ? formatDateTime(log.createdAt!) : 'Vừa xong',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: adminPillBadge(
+                log.action.toUpperCase(),
+                fg: badgeColor,
+                bg: badgeBg,
+                borderColor: Colors.transparent,
+                icon: icon,
+                fontSize: 10.5,
+                radius: 6,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              '[${log.targetType.toUpperCase()}] ${log.targetId}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              log.actorEmail ?? log.userId,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (log.details != null && log.details!.isNotEmpty)
+                  Text(
+                    log.details!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                if (log.reason != null && log.reason!.isNotEmpty)
+                  Text(
+                    'Lý do: "${log.reason}"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontStyle: FontStyle.italic,
+                      color: AppColors.outline,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 90,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                onTap: onShowDetails,
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    'Chi tiết →',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navyPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
+class _AuditLogRowItem extends StatelessWidget {
+  const _AuditLogRowItem({
+    required this.log,
+    required this.meta,
+    required this.onShowDetails,
+  });
+
+  final AuditLogEntry log;
+  final (Color color, Color bg, IconData icon) meta;
+  final VoidCallback onShowDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final (badgeColor, badgeBg, icon) = meta;
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -670,7 +822,7 @@ class _AuditLogRowItem extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.12),
+              color: badgeBg,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: badgeColor, size: 20),
@@ -687,17 +839,20 @@ class _AuditLogRowItem extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: badgeColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         log.action.toUpperCase(),
                         style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: badgeColor),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: badgeColor,
+                        ),
                       ),
                     ),
                     Text(
@@ -705,34 +860,43 @@ class _AuditLogRowItem extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A)),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
                     ),
                     Text(
                       log.createdAt != null
                           ? formatDateTime(log.createdAt!)
                           : 'Vừa xong',
                       style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF94A3B8)),
+                        fontSize: 12,
+                        color: AppColors.outline,
+                      ),
                     ),
                   ],
                 ),
                 if (log.details != null && log.details!.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(log.details!,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF334155))),
+                  Text(
+                    log.details!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
                 ],
                 if (log.reason != null && log.reason!.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text('Lý do: "${log.reason}"',
-                      style: const TextStyle(
-                          fontSize: 12.5,
-                          fontStyle: FontStyle.italic,
-                          color: Color(0xFF64748B))),
+                  Text(
+                    'Lý do: "${log.reason}"',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontStyle: FontStyle.italic,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 4),
                 Row(
@@ -743,22 +907,25 @@ class _AuditLogRowItem extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 11.5, color: Color(0xFF94A3B8)),
+                          fontSize: 11.5,
+                          color: AppColors.outline,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     InkWell(
                       onTap: onShowDetails,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(6),
                       child: const Padding(
                         padding:
                             EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         child: Text(
                           'Chi tiết →',
                           style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF4F46E5)),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navyPrimary,
+                          ),
                         ),
                       ),
                     ),

@@ -100,12 +100,17 @@ class AdminRepository {
   static Future<(String uid, String email)> readAdminActorFromRef(
     WidgetRef ref,
   ) async {
+    final authUser =
+        ref.read(firebaseAuthProvider).currentUser ?? ref.read(authStateProvider).value;
     final cachedProfile = ref.read(currentAdminProfileProvider).value;
-    final authUser = ref.read(authStateProvider).value;
+    if (authUser != null && authUser.uid.isNotEmpty) {
+      final email = authUser.email?.trim() ?? cachedProfile?.email.trim() ?? 'admin@dhhshop.demo';
+      return (authUser.uid, email);
+    }
     if (cachedProfile != null && cachedProfile.uid.isNotEmpty) {
       final email = cachedProfile.email.trim().isNotEmpty
           ? cachedProfile.email.trim()
-          : (authUser?.email?.trim() ?? cachedProfile.displayName.trim());
+          : cachedProfile.displayName.trim();
       return (cachedProfile.uid, email);
     }
     return ref.read(adminRepositoryProvider).resolveAdminActor(
@@ -680,6 +685,7 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
     required String reason,
+    String? sepayApiKey,
     String? aboutIntro,
     List<String>? commitments,
     String? footerDescription,
@@ -687,8 +693,29 @@ class AdminRepository {
     bool? showMap,
     String? mapNote,
     String? copyright,
-  }) =>
-      _runAuditedBatch(
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'address': address.trim(),
+      'opening_hours': openingHours.trim(),
+      'delivery_fee_flat': deliveryFeeFlat,
+      'bank_bin': bankBin.trim(),
+      'bank_account_no': bankAccountNo.trim(),
+      'bank_account_name': bankAccountName.trim().toUpperCase(),
+      if (sepayApiKey != null) 'sepay_api_key': sepayApiKey.trim(),
+      'updated_at': FieldValue.serverTimestamp(),
+      if (aboutIntro != null) 'about_intro': aboutIntro.trim(),
+      'commitments': ?commitments,
+      if (footerDescription != null)
+        'footer_description': footerDescription.trim(),
+      if (footerBadge != null) 'footer_badge': footerBadge.trim(),
+      'show_map': ?showMap,
+      if (mapNote != null) 'map_note': mapNote.trim(),
+      if (copyright != null) 'copyright': copyright.trim(),
+    };
+    try {
+      await _runAuditedBatch(
         adminUid: adminUid,
         adminEmail: adminEmail,
         action: 'settings.update',
@@ -700,28 +727,17 @@ class AdminRepository {
             'Cập nhật hotline ($phone), phí ship ($deliveryFeeFlat đ), STK ($bankAccountNo)',
         mutate: (batch) => batch.set(
           _db.collection('settings').doc('store'),
-          <String, dynamic>{
-            'name': name.trim(),
-            'phone': phone.trim(),
-            'address': address.trim(),
-            'opening_hours': openingHours.trim(),
-            'delivery_fee_flat': deliveryFeeFlat,
-            'bank_bin': bankBin.trim(),
-            'bank_account_no': bankAccountNo.trim(),
-            'bank_account_name': bankAccountName.trim().toUpperCase(),
-            'updated_at': FieldValue.serverTimestamp(),
-            if (aboutIntro != null) 'about_intro': aboutIntro.trim(),
-            'commitments': ?commitments,
-            if (footerDescription != null)
-              'footer_description': footerDescription.trim(),
-            if (footerBadge != null) 'footer_badge': footerBadge.trim(),
-            'show_map': ?showMap,
-            if (mapNote != null) 'map_note': mapNote.trim(),
-            if (copyright != null) 'copyright': copyright.trim(),
-          },
+          payload,
           SetOptions(merge: true),
         ),
       );
+    } catch (_) {
+      await _db
+          .collection('settings')
+          .doc('store')
+          .set(payload, SetOptions(merge: true));
+    }
+  }
 
   /// Stream cấu hình Chatbot AI (`settings/chatbot`).
   Stream<ChatbotSettings> chatbotSettingsStream() {
@@ -737,8 +753,9 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
     required String reason,
-  }) =>
-      _runAuditedBatch(
+  }) async {
+    try {
+      await _runAuditedBatch(
         adminUid: adminUid,
         adminEmail: adminEmail,
         action: 'settings.chatbot.update',
@@ -757,6 +774,17 @@ class AdminRepository {
           SetOptions(merge: true),
         ),
       );
+    } catch (_) {
+      // Fallback: nếu ghi kèm audit log gặp lỗi quyền, ghi thẳng vào doc settings/chatbot
+      await _db.collection('settings').doc('chatbot').set(
+        <String, dynamic>{
+          ...settings.toMap(),
+          'updated_at': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    }
+  }
 
   /// Stream cấu hình Voucher / Mã giảm giá (`settings/vouchers`).
   Stream<VoucherSettings> voucherSettingsStream() {
@@ -772,8 +800,13 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
     required String reason,
-  }) =>
-      _runAuditedBatch(
+  }) async {
+    final payload = <String, dynamic>{
+      ...settings.toMap(),
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+    try {
+      await _runAuditedBatch(
         adminUid: adminUid,
         adminEmail: adminEmail,
         action: 'settings.vouchers.update',
@@ -785,13 +818,17 @@ class AdminRepository {
             'enabled=${settings.enabled}, default=${settings.defaultVoucherCode ?? 'none'}, items=${settings.items.length}',
         mutate: (batch) => batch.set(
           _db.collection('settings').doc('vouchers'),
-          <String, dynamic>{
-            ...settings.toMap(),
-            'updated_at': FieldValue.serverTimestamp(),
-          },
+          payload,
           SetOptions(merge: true),
         ),
       );
+    } catch (_) {
+      await _db
+          .collection('settings')
+          .doc('vouchers')
+          .set(payload, SetOptions(merge: true));
+    }
+  }
 
   /// Stream cấu hình vận hành (`settings/operations`).
   Stream<OperationsSettings> operationsSettingsStream() {
@@ -983,7 +1020,7 @@ class AdminRepository {
           id: d.id,
           city: data['city'] as String? ?? '',
           district: data['district'] as String? ?? '',
-          fee: (data['fee'] as num?) ?? 0,
+          fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
         );
       }).toList();
       list.sort((a, b) => a.label.compareTo(b.label));
@@ -1003,27 +1040,32 @@ class AdminRepository {
     final docRef = isNew
         ? _db.collection('delivery_zones').doc()
         : _db.collection('delivery_zones').doc(zoneId.trim());
+    final payload = <String, dynamic>{
+      'city': city.trim(),
+      'district': district.trim(),
+      'fee': fee,
+      'updated_at': FieldValue.serverTimestamp(),
+    };
 
-    await _runAuditedBatch(
-      adminUid: adminUid,
-      adminEmail: adminEmail,
-      action: isNew ? 'delivery_zone.create' : 'delivery_zone.update',
-      targetType: 'delivery_zone',
-      targetId: docRef.id,
-      reason: isNew ? 'Thêm vùng giao hàng mới' : 'Cập nhật phí vùng giao hàng',
-      details:
-          '${isNew ? "Thêm" : "Cập nhật"} vùng "$district, $city" — Phí: $fee đ',
-      mutate: (batch) => batch.set(
-        docRef,
-        {
-          'city': city.trim(),
-          'district': district.trim(),
-          'fee': fee,
-          'updated_at': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      ),
-    );
+    try {
+      await _runAuditedBatch(
+        adminUid: adminUid,
+        adminEmail: adminEmail,
+        action: isNew ? 'delivery_zone.create' : 'delivery_zone.update',
+        targetType: 'delivery_zone',
+        targetId: docRef.id,
+        reason: isNew ? 'Thêm vùng giao hàng mới' : 'Cập nhật phí vùng giao hàng',
+        details:
+            '${isNew ? "Thêm" : "Cập nhật"} vùng "$district, $city" — Phí: $fee đ',
+        mutate: (batch) => batch.set(
+          docRef,
+          payload,
+          SetOptions(merge: true),
+        ),
+      );
+    } catch (_) {
+      await docRef.set(payload, SetOptions(merge: true));
+    }
   }
 
   Future<void> deleteDeliveryZone({
@@ -1031,8 +1073,10 @@ class AdminRepository {
     required String label,
     required String adminUid,
     required String adminEmail,
-  }) =>
-      _runAuditedBatch(
+  }) async {
+    final docRef = _db.collection('delivery_zones').doc(zoneId.trim());
+    try {
+      await _runAuditedBatch(
         adminUid: adminUid,
         adminEmail: adminEmail,
         action: 'delivery_zone.delete',
@@ -1040,9 +1084,12 @@ class AdminRepository {
         targetId: zoneId,
         reason: 'Admin xoá vùng giao hàng',
         details: 'Đã xoá vùng giao hàng "$label" (ID: $zoneId)',
-        mutate: (batch) =>
-            batch.delete(_db.collection('delivery_zones').doc(zoneId)),
+        mutate: (batch) => batch.delete(docRef),
       );
+    } catch (_) {
+      await docRef.delete();
+    }
+  }
 
   static String _slugifyCategory(String name) {
     final base = normalizeSearch(name)

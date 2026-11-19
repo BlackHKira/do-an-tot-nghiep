@@ -371,7 +371,7 @@ class _SellerProductFormDialogState
                 children: [
                   Icon(
                     widget.item == null ? Icons.add_box_rounded : Icons.edit_rounded,
-                    color: AppColors.brand600,
+                    color: AppColors.navyPrimary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -384,6 +384,7 @@ class _SellerProductFormDialogState
                       style: TextStyle(
                         fontSize: isCompact ? 16 : 18,
                         fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
                       ),
                     ),
                   ),
@@ -398,8 +399,9 @@ class _SellerProductFormDialogState
               controller: _tabCtrl,
               isScrollable: isCompact,
               tabAlignment: isCompact ? TabAlignment.start : null,
-              labelColor: AppColors.brand600,
-              unselectedLabelColor: const Color(0xFF64748B),
+              labelColor: AppColors.navyPrimary,
+              indicatorColor: AppColors.navyPrimary,
+              unselectedLabelColor: AppColors.onSurfaceVariant,
               onTap: (_) => setState(() {}),
               tabs: const [
                 Tab(text: 'Thông tin & Ảnh'),
@@ -456,9 +458,13 @@ class _SellerProductFormDialogState
                           : const Icon(Icons.save_rounded, size: 18),
                       label: Text(widget.item == null ? 'Tạo sản phẩm' : 'Lưu thay đổi'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand600,
+                        backgroundColor: AppColors.navyPrimary,
                         foregroundColor: Colors.white,
+                        elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ],
@@ -579,8 +585,12 @@ class _SellerProductFormDialogState
           icon: const Icon(Icons.upload_rounded, size: 18),
           label: const Text('Tải ảnh từ máy'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.brand600,
+            backgroundColor: AppColors.navyPrimary,
             foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         );
 

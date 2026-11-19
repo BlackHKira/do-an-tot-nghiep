@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../../../core/customer_tier.dart';
 import '../../../core/firebase_providers.dart';
+import '../../../core/sepay_service.dart';
+import '../../../core/settings_providers.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/app_product_image.dart';
 import '../../../core/widgets/app_ui_components.dart';
@@ -19,14 +21,31 @@ import 'seller_shared.dart';
 
 /// Màu đại diện thống nhất cho từng trạng thái đơn hàng.
 Color sellerOrderStatusColor(OrderStatus status) => switch (status) {
-      OrderStatus.pending => const Color(0xFFF59E0B),
-      OrderStatus.confirmed => const Color(0xFF3B82F6),
-      OrderStatus.packing => const Color(0xFF8B5CF6),
-      OrderStatus.shipped => const Color(0xFF06B6D4),
-      OrderStatus.delivered => const Color(0xFF10B981),
-      OrderStatus.completed => const Color(0xFF059669),
-      OrderStatus.canceled => const Color(0xFFEF4444),
+      OrderStatus.pending => AppColors.flameBright,
+      OrderStatus.confirmed => AppColors.navyPrimary,
+      OrderStatus.packing => AppColors.tertiaryContainer,
+      OrderStatus.shipped => const Color(0xFF0284C7),
+      OrderStatus.delivered => AppColors.emerald,
+      OrderStatus.completed => AppColors.okDark,
+      OrderStatus.canceled => AppColors.crimson,
     };
+
+/// Màu nền và màu chữ thống nhất cho nhãn trạng thái thanh toán.
+({Color bg, Color fg}) sellerPaymentStatusColors(Order order) {
+  if (order.paymentStatus == PaymentStatus.refunded) {
+    return (bg: AppColors.emeraldBg, fg: AppColors.okDark);
+  }
+  if (order.needsRefund) {
+    return (bg: AppColors.amberBg, fg: AppColors.amberWarn);
+  }
+  if (order.isCanceledUnpaid) {
+    return (bg: AppColors.surfaceLow, fg: AppColors.onSurfaceVariant);
+  }
+  if (order.paymentStatus == PaymentStatus.paid) {
+    return (bg: AppColors.emeraldBg, fg: AppColors.emerald);
+  }
+  return (bg: AppColors.amberBg, fg: AppColors.amberWarn);
+}
 
 typedef _OrderTransition = ({
   String label,
@@ -41,7 +60,7 @@ const Map<OrderStatus, _OrderTransition> _orderTransitions = {
   OrderStatus.pending: (
     label: 'Duyệt đơn & Trừ kho',
     icon: Icons.check_circle_outline_rounded,
-    color: AppColors.brand600,
+    color: AppColors.navyPrimary,
     nextStatus: null,
     isConfirm: true,
     successMessage: 'Đã duyệt đơn hàng và trừ tồn kho.',
@@ -49,7 +68,7 @@ const Map<OrderStatus, _OrderTransition> _orderTransitions = {
   OrderStatus.confirmed: (
     label: 'Đóng gói xong',
     icon: Icons.inventory_2_outlined,
-    color: Color(0xFF7C3AED),
+    color: AppColors.tertiaryContainer,
     nextStatus: OrderStatus.packing,
     isConfirm: false,
     successMessage: 'Đã chuyển sang trạng thái Đang đóng gói.',
@@ -57,7 +76,7 @@ const Map<OrderStatus, _OrderTransition> _orderTransitions = {
   OrderStatus.packing: (
     label: 'Bàn giao vận chuyển',
     icon: Icons.local_shipping_outlined,
-    color: Color(0xFF0891B2),
+    color: Color(0xFF0284C7),
     nextStatus: OrderStatus.shipped,
     isConfirm: false,
     successMessage: 'Đã bàn giao cho đơn vị vận chuyển.',
@@ -65,7 +84,7 @@ const Map<OrderStatus, _OrderTransition> _orderTransitions = {
   OrderStatus.shipped: (
     label: 'Giao hàng thành công',
     icon: Icons.task_alt_rounded,
-    color: Color(0xFF059669),
+    color: AppColors.emerald,
     nextStatus: OrderStatus.delivered,
     isConfirm: false,
     successMessage: 'Đã xác nhận giao hàng thành công.',
@@ -115,6 +134,54 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
     }
   }
 
+  Future<void> _checkSepay() async {
+    final store = ref.read(storeSettingsProvider).value;
+    final sepayToken = SepayService.resolveApiKey(store?.sepayApiKey);
+    if (sepayToken.isEmpty) {
+      AppFeedback.showSnackBar(
+        context,
+        'Chưa có SePAY API Token trong Cài đặt cửa hàng hoặc GitHub Secret.',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final matched = await SepayService.checkPaymentForOrder(
+        order: widget.order,
+        apiKey: sepayToken,
+        targetAccountNumber: store?.bankAccountNo,
+      );
+      if (!mounted) return;
+      if (matched != null) {
+        final staffUid = ref.read(firebaseAuthProvider).currentUser?.uid ?? '';
+        await ref
+            .read(sellerRepositoryProvider)
+            .confirmBankTransferPayment(order: widget.order, staffUid: staffUid);
+        if (mounted) {
+          AppFeedback.showSnackBar(
+            context,
+            '🎉 Đã đối soát khớp giao dịch SePAY (${widget.currencyFormat.format(matched.amountIn)})! Đơn hàng đã chuyển sang Đã thanh toán.',
+            backgroundColor: AppColors.emerald,
+          );
+        }
+      } else {
+        AppFeedback.showSnackBar(
+          context,
+          'Chưa tìm thấy giao dịch SePAY nào khớp với mã ${widget.order.shortCode} và số tiền ${widget.currencyFormat.format(widget.order.total)}.',
+          backgroundColor: AppColors.navyPrimary,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showSnackBar(context, 'Lỗi kiểm tra SePAY: $e', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirmBankTransfer() async {
     final ok = await AppFeedback.confirmDialog(
       context,
@@ -135,11 +202,13 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
 
   Future<void> _cancelOrder() async {
     final reasonCtrl = TextEditingController();
+    final isPaid = widget.order.paymentStatus == PaymentStatus.paid;
     final ok = await AppFeedback.confirmDialog(
       context,
       title: 'Huỷ đơn hàng',
-      message:
-          'Xác nhận huỷ đơn ${widget.order.shortCode}? Nếu đơn đã duyệt, hàng sẽ được hoàn lại kho.',
+      message: isPaid
+          ? 'Đơn hàng này khách ĐÃ THANH TOÁN. Sau khi huỷ, đơn sẽ chuyển sang trạng thái Chờ hoàn tiền để cửa hàng hoàn trả cho khách.'
+          : 'Xác nhận huỷ đơn ${widget.order.shortCode}? Nếu đơn đã duyệt, hàng sẽ được hoàn lại kho.',
       cancelLabel: 'Đóng',
       confirmLabel: 'Xác nhận huỷ',
       isDestructive: true,
@@ -167,6 +236,94 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
     );
   }
 
+  Future<void> _refundOrder() async {
+    final order = widget.order;
+    final noteCtrl = TextEditingController();
+    final customerInfo =
+        (order.returnRequested ? order.returnReason : order.cancelReason)
+            ?.trim();
+    final amountText = widget.currencyFormat.format(order.total);
+    final title = order.returnRequested
+        ? 'Nhận hàng trả & Hoàn tiền'
+        : 'Xác nhận đã hoàn tiền';
+    final message = order.returnRequested
+        ? 'Xác nhận đã nhận lại hàng trả từ khách và hoàn trả $amountText cho đơn ${order.shortCode}? Hệ thống sẽ tự động nhập hoàn tồn kho.'
+        : 'Xác nhận đã hoàn trả $amountText cho đơn ${order.shortCode}?';
+
+    final ok = await AppFeedback.confirmDialog(
+      context,
+      title: title,
+      message: message,
+      cancelLabel: 'Đóng',
+      confirmLabel: 'Xác nhận hoàn tiền',
+      icon: Icons.currency_exchange_rounded,
+      extraContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (customerInfo != null && customerInfo.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.amberBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppColors.amberWarn.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Lý do & Thông tin nhận hoàn tiền của khách:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.warnDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    customerInfo,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: noteCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Mã GD hoàn tiền / Ghi chú',
+              hintText: 'VD: Đã CK hoàn tiền VCB, mã GD FT26...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+    final note = noteCtrl.text.trim();
+    noteCtrl.dispose();
+    if (!ok || !mounted) return;
+    await _runAction(
+      task: (repo, uid) => repo.refundOrderPayment(
+        order: widget.order,
+        refundNote: note.isEmpty ? 'Đã hoàn tiền cho khách' : note,
+        staffUid: uid,
+      ),
+      successMsg: order.returnRequested
+          ? 'Đã xác nhận nhận hàng trả và hoàn tiền đơn ${order.shortCode}.'
+          : 'Đã xác nhận hoàn tiền cho đơn ${order.shortCode}.',
+      errorPrefix: 'Lỗi xác nhận hoàn tiền',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
@@ -179,15 +336,25 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
     final canCancel = order.status != OrderStatus.delivered &&
         order.status != OrderStatus.completed &&
         order.status != OrderStatus.canceled;
+    final paymentColors = sellerPaymentStatusColors(order);
+    final isUnpaidVietQrPending =
+        order.awaitingTransfer && order.status == OrderStatus.pending;
+    final refundDetail =
+        (order.returnRequested ? order.returnReason : order.cancelReason)
+            ?.trim() ??
+        '';
 
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: order.status == OrderStatus.pending
+              ? AppColors.flameBright.withValues(alpha: 0.45)
+              : AppColors.line,
+        ),
+        boxShadow: AppTokens.cardShadows,
       ),
-      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -207,15 +374,15 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.surfaceLow,
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '#${order.shortCode}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13.5,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.navyPrimary,
                         ),
                       ),
                     ),
@@ -230,7 +397,7 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                       ),
                     Text(
                       created,
-                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -256,9 +423,12 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                         ),
                       ),
                       style: TextButton.styleFrom(
-                        backgroundColor: const Color(0xFFEFF6FF),
-                        foregroundColor: AppColors.brand600,
+                        backgroundColor: AppColors.surfaceLow,
+                        foregroundColor: AppColors.navyPrimary,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       icon: const Icon(Icons.visibility_outlined, size: 16),
                       label: const Text(
@@ -270,7 +440,7 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                 ),
               ],
             ),
-            const Divider(height: 22, color: Color(0xFFF1F5F9)),
+            const Divider(height: 22, color: AppColors.line),
             Wrap(
               spacing: 16,
               runSpacing: 6,
@@ -307,24 +477,73 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
               runSpacing: 6,
               children: [
                 SellerStatusPill(
-                  label: '${order.paymentMethod.label} • ${order.paymentStatus.label}',
-                  bgColor: order.paymentStatus == PaymentStatus.paid
-                      ? const Color(0xFFD1FAE5)
-                      : const Color(0xFFFEF3C7),
-                  fgColor: order.paymentStatus == PaymentStatus.paid
-                      ? const Color(0xFF059669)
-                      : const Color(0xFFD97706),
+                  label:
+                      '${order.paymentMethod.label} • ${order.displayPaymentStatusLabel}',
+                  bgColor: paymentColors.bg,
+                  fgColor: paymentColors.fg,
                 ),
                 if (order.invoiceInfo?.required == true)
                   SellerStatusPill(
                     label: order.invoiceInfo!.issued ? 'VAT: Đã xuất' : 'Yêu cầu VAT',
-                    bgColor: const Color(0xFFECFDF5),
-                    fgColor: const Color(0xFF047857),
+                    bgColor: AppColors.emeraldBg,
+                    fgColor: AppColors.emerald,
                     borderColor: const Color(0xFFA7F3D0),
                   ),
               ],
             ),
-            if (order.status == OrderStatus.canceled &&
+            if (order.needsRefund) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.amberBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.amberWarn.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          order.returnRequested
+                              ? Icons.assignment_return_outlined
+                              : Icons.currency_exchange_rounded,
+                          size: 16,
+                          color: AppColors.amberWarn,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            order.returnRequested
+                                ? 'Yêu cầu trả hàng (7 ngày) • Chờ hoàn tiền'
+                                : 'Đơn đã huỷ (đã thu tiền) • Chờ hoàn tiền',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.warnDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (refundDetail.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        refundDetail,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else if (order.status == OrderStatus.canceled &&
                 (order.cancelReason?.isNotEmpty ?? false)) ...[
               const SizedBox(height: 8),
               Text(
@@ -366,7 +585,7 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFDC2626),
+                            color: AppColors.flame,
                           ),
                         ),
                       ],
@@ -375,7 +594,10 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                 ],
               ),
             ),
-            if (order.awaitingTransfer || transition != null || canCancel) ...[
+            if (order.awaitingTransfer ||
+                transition != null ||
+                canCancel ||
+                order.needsRefund) ...[
               const Divider(height: 22, color: Color(0xFFF1F5F9)),
               _busy
                   ? const SizedBox(
@@ -391,35 +613,115 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                   : Wrap(
                       spacing: 8,
                       runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (order.awaitingTransfer)
+                        if (order.awaitingTransfer) ...[
+                          OutlinedButton.icon(
+                            onPressed: _checkSepay,
+                            icon: const Icon(Icons.sync_rounded, size: 17),
+                            label: const Text('Đối soát SePAY'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.navyPrimary,
+                              side: const BorderSide(color: AppColors.primaryFixed),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
                           ElevatedButton.icon(
                             onPressed: _confirmBankTransfer,
                             icon: const Icon(Icons.payments_outlined, size: 17),
                             label: const Text('Xác nhận đã nhận tiền'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF059669),
+                              backgroundColor: AppColors.emerald,
                               foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
+                        ],
                         if (transition != null)
-                          ElevatedButton.icon(
-                            onPressed: () => _runAction(
-                              task: (repo, uid) => transition.isConfirm
-                                  ? repo.confirmOrder(order: order, staffUid: uid)
-                                  : repo.updateOrderStatus(
-                                      order: order,
-                                      nextStatus: transition.nextStatus!,
-                                      staffUid: uid,
+                          if (isUnpaidVietQrPending)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.amberBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppColors.amberWarn
+                                      .withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 15,
+                                    color: AppColors.amberWarn,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Chờ khách CK VietQR / Đối soát SePAY trước khi duyệt đơn',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.warnDark,
+                                      ),
                                     ),
-                              successMsg: transition.successMessage,
-                              errorPrefix: 'Lỗi cập nhật trạng thái',
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            ElevatedButton.icon(
+                              onPressed: () => _runAction(
+                                task: (repo, uid) => transition.isConfirm
+                                    ? repo.confirmOrder(order: order, staffUid: uid)
+                                    : repo.updateOrderStatus(
+                                        order: order,
+                                        nextStatus: transition.nextStatus!,
+                                        staffUid: uid,
+                                      ),
+                                successMsg: transition.successMessage,
+                                errorPrefix: 'Lỗi cập nhật trạng thái',
+                              ),
+                              icon: Icon(transition.icon, size: 17),
+                              label: Text(transition.label),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: transition.color,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
                             ),
-                            icon: Icon(transition.icon, size: 17),
-                            label: Text(transition.label),
+                        if (order.needsRefund)
+                          ElevatedButton.icon(
+                            onPressed: _refundOrder,
+                            icon: const Icon(
+                              Icons.currency_exchange_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              order.returnRequested
+                                  ? 'Nhận hàng trả & Hoàn tiền'
+                                  : 'Xác nhận đã hoàn tiền',
+                            ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: transition.color,
+                              backgroundColor: AppColors.flame,
                               foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
                         if (canCancel)
@@ -428,8 +730,13 @@ class _SellerOrderCardState extends ConsumerState<SellerOrderCard> {
                             icon: const Icon(Icons.cancel_outlined, size: 17),
                             label: const Text('Huỷ đơn'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFFDC2626),
-                              side: const BorderSide(color: Color(0xFFFCA5A5)),
+                              foregroundColor: AppColors.crimson,
+                              side: BorderSide(
+                                color: AppColors.crimson.withValues(alpha: 0.35),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
                       ],
@@ -504,9 +811,9 @@ class _OrderItemsPreviewState extends State<_OrderItemsPreview> {
         return Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.line),
           ),
           child: Column(
             children: [

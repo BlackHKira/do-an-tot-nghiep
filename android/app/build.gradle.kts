@@ -25,7 +25,7 @@ android {
     defaultConfig {
         applicationId = "com.dhhshop.do_an_tot_nghiem"
         // Firebase Auth & Firestore require minSdk >= 23
-        minSdk = 23
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

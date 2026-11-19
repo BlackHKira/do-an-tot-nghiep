@@ -55,7 +55,9 @@ jobs:
       - name: flutter build web
         run: |
           flutter build web --release \
-            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}"
+            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
+            --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
 
       - name: Cài firebase-tools
         run: npm install -g firebase-tools
@@ -104,7 +106,8 @@ jobs:
       - name: flutter build apk
         run: |
           flutter build apk --release \
-            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}"
+            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4

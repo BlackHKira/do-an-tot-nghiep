@@ -157,7 +157,7 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
     final db = ref.watch(firestoreProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: ordersAsync.when(
         loading: () => const AppLoadingState(message: 'Đang tải danh sách đơn hàng...'),
         error: (err, _) => AppErrorState(message: 'Lỗi tải đơn hàng: $err'),
@@ -252,38 +252,57 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
   }
 
   Widget _buildHeader(int showing, int total, bool isMobile) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
       child: Wrap(
         spacing: 12,
-        runSpacing: 8,
+        runSpacing: 10,
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'KÊNH NGƯỜI BÁN  ›  ĐƠN HÀNG & XỬ LÝ',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyPrimary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Quản lý Đơn hàng',
                 style: TextStyle(
-                  fontSize: isMobile ? 22 : 26,
+                  fontSize: isMobile ? 21 : 25,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.onSurface,
+                  letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 4),
               const Text(
                 'Duyệt đơn, trừ tồn kho tự động, xác nhận thanh toán và theo dõi vận chuyển.',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
               ),
             ],
           ),
           SellerStatusPill(
             label: 'Hiển thị $showing / $total đơn',
-            bgColor: const Color(0xFFEFF6FF),
-            fgColor: AppColors.brand600,
-            borderColor: const Color(0xFFBFDBFE),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            bgColor: AppColors.surfaceLow,
+            fgColor: AppColors.navyPrimary,
+            borderColor: AppColors.line,
+            borderRadius: 999,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             fontSize: 12.5,
           ),
         ],
@@ -297,15 +316,15 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
         label: 'Chờ duyệt',
         count: orders.where((o) => o.status == OrderStatus.pending).length,
         icon: Icons.hourglass_top_rounded,
-        bg: const Color(0xFFFEF3C7),
-        fg: const Color(0xFFD97706),
+        bg: AppColors.flameSoft,
+        fg: AppColors.flame,
       ),
       (
         label: 'Đã duyệt',
         count: orders.where((o) => o.status == OrderStatus.confirmed).length,
         icon: Icons.check_circle_outline_rounded,
-        bg: const Color(0xFFDBEAFE),
-        fg: const Color(0xFF2563EB),
+        bg: AppColors.surfaceLow,
+        fg: AppColors.navyPrimary,
       ),
       (
         label: 'Đang giao',
@@ -314,8 +333,8 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
                 o.status == OrderStatus.packing || o.status == OrderStatus.shipped)
             .length,
         icon: Icons.local_shipping_outlined,
-        bg: const Color(0xFFE0E7FF),
-        fg: const Color(0xFF4F46E5),
+        bg: AppColors.surfaceContainer,
+        fg: AppColors.tertiary,
       ),
       (
         label: 'Thành công',
@@ -325,8 +344,8 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
                 o.status == OrderStatus.completed)
             .length,
         icon: Icons.verified_rounded,
-        bg: const Color(0xFFD1FAE5),
-        fg: const Color(0xFF059669),
+        bg: AppColors.emeraldBg,
+        fg: AppColors.emerald,
       ),
     ];
 
@@ -350,7 +369,7 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
                   icon: c.icon,
                   color: c.fg,
                   iconBgColor: c.bg,
-                  valueColor: const Color(0xFF0F172A),
+                  valueColor: AppColors.onSurface,
                   valueFirst: true,
                 ),
               ),
@@ -366,11 +385,12 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
     bool isMobile,
   ) {
     return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      padding: EdgeInsets.all(isMobile ? 14 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,7 +403,7 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
             onSelectPreset: _selectTimePreset,
             onPickCustomRange: _pickCustomRange,
           ),
-          const Divider(height: 22, color: Color(0xFFF1F5F9)),
+          const Divider(height: 22, color: AppColors.line),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -418,12 +438,15 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
 
     return InkWell(
       onTap: () => setState(() => _pendingStatus = status),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected ? AppColors.navyPrimary : AppColors.surfaceLow,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: isSelected ? AppColors.navyPrimary : AppColors.line,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -432,7 +455,10 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.white : dotColor,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 6),
             ],
@@ -440,8 +466,8 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
               '$label ($count)',
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? Colors.white : const Color(0xFF475569),
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
               ),
             ),
           ],

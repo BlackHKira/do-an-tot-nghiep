@@ -78,7 +78,7 @@ class _SellerProductDetailDialogState
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.inventory_2_rounded, color: AppColors.brand600),
+                  const Icon(Icons.inventory_2_rounded, color: AppColors.navyPrimary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -197,7 +197,7 @@ class _SellerProductDetailDialogState
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFFDC2626),
+                                color: AppColors.flame,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -378,8 +378,12 @@ class _SellerProductDetailDialogState
                       icon: const Icon(Icons.edit_outlined, size: 17),
                       label: const Text('Chỉnh sửa sản phẩm này'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand600,
+                        backgroundColor: AppColors.navyPrimary,
                         foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: () {
                         Navigator.pop(context);

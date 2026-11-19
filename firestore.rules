@@ -372,6 +372,48 @@ service cloud.firestore {
                  .hasAny(['payment_status', 'total', 'subtotal', 'delivery_fee']);
       }
 
+      /* Khách xác nhận đã chuyển khoản VietQR: chỉ khi đơn dùng bank_transfer,
+         đang unpaid -> paid, giữ nguyên trạng thái đơn và mọi trường tài chính/định danh. */
+      function customerConfirmVietQR() {
+        return isCustomer()
+            && resource.data.user_id == request.auth.uid
+            && resource.data.payment_method == 'bank_transfer'
+            && resource.data.payment_status == 'unpaid'
+            && resource.data.status != 'canceled'
+            && request.resource.data.payment_status == 'paid'
+            && request.resource.data.status == resource.data.status
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['total', 'subtotal', 'delivery_fee', 'payment_method', 'status', 'user_id', 'created_at'])
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['payment_status', 'paid_at', 'updated_at'])
+            && (!('paid_at' in request.resource.data) || request.resource.data.paid_at is timestamp)
+            && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is timestamp);
+      }
+
+      /* Khách gửi yêu cầu trả hàng / hoàn tiền (7 ngày): chỉ áp dụng cho đơn đã giao
+         hoặc hoàn tất, đã thanh toán, chưa gửi yêu cầu trước đó; chỉ cho phép ghi
+         các trường yêu cầu trả hàng và giữ nguyên trạng thái / dữ liệu tài chính. */
+      function customerRequestReturn() {
+        return isCustomer()
+            && resource.data.user_id == request.auth.uid
+            && resource.data.status in ['delivered', 'completed']
+            && resource.data.payment_status == 'paid'
+            && (!('return_requested' in resource.data)
+                || resource.data.return_requested == false)
+            && request.resource.data.return_requested == true
+            && request.resource.data.return_reason is string
+            && request.resource.data.return_reason.size() > 0
+            && request.resource.data.return_reason.size() <= 500
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.payment_status == resource.data.payment_status
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['return_requested', 'return_reason', 'return_requested_at', 'updated_at'])
+            && (!('return_requested_at' in request.resource.data)
+                || request.resource.data.return_requested_at == now())
+            && (!('updated_at' in request.resource.data)
+                || request.resource.data.updated_at == now());
+      }
+
       allow get:  if signedIn()
                    && (resource.data.user_id == request.auth.uid || isStaff());
       /* Khách list được đơn của chính mình: client BẮT BUỘC query kèm
@@ -398,6 +440,10 @@ service cloud.firestore {
                             && customerFieldsUntouched()
                             && resource.data.status == 'pending'
                             && request.resource.data.status == 'canceled')
+                         /* khách xác nhận đã thanh toán VietQR cho đơn bank_transfer */
+                      || customerConfirmVietQR()
+                         /* khách gửi yêu cầu trả hàng / hoàn tiền 7 ngày */
+                      || customerRequestReturn()
                          /* seller / admin vận hành đơn theo state machine */
                       || isAdmin() || (isStaff()
                             && validTransition(resource.data.status,

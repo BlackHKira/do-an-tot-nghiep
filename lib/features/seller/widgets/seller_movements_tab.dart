@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/csv_exporter.dart';
+import '../../../core/theme.dart';
 import '../../../core/widgets/app_ui_components.dart';
 import '../../../models/stock_movement.dart';
 import '../../../repositories/seller_repository.dart';
@@ -149,11 +150,12 @@ class _SellerMovementsTabState extends ConsumerState<SellerMovementsTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.line),
+                boxShadow: AppTokens.cardShadows,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,13 +186,17 @@ class _SellerMovementsTabState extends ConsumerState<SellerMovementsTab> {
                           decoration: InputDecoration(
                             hintText: 'Tìm theo tên SP, SKU hoặc lý do phiếu kho...',
                             prefixIcon:
-                                const Icon(Icons.search, color: Color(0xFF94A3B8)),
+                                const Icon(Icons.search, color: AppColors.navyPrimary),
                             isDense: true,
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: AppColors.surfaceLow,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.line),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.line),
                             ),
                           ),
                         ),
@@ -200,8 +206,12 @@ class _SellerMovementsTabState extends ConsumerState<SellerMovementsTab> {
                         icon: const Icon(Icons.download_rounded, size: 17),
                         label: Text('Xuất Excel / CSV (${filtered.length} phiếu)'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF059669),
+                          backgroundColor: AppColors.emerald,
                           foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ],
@@ -272,9 +282,9 @@ class _SellerMovementsTabState extends ConsumerState<SellerMovementsTab> {
                           rows: [
                             TableRow(
                               decoration: const BoxDecoration(
-                                color: Color(0xFFF8FAFC),
+                                color: AppColors.surfaceLow,
                                 border: Border(
-                                  bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                                  bottom: BorderSide(color: AppColors.line),
                                 ),
                               ),
                               children: [
@@ -325,9 +335,9 @@ class _SellerMovementsTabState extends ConsumerState<SellerMovementsTab> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

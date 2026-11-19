@@ -1,5 +1,5 @@
 // lib/features/auth/reset_password_screen.dart
-// Màn đặt lại mật khẩu — mở từ link email "quên mật khẩu".
+// Màn đặt lại mật khẩu — mở từ link email "quên mật khẩu", phong cách Stitch.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,16 +111,101 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     return Theme(
       data: AppTokens.light(),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.bg,
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: _done ? _doneView() : _formView(),
+          child: Column(
+            children: [
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.navyPrimary,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Text(
+                        'D',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'DHHShop',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.onSurface,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        Text(
+                          'SMART ELECTRONICS',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurfaceVariant,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 20),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.line),
+                          boxShadow: AppTokens.cardShadows,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              height: 4,
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppColors.navyPrimary,
+                                    AppColors.flameBright,
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(28),
+                              child: _done ? _doneView() : _formView(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -131,8 +216,18 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     if (_checking) {
       return const Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(strokeWidth: 2),
+          padding: EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(strokeWidth: 2.5),
+              SizedBox(height: 12),
+              Text(
+                'Đang xác thực liên kết khôi phục...',
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -144,21 +239,47 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Đặt mật khẩu mới',
-            style: TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: AppColors.ink1,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _email == null
-                ? 'Chọn mật khẩu mới cho tài khoản của bạn.'
-                : 'Chọn mật khẩu mới cho $_email.',
-            style: const TextStyle(fontSize: 14, color: kAuthInkMuted),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.shield_outlined,
+                  color: AppColors.navyPrimary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Đặt mật khẩu mới',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _email == null
+                          ? 'Chọn mật khẩu mới cho tài khoản của bạn.'
+                          : 'Chọn mật khẩu mới cho $_email.',
+                      style:
+                          const TextStyle(fontSize: 13, color: kAuthInkMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 22),
           TextFormField(
@@ -171,7 +292,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             decoration: authInputDecoration(
               labelText: 'Mật khẩu mới',
               hint: 'Tối thiểu 8 ký tự',
-              prefixIcon: const Icon(Icons.lock_outline, size: 20),
+              prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
               suffixIcon: authPasswordToggle(
                 obscure: _obscure,
                 iconSize: 19,
@@ -184,7 +305,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 14),
           TextFormField(
             controller: _confirm,
             obscureText: _obscure,
@@ -194,34 +315,41 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             inputFormatters: [LengthLimitingTextInputFormatter(72)],
             decoration: authInputDecoration(
               labelText: 'Xác nhận mật khẩu',
-              prefixIcon: const Icon(Icons.lock_reset, size: 20),
+              prefixIcon: const Icon(Icons.lock_reset_rounded, size: 20),
             ),
             validator: (value) => value != _password.text
                 ? 'Hai mật khẩu không khớp.'
                 : null,
           ),
           if (_problem != null) ...[
-            const SizedBox(height: 13),
+            const SizedBox(height: 14),
             AuthErrorBox(
               message: _problem!,
               showIcon: false,
               fontSize: 12.5,
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           AuthPrimaryButton(
             label: 'Lưu mật khẩu mới',
+            icon: Icons.check_circle_outline_rounded,
             isLoading: _saving,
             minHeight: 48,
-            borderRadius: 11,
+            borderRadius: 12,
             fontSize: 15.5,
             onPressed: _submit,
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           if (ref.watch(authStateProvider).value == null)
             TextButton(
               onPressed: _saving ? null : _leaveResetScreen,
-              child: const Text('← Quay lại đăng nhập'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.navyPrimary,
+              ),
+              child: const Text(
+                '← Quay lại đăng nhập',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
         ],
       ),
@@ -229,7 +357,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Widget _statusColumn({
-    required String emoji,
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
     required String title,
     required double titleSize,
     required String body,
@@ -241,41 +371,62 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(emoji, textAlign: TextAlign.center, style: const TextStyle(fontSize: 39)),
-          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: iconBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconColor, size: 30),
+            ),
+          ),
+          const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: titleSize,
               fontWeight: FontWeight.w800,
-              color: AppColors.ink1,
+              color: AppColors.onSurface,
             ),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           Text(
             body,
             textAlign: TextAlign.center,
             style: const TextStyle(
-                fontSize: 14, height: 1.6, color: kAuthInkMuted),
+              fontSize: 13.5,
+              height: 1.6,
+              color: kAuthInkMuted,
+            ),
           ),
           const SizedBox(height: 22),
           AuthPrimaryButton(
             label: buttonLabel,
             minHeight: 48,
-            borderRadius: 11,
-            fontSize: 15.5,
+            borderRadius: 12,
+            fontSize: 15,
             onPressed: onPressed,
           ),
           if (secondaryLabel != null) ...[
-            const SizedBox(height: 11),
-            TextButton(onPressed: onPressed, child: Text(secondaryLabel)),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.navyPrimary,
+              ),
+              child: Text(secondaryLabel),
+            ),
           ],
         ],
       );
 
   Widget _problemView() => _statusColumn(
-        emoji: '⚠️',
+        icon: Icons.warning_amber_rounded,
+        iconColor: AppColors.crimson,
+        iconBg: AppColors.crimsonBg,
         title: 'Không dùng được link này',
         titleSize: 20,
         body: _deadLink!,
@@ -285,7 +436,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       );
 
   Widget _doneView() => _statusColumn(
-        emoji: '✅',
+        icon: Icons.check_circle_rounded,
+        iconColor: AppColors.emerald,
+        iconBg: AppColors.emeraldBg,
         title: 'Đổi mật khẩu xong',
         titleSize: 22,
         body: _email == null

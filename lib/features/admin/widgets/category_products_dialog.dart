@@ -68,12 +68,12 @@ class AdminCategoryThumb extends StatelessWidget {
       image: rawImage ?? '',
       width: size,
       height: size,
-      borderRadius: BorderRadius.circular(8),
-      backgroundColor: const Color(0xFFF8FAFC),
+      borderRadius: BorderRadius.circular(10),
+      backgroundColor: AppColors.surfaceLow,
       borderColor: AppColors.line,
       fallbackIcon: fallbackIcon,
       fallbackIconSize: size * 0.52,
-      fallbackIconColor: const Color(0xFF475569),
+      fallbackIconColor: AppColors.navyPrimary,
       fallback: useEmoji
           ? Center(
               child: Text(customEmoji, style: TextStyle(fontSize: size * 0.52)),
@@ -152,7 +152,7 @@ class _CategoryProductsManagerDialogState
     AppFeedback.showSnackBar(
       context,
       'Đã sao chép $label: $text',
-      backgroundColor: AppColors.ink2,
+      backgroundColor: AppColors.inverseSurface,
       duration: const Duration(seconds: 2),
     );
   }
@@ -199,7 +199,7 @@ class _CategoryProductsManagerDialogState
       downloaded
           ? 'Đã xuất Excel CSV ${items.length} sản phẩm trong "${widget.category.name}".'
           : 'Đã sao chép bảng CSV vào bộ nhớ tạm.',
-      backgroundColor: AppColors.ok,
+      backgroundColor: AppColors.emerald,
     );
   }
 
@@ -217,7 +217,7 @@ class _CategoryProductsManagerDialogState
           next
               ? 'Đã mở bán lại "${item.productName}"'
               : 'Đã tạm ẩn "${item.productName}"',
-          backgroundColor: next ? AppColors.ok : const Color(0xFF475569),
+          backgroundColor: next ? AppColors.emerald : AppColors.inverseSurface,
         );
       }
     } catch (e) {
@@ -242,7 +242,8 @@ class _CategoryProductsManagerDialogState
         AppFeedback.showSnackBar(
           context,
           'Đã ${isAvailable ? "mở bán" : "tạm ẩn"} $count sản phẩm.',
-          backgroundColor: isAvailable ? AppColors.ok : const Color(0xFF475569),
+          backgroundColor:
+              isAvailable ? AppColors.emerald : AppColors.inverseSurface,
         );
       }
     } catch (e) {
@@ -252,34 +253,41 @@ class _CategoryProductsManagerDialogState
     }
   }
 
-  Future<void> _openQuickPriceDialog(SellerStockItem item) async {
-    final priceCtrl = TextEditingController(text: formatThousands(item.price));
+  Future<void> _openBatchPriceDialog(List<SellerStockItem> catProducts) async {
+    final targets =
+        catProducts.where((p) => _selectedIds.contains(p.productId)).toList();
+    if (targets.isEmpty) return;
+    final priceCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
         insetPadding: adminDialogInsetPadding(ctx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: adminDialogTitle(
-          Icons.sell_outlined,
-          AppColors.brand600,
-          'Thay đổi giá nhanh',
+          Icons.price_change_outlined,
+          AppColors.flame,
+          'Cập nhật giá hàng loạt (${targets.length} SP)',
         ),
         content: adminDialogBody(
-          maxWidth: 420,
+          maxWidth: 440,
           child: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.productName,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 4),
-                Text('Giá hiện tại: ${formatPrice(item.price)}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.ink3)),
+                Text(
+                  'Áp dụng đồng giá niêm yết mới cho ${targets.length} sản phẩm đang chọn trong "${widget.category.name}".',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: priceCtrl,
@@ -287,10 +295,10 @@ class _CategoryProductsManagerDialogState
                   inputFormatters: const [
                     ThousandsSeparatorInputFormatter(allowNegative: false),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Đơn giá niêm yết mới (VNĐ) *',
+                  decoration: adminInputDecoration(
+                    label: 'Đơn giá niêm yết mới (VNĐ) *',
+                    hint: 'VD: 19.990.000',
                     suffixText: '₫',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   validator: (v) {
@@ -304,10 +312,9 @@ class _CategoryProductsManagerDialogState
                 const SizedBox(height: 12),
                 TextField(
                   controller: reasonCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Lý do thay đổi giá (ghi Audit Log)',
-                    hintText: 'VD: Điều chỉnh giá khuyến mãi cuối tuần...',
-                    border: OutlineInputBorder(),
+                  decoration: adminInputDecoration(
+                    label: 'Lý do điều chỉnh hàng loạt (Audit Log)',
+                    hint: 'VD: Chiến dịch đồng giá Flash Sale...',
                     isDense: true,
                   ),
                 ),
@@ -316,15 +323,146 @@ class _CategoryProductsManagerDialogState
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Huỷ'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.brand600,
-              foregroundColor: Colors.white,
-            ),
+            style: adminPrimaryButtonStyle(backgroundColor: AppColors.flame),
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
-              final newPrice = num.parse(priceCtrl.text.replaceAll('.', '').trim());
+              final newPrice =
+                  num.parse(priceCtrl.text.replaceAll('.', '').trim());
+              final reason = reasonCtrl.text;
+              Navigator.pop(ctx);
+              setState(() => _isBusy = true);
+              try {
+                final (uid, email) =
+                    await AdminRepository.readAdminActorFromRef(ref);
+                final repo = ref.read(adminRepositoryProvider);
+                for (final item in targets) {
+                  await repo.quickUpdateProductPrice(
+                    productId: item.productId,
+                    productName: item.productName,
+                    oldPrice: item.price,
+                    newPrice: newPrice,
+                    adminUid: uid,
+                    adminEmail: email,
+                    reason: reason,
+                  );
+                }
+                ref.read(catalogRepositoryProvider).invalidateProductCache();
+                if (mounted) {
+                  setState(() => _selectedIds.clear());
+                  AppFeedback.showSnackBar(
+                    context,
+                    'Đã cập nhật đồng giá ${formatPrice(newPrice)} cho ${targets.length} SP.',
+                    backgroundColor: AppColors.emerald,
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  AppFeedback.showSnackBar(context, 'Lỗi: $e', isError: true);
+                }
+              } finally {
+                if (mounted) setState(() => _isBusy = false);
+              }
+            },
+            child: const Text('Áp dụng giá mới'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      priceCtrl.dispose();
+      reasonCtrl.dispose();
+    });
+  }
+
+  Future<void> _openQuickPriceDialog(SellerStockItem item) async {
+    final priceCtrl = TextEditingController(text: formatThousands(item.price));
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: adminDialogInsetPadding(ctx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: adminDialogTitle(
+          Icons.sell_outlined,
+          AppColors.navyPrimary,
+          'Thay đổi giá nhanh',
+        ),
+        content: adminDialogBody(
+          maxWidth: 420,
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.productName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Giá hiện tại: ${formatPrice(item.price)}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: const [
+                    ThousandsSeparatorInputFormatter(allowNegative: false),
+                  ],
+                  decoration: adminInputDecoration(
+                    label: 'Đơn giá niêm yết mới (VNĐ) *',
+                    suffixText: '₫',
+                    isDense: true,
+                  ),
+                  validator: (v) {
+                    final parsed =
+                        num.tryParse((v ?? '').replaceAll('.', '').trim());
+                    return (parsed == null || parsed < 0)
+                        ? 'Vui lòng nhập giá hợp lệ (>= 0)'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  decoration: adminInputDecoration(
+                    label: 'Lý do thay đổi giá (ghi Audit Log)',
+                    hint: 'VD: Điều chỉnh giá khuyến mãi cuối tuần...',
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Huỷ'),
+          ),
+          ElevatedButton(
+            style: adminPrimaryButtonStyle(),
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final newPrice =
+                  num.parse(priceCtrl.text.replaceAll('.', '').trim());
               final reason = reasonCtrl.text;
               Navigator.pop(ctx);
               await runAdminActorAction<void>(
@@ -368,7 +506,7 @@ class _CategoryProductsManagerDialogState
       AppFeedback.showSnackBar(
         context,
         'Chưa có danh mục khác để chuyển sang.',
-        backgroundColor: AppColors.ink2,
+        backgroundColor: AppColors.inverseSurface,
       );
       return;
     }
@@ -379,11 +517,13 @@ class _CategoryProductsManagerDialogState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (_, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.card,
+          surfaceTintColor: Colors.transparent,
           insetPadding: adminDialogInsetPadding(ctx),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: adminDialogTitle(
             Icons.drive_file_move_outlined,
-            AppColors.brand600,
+            AppColors.navyPrimary,
             'Chuyển danh mục sản phẩm',
           ),
           content: adminDialogBody(
@@ -396,15 +536,17 @@ class _CategoryProductsManagerDialogState
                   singleProductName != null
                       ? 'Chuyển "$singleProductName" sang danh mục khác:'
                       : 'Chuyển ${productIds.length} sản phẩm đã chọn sang danh mục khác:',
-                  style: const TextStyle(fontSize: 13.5, color: AppColors.ink2),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   value: targetId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Danh mục đích *',
-                    border: OutlineInputBorder(),
+                  decoration: adminInputDecoration(
+                    label: 'Danh mục đích *',
                     isDense: true,
                   ),
                   items: targets
@@ -417,9 +559,8 @@ class _CategoryProductsManagerDialogState
                 const SizedBox(height: 12),
                 TextField(
                   controller: reasonCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Lý do chuyển danh mục (ghi Audit Log)',
-                    border: OutlineInputBorder(),
+                  decoration: adminInputDecoration(
+                    label: 'Lý do chuyển danh mục (ghi Audit Log)',
                     isDense: true,
                   ),
                 ),
@@ -427,12 +568,12 @@ class _CategoryProductsManagerDialogState
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Huỷ')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Huỷ'),
+            ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brand600,
-                foregroundColor: Colors.white,
-              ),
+              style: adminPrimaryButtonStyle(),
               onPressed: () async {
                 final targetName =
                     targets.firstWhere((c) => c.id == targetId).name;
@@ -458,7 +599,7 @@ class _CategoryProductsManagerDialogState
                     AppFeedback.showSnackBar(
                       context,
                       'Đã chuyển $moved SP sang "$targetName".',
-                      backgroundColor: AppColors.ok,
+                      backgroundColor: AppColors.emerald,
                     );
                   }
                 } catch (e) {
@@ -482,11 +623,13 @@ class _CategoryProductsManagerDialogState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
         insetPadding: adminDialogInsetPadding(ctx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: adminDialogTitle(
           Icons.warning_amber_rounded,
-          AppColors.err,
+          AppColors.crimson,
           'Xoá vĩnh viễn sản phẩm',
           fontSize: 18,
         ),
@@ -498,21 +641,21 @@ class _CategoryProductsManagerDialogState
             children: [
               Text(
                 'Bạn có chắc muốn xoá "${item.productName}" (SKU: ${item.sku.isNotEmpty ? item.sku : item.productId})?',
-                style: const TextStyle(fontSize: 14),
+                style: const TextStyle(fontSize: 14, color: AppColors.onSurface),
               ),
               if (hasReserved) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.errLight,
+                    color: AppColors.crimsonBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '⛔ Sản phẩm đang có ${item.stockReserved} mặt hàng giữ chỗ trong đơn chưa hoàn tất. Không thể xoá — hãy dùng "Tạm ẩn".',
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.errDark,
+                      color: AppColors.onCrimsonBg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -522,12 +665,12 @@ class _CategoryProductsManagerDialogState
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.err,
-              foregroundColor: Colors.white,
-            ),
+            style: adminPrimaryButtonStyle(backgroundColor: AppColors.crimson),
             onPressed: hasReserved ? null : () => Navigator.pop(ctx, true),
             child: const Text('Xoá vĩnh viễn'),
           ),
@@ -540,7 +683,7 @@ class _CategoryProductsManagerDialogState
       context: context,
       errorPrefix: 'Lỗi xoá sản phẩm',
       successMessage: 'Đã xoá sản phẩm "${item.productName}".',
-      successColor: AppColors.err,
+      successColor: AppColors.crimson,
       action: (uid, email) async {
         await ref.read(sellerRepositoryProvider).deleteProduct(
               item: item,
@@ -608,7 +751,8 @@ class _CategoryProductsManagerDialogState
     return Dialog(
       insetPadding: EdgeInsets.all(isMobile ? 8 : 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
+      surfaceTintColor: Colors.transparent,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1220, maxHeight: 840),
         child: allProductsAsync.when(
@@ -674,13 +818,13 @@ class _CategoryProductsManagerDialogState
                       _buildFilterBar(isMobile),
                       if (_selectedIds.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        _buildBulkBar(allCategories),
+                        _buildBulkBar(allCategories, catProducts),
                       ],
                       const SizedBox(height: 12),
                       Container(
-                        decoration: adminCardDecoration(radius: 12),
+                        decoration: adminCardDecoration(radius: 14),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -765,15 +909,16 @@ class _CategoryProductsManagerDialogState
                       style: TextStyle(
                         fontSize: isMobile ? 16.5 : 19,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.ink1,
+                        color: AppColors.onSurface,
                       ),
                     ),
                     adminPillBadge(
                       '$totalCount SP ($availableCount đang bán • $hiddenCount ẩn • $outOfStockCount hết hàng)',
-                      fg: AppColors.brand600,
-                      bg: AppColors.brand50,
-                      borderColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      fg: AppColors.navyPrimary,
+                      bg: AppColors.surfaceLow,
+                      borderColor: AppColors.primaryFixed,
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     ),
                   ],
                 ),
@@ -785,13 +930,21 @@ class _CategoryProductsManagerDialogState
                     OutlinedButton.icon(
                       onPressed: onExport,
                       icon: const Icon(Icons.file_download_outlined, size: 17),
-                      label: const Text('Xuất Excel CSV',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF0369A1),
-                        side: const BorderSide(color: Color(0xFFBAE6FD)),
-                        backgroundColor: const Color(0xFFF0F9FF),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      label: const Text(
+                        'Xuất Excel CSV',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: adminOutlinedButtonStyle(
+                        foregroundColor: AppColors.navyPrimary,
+                        backgroundColor: AppColors.surfaceLow,
+                        borderColor: AppColors.primaryFixed,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -805,10 +958,18 @@ class _CategoryProductsManagerDialogState
                         } catch (_) {}
                       },
                       icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                      label: const Text('Mở ở Quản lý SP',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      label: const Text(
+                        'Mở ở Quản lý SP',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: adminOutlinedButtonStyle(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                     ElevatedButton.icon(
@@ -820,12 +981,18 @@ class _CategoryProductsManagerDialogState
                         ),
                       ),
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                      label: const Text('Thêm sản phẩm',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand600,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      label: const Text(
+                        'Thêm sản phẩm',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: adminPrimaryButtonStyle(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
                       ),
                     ),
                   ],
@@ -845,12 +1012,12 @@ class _CategoryProductsManagerDialogState
 
   Widget _buildFilterBar(bool isMobile) {
     final filterDec = adminInputDecoration(
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: AppColors.surfaceLow,
       isDense: true,
     );
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: adminCardDecoration(radius: 12),
+      decoration: adminCardDecoration(radius: 14),
       child: Wrap(
         spacing: 10,
         runSpacing: 10,
@@ -864,8 +1031,12 @@ class _CategoryProductsManagerDialogState
               onChanged: (_) => setState(() {}),
               decoration: filterDec.copyWith(
                 hintText: 'Tên sản phẩm, mã SKU, ID...',
-                hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.ink4),
-                prefixIcon: const Icon(Icons.search, size: 19, color: AppColors.ink4),
+                hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.outline),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 19,
+                  color: AppColors.onSurfaceVariant,
+                ),
                 suffixIcon: _pendingSearchCtrl.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 16),
@@ -916,22 +1087,26 @@ class _CategoryProductsManagerDialogState
             spacing: 8,
             children: [
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brand600,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                style: adminPrimaryButtonStyle(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
                 ),
                 onPressed: _applyFilters,
                 icon: const Icon(Icons.filter_alt_outlined, size: 17),
-                label: const Text('Áp dụng',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                label: const Text(
+                  'Áp dụng',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
               ),
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink3,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                style: adminOutlinedButtonStyle(
+                  foregroundColor: AppColors.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
                 ),
                 onPressed: _resetFilters,
                 icon: const Icon(Icons.refresh, size: 17),
@@ -944,43 +1119,73 @@ class _CategoryProductsManagerDialogState
     );
   }
 
-  Widget _buildBulkBar(List<Category> allCategories) {
+  Widget _buildBulkBar(
+    List<Category> allCategories,
+    List<SellerStockItem> catProducts,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: adminCardDecoration(
-        color: AppColors.brand50,
-        borderColor: AppColors.brand200,
-        radius: 10,
+        color: AppColors.surfaceLow,
+        borderColor: AppColors.primaryFixed,
+        radius: 12,
+        shadow: false,
       ),
       child: Wrap(
         spacing: 10,
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-            'Đã chọn ${_selectedIds.length} sản phẩm',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.brand600,
-              fontSize: 13,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: AppColors.navyPrimary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Đã chọn ${_selectedIds.length} sản phẩm',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyPrimary,
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
           ElevatedButton.icon(
             onPressed: _isBusy ? null : () => _bulkToggleAvailability(true),
             icon: const Icon(Icons.visibility_outlined, size: 16),
             label: const Text('Mở bán', style: TextStyle(fontSize: 12.5)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ok,
-              foregroundColor: Colors.white,
+            style: adminPrimaryButtonStyle(
+              backgroundColor: AppColors.emerald,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
           ElevatedButton.icon(
             onPressed: _isBusy ? null : () => _bulkToggleAvailability(false),
             icon: const Icon(Icons.visibility_off_outlined, size: 16),
             label: const Text('Tạm ẩn', style: TextStyle(fontSize: 12.5)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF475569),
-              foregroundColor: Colors.white,
+            style: adminPrimaryButtonStyle(
+              backgroundColor: AppColors.inverseSurface,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: _isBusy ? null : () => _openBatchPriceDialog(catProducts),
+            icon: const Icon(Icons.price_change_outlined, size: 16),
+            label: const Text('Đổi giá hàng loạt',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            style: adminOutlinedButtonStyle(
+              foregroundColor: AppColors.flame,
+              backgroundColor: Colors.white,
+              borderColor: AppColors.flameSoft,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
           ),
           OutlinedButton.icon(
@@ -992,6 +1197,11 @@ class _CategoryProductsManagerDialogState
                     ),
             icon: const Icon(Icons.drive_file_move_outlined, size: 16),
             label: const Text('Chuyển danh mục', style: TextStyle(fontSize: 12.5)),
+            style: adminOutlinedButtonStyle(
+              foregroundColor: AppColors.navyPrimary,
+              backgroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
           ),
           TextButton(
             onPressed: () => setState(() => _selectedIds.clear()),
@@ -1039,10 +1249,11 @@ class _CategoryProductsManagerDialogState
       ),
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: adminCardDecoration(
-          color: const Color(0xFFF8FAFC),
+          color: AppColors.surfaceLow,
           radius: 6,
+          shadow: false,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1054,12 +1265,13 @@ class _CategoryProductsManagerDialogState
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
                 ),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.copy_rounded, size: 12, color: AppColors.ink4),
+            const Icon(Icons.copy_rounded, size: 12, color: AppColors.outline),
           ],
         ),
       ),
@@ -1084,9 +1296,9 @@ class _CategoryProductsManagerDialogState
                       ? '${formatPrice(range.minPrice)} - ${formatPrice(range.maxPrice)}'
                       : formatPrice(item.price),
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: AppColors.ink1,
+                    color: AppColors.flame,
                   ),
                 ),
                 if (hasRange)
@@ -1094,7 +1306,7 @@ class _CategoryProductsManagerDialogState
                     '${item.options.length} nhóm phân loại',
                     style: const TextStyle(
                       fontSize: 10.5,
-                      color: Color(0xFF2563EB),
+                      color: AppColors.navyPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1104,7 +1316,11 @@ class _CategoryProductsManagerDialogState
           const SizedBox(width: 6),
           const Tooltip(
             message: 'Bấm để thay đổi giá nhanh',
-            child: Icon(Icons.edit_outlined, size: 14, color: AppColors.brand600),
+            child: Icon(
+              Icons.edit_outlined,
+              size: 14,
+              color: AppColors.navyPrimary,
+            ),
           ),
         ],
       ),
@@ -1113,11 +1329,11 @@ class _CategoryProductsManagerDialogState
 
   Widget _buildStockInfo(SellerStockItem item) {
     final stockFg = item.isOutOfStock
-        ? AppColors.errDark
-        : (item.isLowStock ? const Color(0xFFB45309) : AppColors.okDark);
+        ? AppColors.crimson
+        : (item.isLowStock ? AppColors.amberWarn : AppColors.emerald);
     final stockBg = item.isOutOfStock
-        ? AppColors.errLight
-        : (item.isLowStock ? AppColors.warnLight : AppColors.okLight);
+        ? AppColors.crimsonBg
+        : (item.isLowStock ? AppColors.amberBg : AppColors.emeraldBg);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 5,
@@ -1132,7 +1348,7 @@ class _CategoryProductsManagerDialogState
           child: Text(
             '${item.stockAvailable}',
             style: TextStyle(
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
               fontSize: 12.5,
               color: stockFg,
             ),
@@ -1140,7 +1356,7 @@ class _CategoryProductsManagerDialogState
         ),
         Text(
           '(Kho: ${item.stockOnHand} | Đặt: ${item.stockReserved})',
-          style: const TextStyle(fontSize: 11, color: AppColors.ink4),
+          style: const TextStyle(fontSize: 11, color: AppColors.outline),
         ),
       ],
     );
@@ -1148,26 +1364,29 @@ class _CategoryProductsManagerDialogState
 
   Widget _buildSoldBadge(int soldCount) => adminPillBadge(
         '$soldCount sp',
-        fg: soldCount > 0 ? AppColors.okDark : AppColors.ink3,
-        bg: soldCount > 0 ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
-        borderColor: soldCount > 0 ? const Color(0xFFBBF7D0) : AppColors.line,
+        fg: soldCount > 0 ? AppColors.emerald : AppColors.outline,
+        bg: soldCount > 0 ? AppColors.emeraldBg : AppColors.surfaceLow,
+        borderColor: soldCount > 0
+            ? AppColors.emerald.withValues(alpha: 0.25)
+            : AppColors.line,
         radius: 6,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       );
 
   Widget _buildAvailabilityPill(SellerStockItem item) => InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
         onTap: () => _toggleAvailability(item),
         child: adminPillBadge(
           item.isAvailable ? 'Đang bán' : 'Tạm ẩn',
           icon: item.isAvailable
               ? Icons.check_circle_outline_rounded
               : Icons.visibility_off_outlined,
-          fg: item.isAvailable ? const Color(0xFF166534) : AppColors.ink3,
-          bg: item.isAvailable ? AppColors.okLight : AppColors.bg,
-          borderColor:
-              item.isAvailable ? const Color(0xFFBBF7D0) : AppColors.line2,
-          radius: 6,
+          fg: item.isAvailable ? AppColors.emerald : AppColors.onSurfaceVariant,
+          bg: item.isAvailable ? AppColors.emeraldBg : AppColors.surfaceLow,
+          borderColor: item.isAvailable
+              ? AppColors.emerald.withValues(alpha: 0.25)
+              : AppColors.line,
+          radius: 999,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         ),
       );
@@ -1182,7 +1401,7 @@ class _CategoryProductsManagerDialogState
         (
           'Xem chi tiết sản phẩm',
           Icons.visibility_outlined,
-          const Color(0xFF0284C7),
+          AppColors.navyPrimary,
           () => showDialog<void>(
                 context: context,
                 builder: (_) => SellerProductDetailDialog(
@@ -1194,7 +1413,7 @@ class _CategoryProductsManagerDialogState
         (
           'Sửa đầy đủ thông tin, giá, ảnh, biến thể',
           Icons.edit_outlined,
-          const Color(0xFF2563EB),
+          AppColors.tertiaryContainer,
           () => showDialog<void>(
                 context: context,
                 barrierDismissible: false,
@@ -1204,13 +1423,13 @@ class _CategoryProductsManagerDialogState
         (
           'Điều chỉnh kho nhanh (+/-)',
           Icons.add_shopping_cart_rounded,
-          AppColors.ok,
+          AppColors.emerald,
           () => showSellerQuickStockDialog(context, ref, item),
         ),
         (
           'Chuyển sang danh mục khác',
           Icons.drive_file_move_outlined,
-          const Color(0xFFD97706),
+          AppColors.amberWarn,
           () => _openMoveCategoryDialog(
                 productIds: [item.productId],
                 allCategories: allCategories,
@@ -1220,7 +1439,7 @@ class _CategoryProductsManagerDialogState
         (
           'Xoá sản phẩm',
           Icons.delete_outline_rounded,
-          AppColors.err,
+          AppColors.crimson,
           () => _confirmDeleteProduct(item),
         ),
       ])
@@ -1276,11 +1495,11 @@ class _CategoryProductsManagerDialogState
             },
             border: const TableBorder(
               horizontalInside: BorderSide(color: AppColors.line, width: 1),
-              verticalInside: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+              verticalInside: BorderSide(color: AppColors.surfaceLow, width: 1),
             ),
             children: [
               TableRow(
-                decoration: const BoxDecoration(color: Color(0xFFF1F5F9)),
+                decoration: const BoxDecoration(color: AppColors.canvas),
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -1288,6 +1507,7 @@ class _CategoryProductsManagerDialogState
                       value: isAllPageSelected,
                       tristate: !isAllPageSelected &&
                           paged.any((p) => _selectedIds.contains(p.productId)),
+                      activeColor: AppColors.navyPrimary,
                       onChanged: (checked) => _togglePageSelection(paged, checked),
                     ),
                   ),
@@ -1300,9 +1520,9 @@ class _CategoryProductsManagerDialogState
                       child: Text(
                         headerLabels[i],
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
-                          color: AppColors.ink2,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          color: AppColors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -1335,7 +1555,7 @@ class _CategoryProductsManagerDialogState
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: const BoxDecoration(
-            color: Color(0xFFF1F5F9),
+            color: AppColors.surfaceLow,
             border: Border(bottom: BorderSide(color: AppColors.line)),
           ),
           child: Row(
@@ -1344,6 +1564,7 @@ class _CategoryProductsManagerDialogState
                 value: isAllPageSelected,
                 tristate: !isAllPageSelected &&
                     paged.any((p) => _selectedIds.contains(p.productId)),
+                activeColor: AppColors.navyPrimary,
                 onChanged: (checked) => _togglePageSelection(paged, checked),
               ),
               const Expanded(
@@ -1352,7 +1573,7 @@ class _CategoryProductsManagerDialogState
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
-                    color: AppColors.ink2,
+                    color: AppColors.onSurface,
                   ),
                 ),
               ),
@@ -1362,7 +1583,7 @@ class _CategoryProductsManagerDialogState
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
-                    color: AppColors.brand600,
+                    color: AppColors.navyPrimary,
                   ),
                 ),
             ],
@@ -1389,7 +1610,7 @@ class _CategoryProductsManagerDialogState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFF0FDF4) : Colors.transparent,
+        color: isSelected ? AppColors.surfaceLow : Colors.transparent,
         border: isLast
             ? null
             : const Border(bottom: BorderSide(color: AppColors.line)),
@@ -1403,6 +1624,7 @@ class _CategoryProductsManagerDialogState
               Checkbox(
                 visualDensity: VisualDensity.compact,
                 value: isSelected,
+                activeColor: AppColors.navyPrimary,
                 onChanged: (c) => _toggleItemSelection(item.productId, c),
               ),
               AdminCategoryThumb(
@@ -1430,7 +1652,7 @@ class _CategoryProductsManagerDialogState
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1461,7 +1683,7 @@ class _CategoryProductsManagerDialogState
             ],
           ),
           const SizedBox(height: 6),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, color: AppColors.surfaceContainer),
           const SizedBox(height: 2),
           Wrap(
             spacing: 2,
@@ -1488,13 +1710,14 @@ class _CategoryProductsManagerDialogState
 
     return TableRow(
       decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFF0FDF4) : Colors.transparent,
+        color: isSelected ? AppColors.surfaceLow : Colors.transparent,
       ),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Checkbox(
             value: isSelected,
+            activeColor: AppColors.navyPrimary,
             onChanged: (checked) => _toggleItemSelection(item.productId, checked),
           ),
         ),
@@ -1524,9 +1747,9 @@ class _CategoryProductsManagerDialogState
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1535,7 +1758,7 @@ class _CategoryProductsManagerDialogState
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: AppColors.ink4,
+                          color: AppColors.outline,
                           fontFamily: 'monospace',
                         ),
                       ),

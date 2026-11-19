@@ -21,3 +21,6 @@
   ```yaml
   environment: env
   ```
+
+## Kiểm thử & chạy Flutter
+- Được phép chạy các lệnh `flutter analyze`, `flutter test`, và `flutter build` khi cần thiết để kiểm tra cú pháp, xác thực logic và đảm bảo chất lượng mã nguồn trước khi bàn giao.

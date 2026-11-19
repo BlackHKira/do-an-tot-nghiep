@@ -273,7 +273,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
         ref.watch(filteredSellerProductsProvider).value ?? const <SellerStockItem>[];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: productsAsync.when(
         loading: () => const AppLoadingState(message: 'Đang tải danh sách sản phẩm...'),
         error: (err, _) => AppErrorState(message: 'Lỗi tải sản phẩm: $err'),
@@ -338,8 +338,9 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                           Container(
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.line),
+                              boxShadow: AppTokens.cardShadows,
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Column(
@@ -360,9 +361,9 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                                   rows: [
                                     TableRow(
                                       decoration: const BoxDecoration(
-                                        color: Color(0xFFF8FAFC),
+                                        color: AppColors.surfaceLow,
                                         border: Border(
-                                          bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                                          bottom: BorderSide(color: AppColors.line),
                                         ),
                                       ),
                                       children: [
@@ -411,8 +412,15 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     Map<String, String> catNames,
     Map<String, int> salesMap,
   ) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
       child: Wrap(
         spacing: 12,
         runSpacing: 12,
@@ -422,18 +430,32 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'KÊNH NGƯỜI BÁN  ›  SẢN PHẨM & SKU',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyPrimary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Quản lý Sản phẩm',
                 style: TextStyle(
-                  fontSize: isMobile ? 22 : 26,
+                  fontSize: isMobile ? 21 : 25,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.onSurface,
+                  letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 '${filtered.length} sản phẩm đang hiển thị',
-                style: const TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -446,11 +468,26 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                   context: context,
                   builder: (_) => const CategoryManagerDialog(),
                 ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.surfaceLow,
+                  foregroundColor: AppColors.navyPrimary,
+                  side: const BorderSide(color: AppColors.line),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.category_outlined, size: 17),
                 label: const Text('Danh mục'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _exportProductsCsv(filtered, catNames, salesMap),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.onSurface,
+                  side: const BorderSide(color: AppColors.line2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.download_rounded, size: 17),
                 label: const Text('Xuất Excel'),
               ),
@@ -459,6 +496,13 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                   context: context,
                   barrierDismissible: false,
                   builder: (_) => const ImportProductsDialog(),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.onSurface,
+                  side: const BorderSide(color: AppColors.line2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 icon: const Icon(Icons.upload_file_rounded, size: 17),
                 label: const Text('Nhập Excel'),
@@ -470,10 +514,17 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                   builder: (_) => const SellerProductFormDialog(),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Thêm sản phẩm'),
+                label: const Text(
+                  'Thêm sản phẩm',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brand600,
+                  backgroundColor: AppColors.navyPrimary,
                   foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ],
@@ -498,11 +549,12 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     ];
 
     return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      padding: EdgeInsets.all(isMobile ? 14 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -526,10 +578,19 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                 child: DropdownButtonFormField<String?>(
                   value: categories.any((c) => c.id == selectedCat) ? selectedCat : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    filled: true,
+                    fillColor: AppColors.surfaceLow,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.line),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
                   hint: const Text('Tất cả danh mục', style: TextStyle(fontSize: 13)),
                   items: [
@@ -569,13 +630,13 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 12 : 14,
-        vertical: 10,
+        horizontal: isMobile ? 12 : 16,
+        vertical: 12,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.navyPrimary.withValues(alpha: 0.25)),
       ),
       child: Wrap(
         spacing: 8,
@@ -585,31 +646,52 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           Text(
             'Đã chọn ${_selectedIds.length} sản phẩm:',
             style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.brand600,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navyPrimary,
             ),
           ),
           OutlinedButton.icon(
             onPressed:
                 _isPerformingBulkAction ? null : () => _performBulkAvailability(true),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.emerald,
+              side: const BorderSide(color: AppColors.line),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             icon: const Icon(Icons.visibility, size: 16),
             label: const Text('Mở bán hàng loạt', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
           OutlinedButton.icon(
             onPressed:
                 _isPerformingBulkAction ? null : () => _performBulkAvailability(false),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.onSurface,
+              side: const BorderSide(color: AppColors.line),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
             icon: const Icon(Icons.visibility_off, size: 16),
             label: const Text('Tạm ẩn hàng loạt', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
           OutlinedButton.icon(
             onPressed:
                 _isPerformingBulkAction ? null : () => _performBulkDelete(allItems),
-            icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
-            label: const Text('Xoá hàng loạt', style: TextStyle(fontSize: 12.5, color: Colors.red)),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.crimsonBg,
+              foregroundColor: AppColors.crimson,
+              side: BorderSide(color: AppColors.crimson.withValues(alpha: 0.3)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: const Text('Xoá hàng loạt', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
           ),
           TextButton(
             onPressed: () => setState(() => _selectedIds.clear()),
-            child: const Text('Bỏ chọn tất cả'),
+            child: const Text(
+              'Bỏ chọn tất cả',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -646,8 +728,8 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
   }
 
   Color _stockStateColor(SellerStockItem item) => item.isOutOfStock
-      ? const Color(0xFFDC2626)
-      : (item.isLowStock ? const Color(0xFFD97706) : const Color(0xFF059669));
+      ? AppColors.crimson
+      : (item.isLowStock ? AppColors.amberWarn : AppColors.emerald);
 
   Widget _buildSkuTap(SellerStockItem item, {bool showPrefix = false}) {
     final displaySku = item.sku.isNotEmpty ? item.sku : '—';
@@ -690,11 +772,11 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
         child: SellerStatusPill(
           label: item.isAvailable ? 'Đang bán' : 'Tạm ẩn',
           bgColor: item.isAvailable
-              ? const Color(0xFFD1FAE5)
-              : const Color(0xFFF1F5F9),
+              ? AppColors.emeraldBg
+              : AppColors.surfaceLow,
           fgColor: item.isAvailable
-              ? const Color(0xFF059669)
-              : const Color(0xFF64748B),
+              ? AppColors.emerald
+              : AppColors.onSurfaceVariant,
         ),
       ),
     );
@@ -721,7 +803,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           tooltip: 'Xem chi tiết sản phẩm',
           constraints: constraints,
           padding: btnPadding,
-          icon: Icon(Icons.visibility_outlined, size: iconSize, color: const Color(0xFF0284C7)),
+          icon: Icon(Icons.visibility_outlined, size: iconSize, color: AppColors.navyPrimary),
           onPressed: () => showDialog<void>(
             context: context,
             builder: (_) => SellerProductDetailDialog(
@@ -734,7 +816,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           tooltip: 'Sửa thông tin sản phẩm',
           constraints: constraints,
           padding: btnPadding,
-          icon: Icon(Icons.edit_outlined, size: iconSize, color: const Color(0xFF2563EB)),
+          icon: Icon(Icons.edit_outlined, size: iconSize, color: AppColors.brand600),
           onPressed: () => showDialog<void>(
             context: context,
             barrierDismissible: false,
@@ -745,14 +827,14 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           tooltip: 'Nhập/Điều chỉnh kho nhanh',
           constraints: constraints,
           padding: btnPadding,
-          icon: Icon(Icons.add_shopping_cart, size: iconSize, color: const Color(0xFF16A34A)),
+          icon: Icon(Icons.add_shopping_cart, size: iconSize, color: AppColors.emerald),
           onPressed: () => showSellerQuickStockDialog(context, ref, item),
         ),
         IconButton(
           tooltip: 'Xoá vĩnh viễn sản phẩm',
           constraints: constraints,
           padding: btnPadding,
-          icon: Icon(Icons.delete_outline_rounded, size: iconSize, color: const Color(0xFFDC2626)),
+          icon: Icon(Icons.delete_outline_rounded, size: iconSize, color: AppColors.crimson),
           onPressed: () => _deleteSingle(item),
         ),
       ],
@@ -868,14 +950,15 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
     final stockColor = _stockStateColor(item);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isSelected ? AppColors.brand600 : const Color(0xFFE2E8F0),
+          color: isSelected ? AppColors.navyPrimary : AppColors.line,
           width: isSelected ? 1.5 : 1,
         ),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -895,9 +978,9 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                 image: item.imageData,
                 width: 52,
                 height: 52,
-                borderRadius: BorderRadius.circular(8),
-                borderColor: const Color(0xFFE2E8F0),
-                backgroundColor: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+                borderColor: AppColors.line,
+                backgroundColor: AppColors.surfaceLow,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -958,7 +1041,7 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.flame,
                   ),
                 ),
               ),
@@ -971,8 +1054,8 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(8),
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Wrap(
               spacing: 14,
@@ -1100,9 +1183,9 @@ class _SellerProductsScreenState extends ConsumerState<SellerProductsScreen> {
           child: Text(
             _formatPriceRange(item, multiline: true),
             style: const TextStyle(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               fontSize: 13,
-              color: Color(0xFF0F172A),
+              color: AppColors.flame,
             ),
           ),
         ),

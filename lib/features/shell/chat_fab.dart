@@ -1,6 +1,6 @@
 // lib/features/shell/chat_fab.dart
-// Nút chatbot nổi — góc phải dưới mọi màn khách.
-// Desktop (>= 900px): bật/tắt khung chat nổi. Mobile: mở màn /chat.
+// Nút chatbot nổi — góc phải dưới mọi màn khách (Stitch Burnt-Orange #A73A00).
+// Desktop (>= 900px): stadium pill bật/tắt khung chat nổi. Mobile: FAB tròn mở /chat.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,19 +25,66 @@ class ChatFab extends ConsumerWidget {
             path == '/cart' ||
             path == '/checkout');
 
+    void handleTap() {
+      if (isWeb) {
+        ref.read(chatPanelOpenProvider.notifier).toggle();
+      } else {
+        context.push('/chat');
+      }
+    }
+
     return Padding(
       padding: EdgeInsets.only(bottom: hasBottomStickyBar ? 76 : 0),
-      child: FloatingActionButton(
-        backgroundColor: AppColors.brand600,
-        tooltip: isOpen ? 'Đóng trợ lý' : 'Trợ lý mua sắm',
-        onPressed: () => isWeb
-            ? ref.read(chatPanelOpenProvider.notifier).toggle()
-            : context.push('/chat'),
-        child: Icon(
-          isOpen ? Icons.close_rounded : Icons.smart_toy_outlined,
-          color: Colors.white,
-        ),
-      ),
+      child: isWeb
+          ? FloatingActionButton.extended(
+              backgroundColor: AppColors.flame,
+              foregroundColor: Colors.white,
+              elevation: 6,
+              shape: const StadiumBorder(),
+              tooltip: isOpen ? 'Đóng trợ lý' : 'Trợ lý mua sắm AI',
+              onPressed: handleTap,
+              icon: Icon(
+                isOpen ? Icons.close_rounded : Icons.smart_toy_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isOpen ? 'Đóng trợ lý' : 'Trợ lý mua sắm AI',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (!isOpen) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          : FloatingActionButton(
+              backgroundColor: AppColors.flame,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              shape: const CircleBorder(),
+              tooltip: isOpen ? 'Đóng trợ lý' : 'Trợ lý mua sắm AI',
+              onPressed: handleTap,
+              child: Icon(
+                isOpen ? Icons.close_rounded : Icons.smart_toy_rounded,
+                color: Colors.white,
+              ),
+            ),
     );
   }
 }

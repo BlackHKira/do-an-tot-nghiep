@@ -10,10 +10,11 @@ import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
 import '../../models/product_spec.dart';
-import '../../models/store_settings.dart';
 import '../../models/user_profile.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../core/firebase_providers.dart';
+export '../../core/settings_providers.dart' show storeSettingsProvider;
+
 
 /// Repository singleton — dùng chung provider Firebase đã có ở core.
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
@@ -105,13 +106,6 @@ final productSpecsProvider =
 final productStockProvider =
     StreamProvider.family<InventoryStock?, String>((ref, productId) {
   return ref.watch(catalogRepositoryProvider).stockStream(productId);
-});
-
-/// Cấu hình cửa hàng — doc cố định `settings/store`, đọc công khai.
-/// Dùng cho cột "Thông tin cửa hàng" ở footer (thay cho chuỗi hardcode).
-final storeSettingsProvider = StreamProvider<StoreSettings?>((ref) {
-  return ref.watch(catalogRepositoryProvider).storeSettingsStream().map(
-      (data) => data == null ? null : StoreSettings.fromFirestore(data));
 });
 
 /// Nhãn tiếng Việt cho khoá thông số — Firestore lưu khoá tiếng Anh

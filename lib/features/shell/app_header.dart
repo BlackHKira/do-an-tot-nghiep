@@ -1,18 +1,20 @@
 // lib/features/shell/app_header.dart
-// Header storefront — prototype §3.1 / §12.5 (WebHeader, WebCategoryNav, MobileAppHeader).
+// Header storefront — Stitch Tech Commerce Minimal (WebHeader, WebCategoryNav, MobileAppHeader).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/customer_tier.dart';
 import '../../core/firebase_providers.dart';
 import '../../core/theme.dart';
 import '../../features/cart/cart_controller.dart';
 import '../../features/catalog/catalog_providers.dart';
 import '../../models/category.dart';
+import '../../models/user_profile.dart';
 
-/// Số điện thoại hotline (prototype §3.1: 088.697.6868 ở header).
-const storeHotline = '088.697.6868';
+/// Số điện thoại hotline mặc định trên header.
+const storeHotline = '1900 6868';
 
 class WebHeader extends ConsumerWidget {
   const WebHeader({super.key});
@@ -22,48 +24,168 @@ class WebHeader extends ConsumerWidget {
     final categories = ref.watch(activeCategoriesProvider).value ?? [];
 
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 20,
-            runSpacing: 12,
-            children: [
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => context.go('/'),
-                  child: RichText(
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink1,
-                        letterSpacing: -0.6,
-                      ),
-                      children: [
-                        TextSpan(text: 'DHH'),
-                        TextSpan(
-                          text: 'Shop',
-                          style: TextStyle(color: AppColors.brand600),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const brand = _BrandLockup();
+                const actions = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _HotlineBlock(),
+                    SizedBox(width: 14),
+                    _CartButton(),
+                    SizedBox(width: 12),
+                    _AccountPill(),
+                  ],
+                );
+
+                if (constraints.maxWidth >= 1180) {
+                  return Row(
+                    children: [
+                      brand,
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: const _SearchBar(),
+                          ),
                         ),
+                      ),
+                      const SizedBox(width: 24),
+                      actions,
+                    ],
+                  );
+                }
+
+                return Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  runSpacing: 12,
+                  children: [
+                    brand,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: const _SearchBar(),
+                    ),
+                    const Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _HotlineBlock(),
+                        _CartButton(),
+                        _AccountPill(),
                       ],
                     ),
-                  ),
-                ),
-              ),
-              const _SearchBar(),
-              const _HotlineBlock(),
-              const _CartButton(),
-            ],
+                  ],
+                );
+              },
+            ),
           ),
-          const SizedBox(height: 11),
+          const Divider(height: 1, thickness: 1, color: AppColors.line),
           WebCategoryNav(categories: categories),
         ],
+      ),
+    );
+  }
+}
+
+class _BrandLockup extends StatelessWidget {
+  const _BrandLockup();
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.go('/'),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.navyPrimary, AppColors.brand700],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: AppTokens.cardShadows,
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.memory_rounded, color: Colors.white, size: 17),
+                  SizedBox(width: 6),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'DHHSHOP',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        'TECH & ELECTRONICS',
+                        style: TextStyle(
+                          color: AppColors.primaryFixed,
+                          fontSize: 7,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                          height: 1.15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'DHHShop',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navyPrimary,
+                    letterSpacing: -0.6,
+                    height: 1.05,
+                  ),
+                ),
+                Text(
+                  'SMART ELECTRONICS',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.flame,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -78,6 +200,7 @@ class _SearchBar extends ConsumerStatefulWidget {
 
 class _SearchBarState extends ConsumerState<_SearchBar> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   String? _categoryId;
 
   @override
@@ -88,17 +211,21 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
       if (uri.path == '/category') {
         final q = uri.queryParameters['q'] ?? '';
         final cat = uri.queryParameters['cat'];
-        if (_controller.text != q) _controller.text = q;
+        if (!_focusNode.hasFocus && _controller.text != q) {
+          _controller.text = q;
+        }
         if (_categoryId != cat) _categoryId = cat;
       }
     } catch (_) {}
   }
 
-  void _submit(String? categoryId) {
+  void _submit() {
     final query = _controller.text.trim();
     final params = <String, String>{};
     if (query.isNotEmpty) params['q'] = query;
-    if (categoryId != null && categoryId.isNotEmpty) params['cat'] = categoryId;
+    if (_categoryId != null && _categoryId!.isNotEmpty) {
+      params['cat'] = _categoryId!;
+    }
     try {
       context.go('/category?${Uri(queryParameters: params).query}');
     } catch (_) {}
@@ -106,124 +233,77 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  OutlineInputBorder _searchInputBorder([Color color = AppColors.line2]) =>
-      OutlineInputBorder(
-        borderRadius: const BorderRadius.only(
-          topRight: Radius.zero,
-          bottomRight: Radius.zero,
-        ),
-        borderSide: BorderSide(color: color, width: 1.5),
-      );
-
   @override
   Widget build(BuildContext context) {
-    final categories =
-        ref.watch(activeCategoriesProvider).value ?? const <Category>[];
-    final selected = _categoryId != null &&
-            _categoryId!.isNotEmpty &&
-            categories.any((c) => c.id == _categoryId)
-        ? _categoryId!
-        : '';
-
-    const inputTextStyle = TextStyle(
-      fontSize: 14,
-      color: AppColors.ink1,
-      fontWeight: FontWeight.w600,
-    );
-    const borderSide = BorderSide(color: AppColors.line2, width: 1.5);
-
-    return SizedBox(
-      width: 560,
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.only(left: 14, right: 5, top: 4, bottom: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.line),
+      ),
       child: Row(
         children: [
-          Container(
-            width: 168,
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: borderSide, bottom: borderSide, left: borderSide),
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                isExpanded: true,
-                isDense: true,
-                value: selected,
-                style: inputTextStyle,
-                hint: const Text('Tất cả danh mục', style: inputTextStyle),
-                items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('Tất cả danh mục', style: inputTextStyle),
-                  ),
-                  for (final category in categories)
-                    DropdownMenuItem(
-                      value: category.id,
-                      child: Text(
-                        category.name,
-                        style: inputTextStyle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  final newCat =
-                      (value != null && value.isNotEmpty) ? value : null;
-                  setState(() => _categoryId = newCat);
-                  try {
-                    if (GoRouterState.of(context).matchedLocation == '/category') {
-                      _submit(newCat);
-                    }
-                  } catch (_) {}
-                },
-              ),
-            ),
+          const Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: AppColors.outline,
           ),
+          const SizedBox(width: 8),
           Expanded(
-            child: SizedBox(
-              height: 44,
-              child: Theme(
-                data: AppTokens.light(),
-                child: TextField(
-                  controller: _controller,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _submit(selected.isEmpty ? null : selected),
-                  cursorColor: AppColors.brand700,
-                  style: inputTextStyle,
-                  decoration: InputDecoration(
-                    hintText: 'Tìm kiếm sản phẩm...',
-                    hintStyle: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.ink3,
-                      fontWeight: FontWeight.normal,
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 13),
-                    border: _searchInputBorder(),
-                    enabledBorder: _searchInputBorder(),
-                    focusedBorder: _searchInputBorder(AppColors.brand700),
+            child: Theme(
+              data: AppTokens.light(),
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _submit(),
+                cursorColor: AppColors.navyPrimary,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: const InputDecoration(
+                  hintText:
+                      'Bạn cần tìm gì hôm nay? (MacBook, iPhone 16 Pro, Tai nghe...)',
+                  hintStyle: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.outline,
+                    fontWeight: FontWeight.w400,
                   ),
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Material(
-            color: AppColors.brand700,
-            borderRadius:
-                const BorderRadius.horizontal(right: Radius.circular(9)),
+            color: AppColors.navyPrimary,
+            borderRadius: BorderRadius.circular(9),
             child: InkWell(
-              onTap: () => _submit(selected.isEmpty ? null : selected),
-              child: const SizedBox(
-                width: 60,
-                height: 44,
-                child: Center(
-                  child: Text('🔍', style: TextStyle(fontSize: 17)),
+              borderRadius: BorderRadius.circular(9),
+              onTap: _submit,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                child: Text(
+                  'Tìm kiếm',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -234,41 +314,235 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
   }
 }
 
-class _HotlineBlock extends StatelessWidget {
+class _HotlineBlock extends ConsumerWidget {
   const _HotlineBlock();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(storeSettingsProvider).value;
+    final hotline =
+        store?.phone.isNotEmpty == true ? store!.phone : storeHotline;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(
+            color: AppColors.flameSoft,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.line2, width: 1.5),
           ),
-          child: const Center(child: Text('📞', style: TextStyle(fontSize: 15))),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            size: 19,
+            color: AppColors.flame,
+          ),
         ),
         const SizedBox(width: 9),
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Hotline mua hàng',
-                style: TextStyle(fontSize: 13, color: AppColors.ink1)),
-            Text(
-              storeHotline,
+            const Text(
+              'Tư vấn mua hàng',
               style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink1,
+                fontSize: 11.5,
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              hotline,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: AppColors.flame,
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _CartButton extends ConsumerWidget {
+  const _CartButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(cartCountProvider);
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push('/cart'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.line),
+            boxShadow: AppTokens.cardShadows,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(
+                    Icons.shopping_bag_outlined,
+                    size: 21,
+                    color: AppColors.navyPrimary,
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      right: -6,
+                      top: -5,
+                      child: _cartCountBadge(count, compact: true),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Giỏ hàng',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    '$count món',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountPill extends ConsumerWidget {
+  const _AccountPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider).value;
+    final profile =
+        user != null ? ref.watch(userProfileProvider(user.uid)).value : null;
+    final loyalty =
+        user != null ? ref.watch(currentCustomerLoyaltyProvider) : null;
+
+    final String title;
+    final String subtitle;
+    final bool isVip;
+
+    if (user == null) {
+      title = 'Đăng nhập';
+      subtitle = 'Tài khoản & Đơn hàng';
+      isVip = false;
+    } else {
+      title = profile?.displayName.isNotEmpty == true
+          ? profile!.displayName
+          : (user.email?.split('@').first ?? 'Tài khoản');
+      if (profile?.role == UserRole.admin) {
+        subtitle = 'Admin System';
+        isVip = false;
+      } else if (profile?.role == UserRole.seller) {
+        subtitle = 'Seller Hub';
+        isVip = false;
+      } else {
+        subtitle = loyalty?.currentTier.label ?? 'Thành viên';
+        isVip = true;
+      }
+    }
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.push(user == null ? '/login' : '/account'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: AppColors.navyPrimary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person_outline_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isVip) ...[
+                        const Icon(
+                          Icons.stars_rounded,
+                          size: 12,
+                          color: AppColors.flame,
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: isVip
+                              ? AppColors.flame
+                              : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -280,40 +554,26 @@ class WebCategoryNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    String? activeCat;
+    try {
+      final uri = GoRouterState.of(context).uri;
+      if (uri.path == '/category') {
+        activeCat = uri.queryParameters['cat'];
+      }
+    } catch (_) {}
+
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppColors.line)),
-      ),
-      padding: const EdgeInsets.only(bottom: 11),
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       child: Wrap(
-        spacing: 7,
-        runSpacing: 7,
+        spacing: 6,
+        runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final category in categories)
-            InkWell(
-              onTap: () => context
-                  .go('/category?cat=${Uri.encodeComponent(category.id)}'),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: SizedBox(
-                  height: 40,
-                  child: Align(
-                    widthFactor: 1,
-                    child: Text(
-                      category.name.toUpperCase(),
-                      style: const TextStyle(
-                        color: AppColors.ink1,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            _CategoryNavItem(
+              category: category,
+              isActive: activeCat == category.id,
             ),
         ],
       ),
@@ -321,59 +581,66 @@ class WebCategoryNav extends StatelessWidget {
   }
 }
 
+class _CategoryNavItem extends StatelessWidget {
+  const _CategoryNavItem({
+    required this.category,
+    required this.isActive,
+  });
+
+  final Category category;
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isActive ? AppColors.navyPrimary : Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: () =>
+            context.go('/category?cat=${Uri.encodeComponent(category.id)}'),
+        borderRadius: BorderRadius.circular(8),
+        hoverColor: AppColors.surfaceLow,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          child: Text(
+            category.name.toUpperCase(),
+            style: TextStyle(
+              color: isActive ? Colors.white : AppColors.onSurface,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _cartCountBadge(int count, {bool compact = false}) => Container(
-      constraints: BoxConstraints(minWidth: compact ? 16 : 21),
+      constraints: BoxConstraints(minWidth: compact ? 18 : 21),
       padding: compact
-          ? const EdgeInsets.all(3)
+          ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
           : const EdgeInsets.symmetric(horizontal: 6),
-      height: compact ? null : 21,
+      height: compact ? 18 : 21,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.err,
+        color: AppColors.flameBright,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white, width: 1.5),
       ),
       child: Text(
         '$count',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Colors.white,
-          fontSize: compact ? 10 : 12,
-          fontWeight: compact ? FontWeight.bold : FontWeight.w800,
+          fontSize: compact ? 10 : 11.5,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
 
-class _CartButton extends ConsumerWidget {
-  const _CartButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(cartCountProvider);
-
-    return OutlinedButton(
-      onPressed: () => context.push('/cart'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.ink1,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        side: const BorderSide(color: AppColors.line2, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('🛒 Giỏ hàng', style: TextStyle(fontSize: 14)),
-          if (count > 0) ...[
-            const SizedBox(width: 7),
-            _cartCountBadge(count),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Header mobile — nền brand đậm, 3 gạch mở drawer · logo · đăng nhập · giỏ.
+/// Header mobile — nền Navy #00288E, 3 gạch mở drawer · logo chính giữa · tìm kiếm & giỏ.
 class MobileAppHeader extends ConsumerWidget {
   const MobileAppHeader({super.key});
 
@@ -383,65 +650,76 @@ class MobileAppHeader extends ConsumerWidget {
     final count = ref.watch(cartCountProvider);
 
     return Container(
-      color: AppColors.brand700,
+      color: AppColors.navyPrimary,
       child: SafeArea(
         bottom: false,
         child: SizedBox(
           height: AppTokens.minTapTarget,
-          child: Row(
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Builder(
-                builder: (ctx) => IconButton(
-                  icon: const Icon(Icons.menu, color: Colors.white),
-                  tooltip: 'Danh mục sản phẩm',
-                  onPressed: () => Scaffold.of(ctx).openDrawer(),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => context.go('/'),
-                  child: const Text(
-                    'DHHShop',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+              Row(
+                children: [
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      icon: const Icon(Icons.menu_rounded, color: Colors.white),
+                      tooltip: 'Danh mục sản phẩm',
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
                     ),
                   ),
-                ),
-              ),
-              if (user == null)
-                TextButton(
-                  onPressed: () => context.push('/login'),
-                  child: const Text(
-                    'Đăng nhập / Đăng ký',
-                    style: TextStyle(color: Colors.white, fontSize: 13),
+                  const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.search_rounded, color: Colors.white),
+                    tooltip: 'Tìm kiếm sản phẩm',
+                    onPressed: () => context.go('/category'),
                   ),
-                )
-              else
-                IconButton(
-                  icon: const Icon(Icons.person_outline, color: Colors.white),
-                  tooltip: 'Tài khoản',
-                  onPressed: () => context.push('/account'),
-                ),
-              IconButton(
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(Icons.shopping_cart_outlined,
-                        color: Colors.white),
-                    if (count > 0)
-                      Positioned(
-                        right: -4,
-                        top: -4,
-                        child: _cartCountBadge(count, compact: true),
-                      ),
-                  ],
-                ),
-                onPressed: () => context.push('/cart'),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      user == null ? Icons.login_rounded : Icons.person_outline,
+                      color: Colors.white,
+                    ),
+                    tooltip: user == null ? 'Đăng nhập / Đăng ký' : 'Tài khoản',
+                    onPressed: () =>
+                        context.push(user == null ? '/login' : '/account'),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(
+                          Icons.shopping_cart_outlined,
+                          color: Colors.white,
+                        ),
+                        if (count > 0)
+                          Positioned(
+                            right: -5,
+                            top: -5,
+                            child: _cartCountBadge(count, compact: true),
+                          ),
+                      ],
+                    ),
+                    tooltip: 'Giỏ hàng',
+                    onPressed: () => context.push('/cart'),
+                  ),
+                  const SizedBox(width: 4),
+                ],
               ),
-              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: () => context.go('/'),
+                child: const Text(
+                  'DHHShop',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

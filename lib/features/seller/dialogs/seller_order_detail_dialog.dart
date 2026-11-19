@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../widgets/seller_order_card.dart';
 import '../widgets/seller_shared.dart';
@@ -27,6 +28,7 @@ class SellerOrderDetailDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = sellerOrderStatusColor(order.status);
+    final paymentColors = sellerPaymentStatusColors(order);
     final dateFmt = DateFormat('dd/MM/yyyy HH:mm');
     final inv = order.invoiceInfo;
     final address = formatShippingAddress(order.shipping);
@@ -52,13 +54,9 @@ class SellerOrderDetailDialog extends StatelessWidget {
               ),
               SellerStatusPill(
                 label:
-                    '${order.paymentMethod.label} • ${order.paymentStatus.label}',
-                bgColor: order.paymentStatus == PaymentStatus.paid
-                    ? const Color(0xFFD1FAE5)
-                    : const Color(0xFFFEF3C7),
-                fgColor: order.paymentStatus == PaymentStatus.paid
-                    ? const Color(0xFF059669)
-                    : const Color(0xFFD97706),
+                    '${order.paymentMethod.label} • ${order.displayPaymentStatusLabel}',
+                bgColor: paymentColors.bg,
+                fgColor: paymentColors.fg,
               ),
             ],
           ),
@@ -68,9 +66,9 @@ class SellerOrderDetailDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
             ),
             child: Column(
               children: [
@@ -84,6 +82,14 @@ class SellerOrderDetailDialog extends StatelessWidget {
                     'Lý do huỷ:',
                     order.cancelReason!,
                     valueColor: const Color(0xFFDC2626),
+                  ),
+                if (order.returnRequested)
+                  SellerKeyValueRow(
+                    'Yêu cầu trả hàng:',
+                    (order.returnReason?.trim().isNotEmpty ?? false)
+                        ? order.returnReason!.trim()
+                        : 'Khách đã gửi yêu cầu trả hàng (trong 7 ngày)',
+                    valueColor: AppColors.amberWarn,
                   ),
               ],
             ),
@@ -132,9 +138,9 @@ class SellerOrderDetailDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
             ),
             child: Column(
               children: [
@@ -205,7 +211,7 @@ class _MoneySummaryRow extends StatelessWidget {
           style: TextStyle(
             fontSize: emphasize ? 16 : 13.5,
             fontWeight: FontWeight.w800,
-            color: emphasize ? const Color(0xFFDC2626) : const Color(0xFF0F172A),
+            color: emphasize ? AppColors.flame : AppColors.onSurface,
           ),
         ),
       ],

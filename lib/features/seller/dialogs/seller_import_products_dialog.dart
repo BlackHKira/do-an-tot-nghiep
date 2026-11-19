@@ -254,8 +254,12 @@ class _ImportProductsDialogState extends ConsumerState<ImportProductsDialog> {
                     icon: const Icon(Icons.folder_open_rounded, size: 17),
                     label: const Text('Chọn file CSV từ máy'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brand600,
+                      backgroundColor: AppColors.navyPrimary,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ],

@@ -1,5 +1,5 @@
 // lib/features/admin/admin_invoices_screen.dart
-// Màn hình Quản lý Yêu cầu Xuất Hoá đơn GTGT (VAT) & Xuất báo cáo Kế toán cho Admin.
+// Màn hình Quản lý Yêu cầu Xuất Hoá đơn GTGT (VAT) & Xuất báo cáo Kế toán (Stitch UC-22).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +48,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
       'Địa chỉ ĐKKD',
       'Email nhận HĐ',
       'Tiền hàng (VNĐ)',
+      'Thuế GTGT 10% ước tính (VNĐ)',
       'Phí ship (VNĐ)',
       'Tổng thanh toán (VNĐ)',
       'Trạng thái VAT',
@@ -59,6 +60,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
       final vatStatus = o.status == OrderStatus.canceled
           ? 'Đơn đã huỷ'
           : (inv.issued ? 'Đã xuất HĐ' : 'Chờ xuất HĐ');
+      final vatTax = (o.subtotal / 11).round();
       return [
         o.shortCode,
         o.createdAt != null ? formatDateTime(o.createdAt!) : '',
@@ -70,6 +72,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
         inv.companyAddress,
         inv.email,
         o.subtotal.round().toString(),
+        vatTax.toString(),
         o.deliveryFee.round().toString(),
         o.total.round().toString(),
         vatStatus,
@@ -89,7 +92,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
       downloaded
           ? 'Đã xuất file CSV ${orders.length} yêu cầu hoá đơn VAT.'
           : 'Đã sao chép bảng kê hoá đơn VAT vào bộ nhớ tạm.',
-      backgroundColor: AppColors.ok,
+      backgroundColor: AppColors.emerald,
     );
   }
 
@@ -98,7 +101,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
     final ordersAsync = ref.watch(sellerOrdersStreamProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: ordersAsync.when(
         loading: () => const AppLoadingState(),
         error: (err, _) => AppErrorState(
@@ -121,7 +124,8 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
 
           final validVatValue = vatOrders
               .where((o) => o.status != OrderStatus.canceled)
-              .fold<num>(0, (acc, o) => acc + o.total);
+              .fold<num>(0, (acc, o) => acc + o.subtotal);
+          final vatTaxTotal = (validVatValue / 11).round();
           final pendingVatValue =
               pendingOrders.fold<num>(0, (acc, o) => acc + o.total);
 
@@ -164,47 +168,34 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
           return ListView(
             padding: EdgeInsets.all(isMobile ? 14 : 24),
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Hoá đơn VAT & Kế toán',
-                        style: TextStyle(
-                          fontSize: isMobile ? 20 : 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.ink1,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Theo dõi đơn hàng yêu cầu xuất hoá đơn đỏ GTGT, kiểm tra MST và xuất bảng kê CSV kế toán.',
-                        style: TextStyle(fontSize: 13.5, color: AppColors.ink3),
-                      ),
-                    ],
-                  ),
+              AdminPageHeader(
+                breadcrumbs: const [
+                  'HỆ THỐNG QUẢN TRỊ',
+                  'PHÂN HỆ ADMIN (UC-22)',
+                  'HOÁ ĐƠN VAT & KẾ TOÁN',
+                ],
+                title: 'Hoá đơn VAT & Kế toán',
+                badge: pendingCount > 0
+                    ? adminPillBadge(
+                        '$pendingCount chờ phát hành',
+                        fg: AppColors.onFlameSoft,
+                        bg: AppColors.flameSoft,
+                        borderColor: AppColors.flameBright.withValues(alpha: 0.35),
+                        icon: Icons.pending_actions_rounded,
+                      )
+                    : null,
+                subtitle:
+                    'Theo dõi đơn hàng yêu cầu xuất hoá đơn đỏ GTGT, sao chép nhanh MST/Email/Địa chỉ ĐKKD, đối soát thuế 10% và xuất bảng kê CSV kế toán.',
+                actions: [
                   ElevatedButton.icon(
                     onPressed:
                         filtered.isEmpty ? null : () => _exportVatCsv(filtered),
                     icon: const Icon(Icons.file_download_outlined, size: 18),
                     label: const Text(
                       'Xuất CSV Kế toán VAT',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.ink1,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
+                    style: adminPrimaryButtonStyle(),
                   ),
                 ],
               ),
@@ -219,34 +210,38 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      for (final (title, val, sub, icon, color) in [
+                      for (final (title, val, sub, icon, color, bg) in [
                         (
-                          'YÊU CẦU XUẤT VAT',
+                          'TỔNG ĐƠN YÊU CẦU HĐ',
                           '${vatOrders.length}',
-                          'Tổng số đơn có tick VAT',
+                          'Đơn hàng có yêu cầu VAT',
                           Icons.receipt_long_rounded,
-                          const Color(0xFF3B82F6),
+                          AppColors.navyPrimary,
+                          AppColors.surfaceLow,
                         ),
                         (
-                          'CHỜ XUẤT HOÁ ĐƠN',
+                          'CHỜ XUẤT',
                           '$pendingCount',
                           'Giá trị: ${formatPrice(pendingVatValue)}',
                           Icons.pending_actions_rounded,
-                          const Color(0xFFD97706),
+                          AppColors.flameBright,
+                          AppColors.flameSoft.withValues(alpha: 0.65),
                         ),
                         (
-                          'ĐÃ XUẤT HOÁ ĐƠN',
+                          'ĐÃ PHÁT HÀNH',
                           '$issuedCount',
                           'Đã cấp số hoá đơn điện tử',
                           Icons.verified_rounded,
-                          AppColors.ok,
+                          AppColors.emerald,
+                          AppColors.emeraldBg,
                         ),
                         (
-                          'TỔNG GIÁ TRỊ HỢP LỆ',
-                          formatPrice(validVatValue),
-                          'Không tính $canceledCount đơn huỷ',
+                          'THUẾ GTGT 10%',
+                          formatPrice(vatTaxTotal),
+                          'Tổng hàng: ${formatPrice(validVatValue)} • Trừ $canceledCount huỷ',
                           Icons.account_balance_wallet_rounded,
-                          const Color(0xFF8B5CF6),
+                          AppColors.tertiary,
+                          AppColors.primaryFixed,
                         ),
                       ])
                         AppMetricCard(
@@ -255,7 +250,9 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
                           subtitle: sub,
                           icon: icon,
                           color: color,
+                          iconBgColor: bg,
                           width: w,
+                          iconOnRight: true,
                         ),
                     ],
                   );
@@ -267,37 +264,49 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
                     'Tìm theo mã đơn, tên công ty, mã số thuế, số hoá đơn hoặc email...',
                 onSearchChanged: (v) => setState(() => _searchQuery = v),
                 filters: [
-                  for (final (key, label) in [
-                    ('all', 'Tất cả (${vatOrders.length})'),
-                    ('pending_issue', 'Chờ xuất HĐ ($pendingCount)'),
-                    ('issued', 'Đã xuất HĐ ($issuedCount)'),
-                    ('canceled', 'Đơn đã huỷ ($canceledCount)'),
+                  for (final (key, label, accent) in [
+                    ('all', 'Tất cả (${vatOrders.length})', null),
+                    ('pending_issue', 'Chờ xuất ($pendingCount)', AppColors.flameBright),
+                    ('issued', 'Đã phát hành ($issuedCount)', AppColors.emerald),
+                    ('canceled', 'Đơn đã huỷ ($canceledCount)', AppColors.crimson),
                   ])
                     AppFilterChip(
                       label: label,
                       isSelected: _statusFilter == key,
+                      selectedColor: accent,
                       onTap: () => setState(() => _statusFilter = key),
                     ),
-                  DropdownButton<String>(
-                    value: _paymentFilter,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'all',
-                        child: Text('Mọi TT tiền', style: TextStyle(fontSize: 13)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceLow,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _paymentFilter,
+                        isDense: true,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'all',
+                            child: Text('Mọi TT tiền', style: TextStyle(fontSize: 12.5)),
+                          ),
+                          DropdownMenuItem(
+                            value: 'paid',
+                            child: Text('Đã thu tiền', style: TextStyle(fontSize: 12.5)),
+                          ),
+                          DropdownMenuItem(
+                            value: 'unpaid',
+                            child: Text('Chưa thu tiền', style: TextStyle(fontSize: 12.5)),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _paymentFilter = v);
+                        },
                       ),
-                      DropdownMenuItem(
-                        value: 'paid',
-                        child: Text('Đã thu tiền', style: TextStyle(fontSize: 13)),
-                      ),
-                      DropdownMenuItem(
-                        value: 'unpaid',
-                        child: Text('Chưa thu tiền', style: TextStyle(fontSize: 13)),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _paymentFilter = v);
-                    },
+                    ),
                   ),
                 ],
               ),
@@ -321,6 +330,10 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
                             _copyValue(order.invoiceInfo!.taxCode, 'Mã số thuế'),
                         onCopyEmail: () =>
                             _copyValue(order.invoiceInfo!.email, 'Email nhận HĐ'),
+                        onCopyAddress: () => _copyValue(
+                          order.invoiceInfo!.companyAddress,
+                          'Địa chỉ ĐKKD',
+                        ),
                         onMarkIssued: () => _openMarkIssuedDialog(order),
                         onRevertIssued: () => _openRevertIssuedDialog(order),
                       ),
@@ -348,11 +361,13 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
         insetPadding: adminDialogInsetPadding(dialogCtx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: adminDialogTitle(
           Icons.verified_outlined,
-          AppColors.ok,
+          AppColors.emerald,
           'Xác nhận đã xuất hoá đơn VAT',
         ),
         content: adminDialogBody(
@@ -365,20 +380,26 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
               children: [
                 Text(
                   'Đơn hàng ${order.shortCode} • ${formatPrice(order.total)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppColors.onSurface,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${inv.companyName} (MST: ${inv.taxCode})',
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: numCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Số / Ký hiệu hoá đơn điện tử *',
-                    hintText: 'VD: 0000128 hoặc C26TDH-000128',
-                    border: OutlineInputBorder(),
+                  decoration: adminInputDecoration(
+                    label: 'Số / Ký hiệu hoá đơn điện tử *',
+                    hint: 'VD: 0000128 hoặc C26TDH-000128',
                     isDense: true,
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
@@ -388,10 +409,9 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: reasonCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Ghi chú kế toán (ghi Audit Log)',
-                    hintText: 'VD: Đã gửi bản PDF qua email khách...',
-                    border: OutlineInputBorder(),
+                  decoration: adminInputDecoration(
+                    label: 'Ghi chú kế toán (ghi Audit Log)',
+                    hint: 'VD: Đã gửi bản PDF qua email khách...',
                     isDense: true,
                   ),
                 ),
@@ -405,10 +425,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
             child: const Text('Huỷ'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ok,
-              foregroundColor: Colors.white,
-            ),
+            style: adminPrimaryButtonStyle(backgroundColor: AppColors.emerald),
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
               final invoiceNum = numCtrl.text;
@@ -447,11 +464,14 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
         insetPadding: adminDialogInsetPadding(dialogCtx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
+        title: adminDialogTitle(
+          Icons.undo_rounded,
+          AppColors.amberWarn,
           'Thu hồi trạng thái hoá đơn VAT',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
         ),
         content: adminDialogBody(
           maxWidth: 420,
@@ -461,15 +481,17 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
             children: [
               Text(
                 'Đặt lại đơn ${order.shortCode} (HĐ số ${order.invoiceInfo?.invoiceNumber ?? ""}) về trạng thái "Chờ xuất hoá đơn"?',
-                style: const TextStyle(fontSize: 13.5, color: AppColors.ink2),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: reasonCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Lý do thu hồi (ghi Audit Log)',
-                  hintText: 'VD: Nhập nhầm số hoá đơn...',
-                  border: OutlineInputBorder(),
+                decoration: adminInputDecoration(
+                  label: 'Lý do thu hồi (ghi Audit Log)',
+                  hint: 'VD: Nhập nhầm số hoá đơn...',
                   isDense: true,
                 ),
               ),
@@ -482,10 +504,7 @@ class _AdminInvoicesScreenState extends ConsumerState<AdminInvoicesScreen> {
             child: const Text('Đóng'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
-              foregroundColor: Colors.white,
-            ),
+            style: adminPrimaryButtonStyle(backgroundColor: AppColors.amberWarn),
             onPressed: () async {
               final reason = reasonCtrl.text;
               Navigator.pop(dialogCtx);
@@ -517,6 +536,7 @@ class _VatOrderCard extends StatelessWidget {
     required this.order,
     required this.onCopyTax,
     required this.onCopyEmail,
+    required this.onCopyAddress,
     required this.onMarkIssued,
     required this.onRevertIssued,
   });
@@ -524,23 +544,33 @@ class _VatOrderCard extends StatelessWidget {
   final Order order;
   final VoidCallback onCopyTax;
   final VoidCallback onCopyEmail;
+  final VoidCallback onCopyAddress;
   final VoidCallback onMarkIssued;
   final VoidCallback onRevertIssued;
 
-  Widget _copyPill(String text, VoidCallback onTap, TextStyle style) =>
+  Widget _copyPill(
+    String text,
+    VoidCallback onTap,
+    TextStyle style, {
+    IconData? leadingIcon,
+  }) =>
       InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFCBD5E1)),
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.line),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (leadingIcon != null) ...[
+                Icon(leadingIcon, size: 13, color: AppColors.navyPrimary),
+                const SizedBox(width: 5),
+              ],
               Flexible(
                 child: Text(
                   text,
@@ -549,7 +579,11 @@ class _VatOrderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(Icons.copy_rounded, size: 14, color: AppColors.brand600),
+              const Icon(
+                Icons.copy_rounded,
+                size: 13,
+                color: AppColors.navyPrimary,
+              ),
             ],
           ),
         ),
@@ -561,26 +595,33 @@ class _VatOrderCard extends StatelessWidget {
     final isCanceled = order.status == OrderStatus.canceled;
     final isIssued = inv.issued;
 
+    final leftAccentColor = isCanceled
+        ? AppColors.crimson
+        : (isIssued ? AppColors.emerald : AppColors.flameBright);
     final badgeColor = isCanceled
-        ? const Color(0xFFDC2626)
-        : (isIssued ? const Color(0xFF15803D) : const Color(0xFFB45309));
+        ? AppColors.crimson
+        : (isIssued ? AppColors.emerald : AppColors.onFlameSoft);
     final badgeBg = isCanceled
-        ? const Color(0xFFFEE2E2)
-        : (isIssued ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7));
+        ? AppColors.crimsonBg
+        : (isIssued ? AppColors.emeraldBg : AppColors.flameSoft);
     final badgeText = isCanceled
         ? 'Đơn đã huỷ (Không xuất)'
         : (isIssued
             ? 'Đã xuất HĐ • ${inv.invoiceNumber}'
             : 'Chờ xuất hoá đơn VAT');
 
-    return Container(
+    final vatTax = (order.subtotal / 11).round();
+    final preTaxSubtotal = order.subtotal - vatTax;
+
+    return AdminLeftAccentCard(
+      accentColor: leftAccentColor,
+      accentWidth: 3,
+      borderColor: isIssued
+          ? AppColors.emerald.withValues(alpha: 0.25)
+          : (isCanceled
+              ? AppColors.crimsonBg
+              : AppColors.flameBright.withValues(alpha: 0.35)),
       padding: const EdgeInsets.all(18),
-      decoration: adminCardDecoration(
-        radius: 12,
-        borderColor: isIssued
-            ? const Color(0xFFBBF7D0)
-            : (isCanceled ? const Color(0xFFFECACA) : const Color(0xFFFDE68A)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -597,25 +638,37 @@ class _VatOrderCard extends StatelessWidget {
                 children: [
                   adminPillBadge(
                     order.shortCode,
-                    fg: AppColors.brand600,
-                    bg: const Color(0xFFEFF6FF),
-                    fontSize: 13.5,
+                    fg: AppColors.navyPrimary,
+                    bg: AppColors.surfaceLow,
+                    borderColor: AppColors.primaryFixed,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    radius: 6,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    radius: 8,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                   ),
-                  Text(
-                    order.createdAt != null ? formatDateTime(order.createdAt!) : '',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
-                  ),
+                  if (order.createdAt != null)
+                    Text(
+                      formatDateTime(order.createdAt!),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.outline,
+                      ),
+                    ),
                   adminPillBadge(
                     '${order.status.label} • ${order.paymentStatus.label}',
-                    fg: AppColors.ink1,
-                    bg: AppColors.bg,
+                    fg: AppColors.onSurface,
+                    bg: AppColors.canvas,
+                    borderColor: AppColors.line,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    radius: 6,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    radius: 999,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
                   ),
                 ],
               ),
@@ -623,9 +676,13 @@ class _VatOrderCard extends StatelessWidget {
                 badgeText,
                 fg: badgeColor,
                 bg: badgeBg,
+                borderColor: Colors.transparent,
                 fontSize: 12,
-                radius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                radius: 999,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
               ),
             ],
           ),
@@ -640,13 +697,13 @@ class _VatOrderCard extends StatelessWidget {
                     inv.companyName,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: AppColors.ink1,
+                      fontSize: 15.5,
+                      color: AppColors.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Wrap(
-                    spacing: 12,
+                    spacing: 8,
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -654,10 +711,11 @@ class _VatOrderCard extends StatelessWidget {
                         'MST: ${inv.taxCode}',
                         onCopyTax,
                         const TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           fontSize: 12.5,
-                          color: AppColors.ink1,
+                          color: AppColors.onSurface,
                         ),
+                        leadingIcon: Icons.badge_outlined,
                       ),
                       _copyPill(
                         inv.email,
@@ -665,58 +723,107 @@ class _VatOrderCard extends StatelessWidget {
                         const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12.5,
-                          color: AppColors.ink2,
+                          color: AppColors.onSurfaceVariant,
                         ),
+                        leadingIcon: Icons.email_outlined,
                       ),
+                      if (inv.companyAddress.isNotEmpty)
+                        _copyPill(
+                          inv.companyAddress,
+                          onCopyAddress,
+                          const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          leadingIcon: Icons.location_on_outlined,
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Địa chỉ ĐKKD: ${inv.companyAddress}',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
-                  ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Text(
                     'Người đặt: ${order.shipping.receiverName} (${order.shipping.phone}) • ${order.paymentMethod.label}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.ink3),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.outline,
+                    ),
                   ),
                 ],
+              );
+
+              final taxSplitBox = Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: isNarrow
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatPrice(order.total),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.flame,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Trước thuế: ${formatPrice(preTaxSubtotal)} • VAT 10%: ${formatPrice(vatTax)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      'Phí vận chuyển: ${formatPrice(order.deliveryFee)}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.outline,
+                      ),
+                    ),
+                  ],
+                ),
               );
 
               final actionBlock = Column(
                 crossAxisAlignment:
                     isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    formatPrice(order.total),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFB91C1C),
-                    ),
-                  ),
-                  Text(
-                    'Tiền hàng: ${formatPrice(order.subtotal)} + Ship: ${formatPrice(order.deliveryFee)}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.ink3),
-                  ),
-                  const SizedBox(height: 12),
+                  taxSplitBox,
+                  const SizedBox(height: 10),
                   if (!isCanceled && !isIssued)
                     ElevatedButton.icon(
                       onPressed: onMarkIssued,
-                      icon: const Icon(Icons.check_circle_outline_rounded, size: 17),
-                      label: const Text('Đánh dấu đã xuất HĐ'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.ok,
-                        foregroundColor: Colors.white,
+                      icon: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 17,
+                      ),
+                      label: const Text(
+                        'Đánh dấu đã xuất HĐ',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: adminPrimaryButtonStyle(
+                        backgroundColor: AppColors.emerald,
                       ),
                     )
                   else if (isIssued)
                     OutlinedButton.icon(
                       onPressed: onRevertIssued,
                       icon: const Icon(Icons.undo_rounded, size: 16),
-                      label: const Text('Đặt lại Chờ xuất'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFB45309),
+                      label: const Text(
+                        'Đặt lại Chờ xuất',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: adminOutlinedButtonStyle(
+                        foregroundColor: AppColors.amberWarn,
+                        borderColor: const Color(0xFFFDE68A),
+                        backgroundColor: AppColors.amberBg,
                       ),
                     ),
                 ],

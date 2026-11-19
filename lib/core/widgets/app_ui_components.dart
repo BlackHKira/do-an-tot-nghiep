@@ -60,8 +60,8 @@ class AppMetricCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: iconOnRight ? 13 : 11.5,
-                  fontWeight: iconOnRight ? FontWeight.w600 : FontWeight.bold,
-                  color: AppColors.ink3,
+                  fontWeight: iconOnRight ? FontWeight.w600 : FontWeight.w700,
+                  color: AppColors.onSurfaceVariant,
                   letterSpacing: iconOnRight ? 0 : 0.3,
                 ),
               ),
@@ -77,7 +77,7 @@ class AppMetricCard extends StatelessWidget {
                 child: const Icon(
                   Icons.help_outline_rounded,
                   size: 15,
-                  color: AppColors.ink4,
+                  color: AppColors.outline,
                 ),
               ),
             ],
@@ -179,13 +179,7 @@ class AppMetricCard extends StatelessWidget {
           color: AppColors.card,
           borderRadius: BorderRadius.circular(iconOnRight ? 14 : 12),
           border: Border.all(color: AppColors.line),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppTokens.cardShadows,
         ),
         child: body,
       );
@@ -232,26 +226,26 @@ class AppFilterChip extends StatelessWidget {
     final bgColor = isSelected
         ? (hasAccent
             ? selectedColor!.withValues(alpha: 0.12)
-            : AppColors.ink1)
-        : AppColors.bg;
+            : AppColors.navyPrimary)
+        : AppColors.surfaceLow;
     final fgColor = isSelected
         ? (hasAccent ? selectedColor! : Colors.white)
-        : AppColors.ink2;
+        : AppColors.onSurfaceVariant;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          border: hasAccent
-              ? Border.all(
-                  color: isSelected ? selectedColor! : AppColors.line2,
-                  width: isSelected ? 1.5 : 1,
-                )
-              : null,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: hasAccent
+                ? (isSelected ? selectedColor! : AppColors.line)
+                : (isSelected ? AppColors.navyPrimary : AppColors.line),
+            width: hasAccent && isSelected ? 1.5 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -272,8 +266,8 @@ class AppFilterChip extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? (selectedColor ?? Colors.white24)
-                      : AppColors.ink4,
-                  borderRadius: BorderRadius.circular(10),
+                      : AppColors.outline,
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '$count',
@@ -315,21 +309,14 @@ class AppTabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(9),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: isSelected
-              ? const [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ]
-              : null,
+          borderRadius: BorderRadius.circular(9),
+          border: isSelected ? Border.all(color: AppColors.line) : null,
+          boxShadow: isSelected ? AppTokens.cardShadows : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -338,8 +325,8 @@ class AppTabButton extends StatelessWidget {
               icon,
               size: 18,
               color: isSelected
-                  ? (activeIconColor ?? AppColors.ink1)
-                  : AppColors.ink3,
+                  ? (activeIconColor ?? AppColors.navyPrimary)
+                  : AppColors.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -349,8 +336,10 @@ class AppTabButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? AppColors.ink1 : AppColors.ink3,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected
+                      ? AppColors.onSurface
+                      : AppColors.onSurfaceVariant,
                 ),
               ),
             ),
@@ -507,7 +496,7 @@ class AppPaginationBar extends StatelessWidget {
             vertical: 10,
           ),
           decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
+            color: AppColors.surfaceLow,
             border: Border(top: BorderSide(color: AppColors.line)),
           ),
           child: Wrap(
@@ -567,10 +556,10 @@ class AppPaginationBar extends StatelessWidget {
               vertical: 5,
             ),
             decoration: BoxDecoration(
-              color: selected ? AppColors.brand600 : Colors.white,
-              borderRadius: BorderRadius.circular(6),
+              color: selected ? AppColors.navyPrimary : Colors.white,
+              borderRadius: BorderRadius.circular(7),
               border: Border.all(
-                color: selected ? AppColors.brand600 : AppColors.line2,
+                color: selected ? AppColors.navyPrimary : AppColors.line,
               ),
             ),
             child: Text(
@@ -578,7 +567,7 @@ class AppPaginationBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                color: selected ? Colors.white : AppColors.ink2,
+                color: selected ? Colors.white : AppColors.onSurfaceVariant,
               ),
             ),
           ),
@@ -619,20 +608,30 @@ class AppSearchFilterHeader extends StatelessWidget {
       onSubmitted: onSearchSubmitted,
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.ink4),
-        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        hintStyle:
+            const TextStyle(fontSize: 13.5, color: AppColors.outline),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 20,
+          color: AppColors.onSurfaceVariant,
+        ),
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: AppColors.surfaceLow,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.line),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide:
+              const BorderSide(color: AppColors.navyPrimary, width: 1.5),
         ),
       ),
     );
@@ -641,8 +640,9 @@ class AppSearchFilterHeader extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -701,12 +701,15 @@ class AppLoadingState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
+          const CircularProgressIndicator(color: AppColors.navyPrimary),
           if (message != null && message!.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
               message!,
-              style: const TextStyle(color: AppColors.ink3, fontSize: 13),
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 13,
+              ),
             ),
           ],
         ],
@@ -730,13 +733,23 @@ class AppErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded,
-                size: 40, color: AppColors.err),
-            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: const BoxDecoration(
+                color: AppColors.crimsonBg,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                size: 32,
+                color: AppColors.crimson,
+              ),
+            ),
+            const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.errDark, fontSize: 13.5),
+              style: const TextStyle(color: AppColors.crimson, fontSize: 13.5),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
@@ -776,15 +789,22 @@ class AppEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: AppColors.ink4),
-            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceLow,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 40, color: AppColors.navyPrimary),
+            ),
+            const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.ink2,
+                color: AppColors.onSurface,
               ),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -792,7 +812,10 @@ class AppEmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
             ],
             if (action != null) ...[
@@ -816,7 +839,8 @@ abstract final class AppFeedback {
     Duration duration = const Duration(seconds: 3),
   }) {
     if (!context.mounted) return;
-    final bg = backgroundColor ?? (isError ? AppColors.err : AppColors.okDark);
+    final bg =
+        backgroundColor ?? (isError ? AppColors.crimson : AppColors.emerald);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -842,16 +866,17 @@ abstract final class AppFeedback {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
         insetPadding: isCompact
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
             : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             if (icon != null) ...[
               Icon(
                 icon,
-                color: isDestructive ? AppColors.err : AppColors.brand600,
+                color: isDestructive ? AppColors.crimson : AppColors.navyPrimary,
                 size: 24,
               ),
               const SizedBox(width: 8),
@@ -859,7 +884,10 @@ abstract final class AppFeedback {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
               ),
             ),
           ],
@@ -871,7 +899,13 @@ abstract final class AppFeedback {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(message, style: const TextStyle(fontSize: 14)),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
                 if (extraContent != null) ...[
                   const SizedBox(height: 12),
                   extraContent,
@@ -888,8 +922,11 @@ abstract final class AppFeedback {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor:
-                  isDestructive ? AppColors.err : AppColors.brand600,
+                  isDestructive ? AppColors.crimson : AppColors.navyPrimary,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(confirmLabel),

@@ -1,9 +1,5 @@
 // lib/features/admin/admin_break_glass_screen.dart
-// Màn hình Can thiệp Ngoại lệ Vận hành (Break-Glass Override) theo đặc tả §6.1:
-// - Quyền 5: Sửa dữ liệu vận hành khi ngoại lệ (break-glass) — mọi hành động ghi audit_logs
-//   + Cưỡng chế giá sản phẩm khi niêm yết sai hoặc sự cố
-//   + Cưỡng chế điều chỉnh số lượng tồn kho khẩn cấp
-//   + Can thiệp trạng thái đơn hàng tranh chấp
+// Màn hình Can thiệp Ngoại lệ Vận hành (Break-Glass Override) theo Stitch Screen 18 UC-24.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,10 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/widgets/app_ui_components.dart';
+import '../../models/audit_log_entry.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
 import '../../repositories/admin_repository.dart';
+import 'widgets/admin_ui_helpers.dart';
 
 final breakGlassProductsProvider = StreamProvider.autoDispose<List<Product>>((ref) {
   return ref
@@ -53,6 +52,18 @@ final breakGlassOrdersProvider = StreamProvider.autoDispose<List<Order>>((ref) {
       .map((s) => s.docs.map((d) => Order.fromFirestore(d.id, d.data())).toList());
 });
 
+final breakGlassAuditLogsProvider =
+    StreamProvider.autoDispose<List<AuditLogEntry>>((ref) {
+  try {
+    return ref
+        .watch(adminRepositoryProvider)
+        .auditLogsStream(limit: 20)
+        .map((logs) => logs.where((l) => l.action.startsWith('break_glass.')).toList());
+  } catch (_) {
+    return Stream.value(const <AuditLogEntry>[]);
+  }
+});
+
 class AdminBreakGlassScreen extends ConsumerStatefulWidget {
   const AdminBreakGlassScreen({super.key});
 
@@ -83,19 +94,35 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: ListView(
         padding: EdgeInsets.all(isMobile ? 14 : 24),
         children: [
-          _buildHeader(isMobile),
-          const SizedBox(height: 20),
+          _buildDefconBanner(isMobile),
+          const SizedBox(height: 16),
+          AdminPageHeader(
+            breadcrumbs: const [
+              'HỆ THỐNG QUẢN TRỊ',
+              'PHÂN HỆ ADMIN (UC-24)',
+              'BREAK-GLASS OVERRIDE',
+            ],
+            title: 'Can thiệp Ngoại lệ (Break-Glass Override)',
+            badge: const _SecurityBadge(),
+            leadingIcon: Icons.gavel_rounded,
+            leadingIconColor: AppColors.crimson,
+            leadingIconBg: AppColors.crimsonBg,
+            subtitle:
+                'Can thiệp khẩn cấp vào dữ liệu vận hành khi có sự cố. Bắt buộc nhập lý do; mọi thao tác đều được lưu vĩnh viễn vào nhật ký Audit Log.',
+          ),
+          const SizedBox(height: 16),
           _buildSecurityCallout(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
             ),
             child: Row(
               children: [
@@ -104,85 +131,104 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
                     title: tabs[i].title,
                     icon: tabs[i].icon,
                     isSelected: _selectedTab == i,
+                    activeIconColor: AppColors.crimson,
                     onTap: () => setState(() => _selectedTab = i),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           if (_selectedTab == 0)
             _buildPriceTab()
           else if (_selectedTab == 1)
             _buildInventoryTab()
           else
             _buildOrderTab(),
+          const SizedBox(height: 24),
+          const _BreakGlassAuditTrailSection(),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(bool isMobile) {
-    return Row(
-      children: [
-        Container(
-          padding: EdgeInsets.all(isMobile ? 10 : 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFEF2F2),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFFCA5A5)),
-          ),
-          child: Icon(
-            Icons.gavel_rounded,
-            color: const Color(0xFFDC2626),
-            size: isMobile ? 24 : 28,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildDefconBanner(bool isMobile) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 16,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.crimsonBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.crimson.withValues(alpha: 0.35)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'Can thiệp Ngoại lệ (Break-Glass Override)',
-                    style: TextStyle(
-                      fontSize: isMobile ? 19 : 24,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: -0.5,
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.crimson,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  'DEFCON-1',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.6,
                   ),
-                  const _SecurityBadge(),
-                ],
+                ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Can thiệp khẩn cấp vào dữ liệu vận hành khi có sự cố. Bắt buộc nhập lý do; mọi thao tác đều được lưu vĩnh viễn vào nhật ký Audit Log.',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+              const SizedBox(width: 10),
+              const Flexible(
+                child: Text(
+                  'CHẾ ĐỘ CAN THIỆP ĐẶC QUYỀN ROOT — MỌI THAY ĐỔI ĐỀU BẤT BIẾN',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.crimson,
+                    letterSpacing: 0.2,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ],
+          adminPillBadge(
+            'ISO-27001 • Firestore Rules v2.4',
+            fg: AppColors.onCrimsonBg,
+            bg: Colors.white.withValues(alpha: 0.75),
+            borderColor: AppColors.crimson.withValues(alpha: 0.25),
+            icon: Icons.verified_user_outlined,
+            fontSize: 11,
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildSecurityCallout() {
-    return Container(
+    return AdminLeftAccentCard(
+      accentColor: AppColors.crimson,
+      accentWidth: 4,
+      backgroundColor: AppColors.card,
+      borderColor: AppColors.crimsonBg,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDE68A)),
-      ),
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 24),
+          Icon(
+            Icons.warning_amber_rounded,
+            color: AppColors.crimson,
+            size: 24,
+          ),
           SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -193,7 +239,7 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: Color(0xFF92400E),
+                    color: AppColors.crimson,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -201,7 +247,11 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
                 Text(
                   'Cơ chế Break-Glass chỉ sử dụng khi phát sinh sự cố vận hành bất khả kháng (nhập sai giá hệ thống, kho thực tế lệch lớn, đơn tranh chấp). '
                   'Security Rules nghiêm cấm mọi hành vi xoá hoặc sửa nhật ký Audit Log — thông tin can thiệp sẽ được lưu trữ vĩnh viễn kèm UID, email và lý do.',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF78350F), height: 1.4),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.onSurfaceVariant,
+                    height: 1.45,
+                  ),
                 ),
               ],
             ),
@@ -223,7 +273,7 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
       rightTitle: '2. Thông tin can thiệp giá',
       reasonLabel: 'Lý do can thiệp Break-Glass (Bắt buộc) *',
       reasonHint: 'VD: Khắc phục lỗi niêm yết sai giá ngày mở bán...',
-      buttonColor: const Color(0xFFDC2626),
+      buttonColor: AppColors.crimson,
       buttonIcon: Icons.flash_on_rounded,
       buttonLabel: 'CƯỠNG CHẾ CẬP NHẬT GIÁ',
       clearSelectionOnSuccess: false,
@@ -233,24 +283,37 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
       itemTitle: (p) => p.name,
       itemSubtitle: (p) => '${p.sku} · ${formatPrice(p.price)}',
       initialValueText: (p) => formatThousands(p.price),
-      buildSelectionSummary: (p) => [
-        Text('Sản phẩm: ${p.name}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        Text('Giá hiện tại: ${formatPrice(p.price)}',
+      buildSelectionSummary: (p, currentText) {
+        final parsed = num.tryParse(currentText.trim().replaceAll('.', ''));
+        return [
+          Text(
+            'Sản phẩm: ${p.name}',
             style: const TextStyle(
-                fontSize: 13, color: Color(0xFFDC2626), fontWeight: FontWeight.bold)),
-      ],
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _ComparisonPair(
+            beforeLabel: 'GIÁ HIỆN TẠI',
+            beforeValue: formatPrice(p.price),
+            afterLabel: 'GIÁ SAU CAN THIỆP',
+            afterValue: parsed != null ? formatPrice(parsed) : '---',
+            afterColor: AppColors.crimson,
+          ),
+        ];
+      },
       buildInputField: (valueCtrl, _) => TextField(
         controller: valueCtrl,
         keyboardType: TextInputType.number,
         inputFormatters: const [
           ThousandsSeparatorInputFormatter(allowNegative: false),
         ],
-        decoration: const InputDecoration(
-          labelText: 'Giá mới (VNĐ) *',
-          hintText: 'VD: 25.000.000',
+        decoration: adminInputDecoration(
+          label: 'Giá mới (VNĐ) *',
+          hint: 'VD: 25.000.000',
           suffixText: '₫',
-          border: OutlineInputBorder(),
         ),
       ),
       validateValue: (valueText) {
@@ -288,7 +351,7 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
       rightTitle: '2. Can thiệp số lượng kho',
       reasonLabel: 'Lý do can thiệp kho Break-Glass (Bắt buộc) *',
       reasonHint: 'VD: Kiểm kê định kỳ phát hiện lệch số lượng với kho thực tế...',
-      buttonColor: const Color(0xFFD97706),
+      buttonColor: AppColors.crimson,
       buttonIcon: Icons.warehouse_rounded,
       buttonLabel: 'CƯỠNG CHẾ CẬP NHẬT KHO',
       clearSelectionOnSuccess: true,
@@ -306,21 +369,35 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
         final stock = item['stock'] as int;
         return (stock < 0 ? 0 : stock).toString();
       },
-      buildSelectionSummary: (item) => [
-        Text('Sản phẩm: ${(item['product'] as Product).name}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        Text('Tồn kho hiện thời: ${item['stock']} cái',
+      buildSelectionSummary: (item, currentText) {
+        final p = item['product'] as Product;
+        final parsed = int.tryParse(currentText.trim());
+        return [
+          Text(
+            'Sản phẩm: ${p.name}',
             style: const TextStyle(
-                fontSize: 13, color: Color(0xFFD97706), fontWeight: FontWeight.bold)),
-      ],
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _ComparisonPair(
+            beforeLabel: 'TỒN KHO HIỆN THỜI',
+            beforeValue: '${item['stock']} cái',
+            afterLabel: 'TỒN SAU CAN THIỆP',
+            afterValue: parsed != null ? '$parsed cái' : '---',
+            afterColor: AppColors.crimson,
+          ),
+        ];
+      },
       buildInputField: (valueCtrl, _) => TextField(
         controller: valueCtrl,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          labelText: 'Số lượng tồn mới (cái) *',
-          hintText: 'VD: 50',
-          border: OutlineInputBorder(),
+        decoration: adminInputDecoration(
+          label: 'Số lượng tồn mới (cái) *',
+          hint: 'VD: 50',
         ),
       ),
       validateValue: (valueText) {
@@ -360,7 +437,7 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
       rightTitle: '2. Can thiệp trạng thái đơn',
       reasonLabel: 'Lý do can thiệp đơn Break-Glass (Bắt buộc) *',
       reasonHint: 'VD: Giải quyết khiếu nại khách hàng, đơn huỷ cưỡng chế...',
-      buttonColor: const Color(0xFF7C3AED),
+      buttonColor: AppColors.crimson,
       buttonIcon: Icons.assignment_late_rounded,
       buttonLabel: 'CƯỠNG CHẾ ĐỔI TRẠNG THÁI',
       clearSelectionOnSuccess: true,
@@ -373,14 +450,23 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
       itemSubtitle: (o) =>
           '${o.shipping.receiverName} · Trạng thái: ${o.status.name}',
       initialValueText: (_) => OrderStatus.canceled.name,
-      buildSelectionSummary: (o) => [
-        Text('Mã đơn: ${o.shortCode}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        Text('Khách: ${o.shipping.receiverName} (${o.shipping.phone})',
-            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-        Text('Trạng thái hiện tại: ${o.status.name}',
-            style: const TextStyle(
-                fontSize: 13, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+      buildSelectionSummary: (o, currentText) => [
+        Text(
+          'Mã đơn: ${o.shortCode} • ${o.shipping.receiverName} (${o.shipping.phone})',
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13.5,
+            color: AppColors.onSurface,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _ComparisonPair(
+          beforeLabel: 'TRẠNG THÁI HIỆN TẠI',
+          beforeValue: o.status.name.toUpperCase(),
+          afterLabel: 'CHUYỂN SANG',
+          afterValue: currentText.trim().toUpperCase(),
+          afterColor: AppColors.crimson,
+        ),
       ],
       buildInputField: (valueCtrl, onValueChanged) {
         final current = OrderStatus.values.firstWhere(
@@ -389,9 +475,8 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
         );
         return DropdownButtonFormField<OrderStatus>(
           value: current,
-          decoration: const InputDecoration(
-            labelText: 'Chuyển sang trạng thái *',
-            border: OutlineInputBorder(),
+          decoration: adminInputDecoration(
+            label: 'Chuyển sang trạng thái *',
           ),
           items: [
             for (final s in OrderStatus.values)
@@ -419,29 +504,115 @@ class _AdminBreakGlassScreenState extends ConsumerState<AdminBreakGlassScreen> {
   }
 }
 
+class _ComparisonPair extends StatelessWidget {
+  const _ComparisonPair({
+    required this.beforeLabel,
+    required this.beforeValue,
+    required this.afterLabel,
+    required this.afterValue,
+    required this.afterColor,
+  });
+
+  final String beforeLabel;
+  final String beforeValue;
+  final String afterLabel;
+  final String afterValue;
+  final Color afterColor;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(String label, String val, Color fg, Color bg, Color border) {
+      return Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: AppColors.outline,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              val,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: card(
+            beforeLabel,
+            beforeValue,
+            AppColors.onSurface,
+            AppColors.surfaceLow,
+            AppColors.line,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 6),
+          child: Icon(
+            Icons.arrow_forward_rounded,
+            size: 16,
+            color: AppColors.outline,
+          ),
+        ),
+        Expanded(
+          child: card(
+            afterLabel,
+            afterValue,
+            afterColor,
+            AppColors.crimsonBg.withValues(alpha: 0.45),
+            AppColors.crimson.withValues(alpha: 0.3),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SecurityBadge extends StatelessWidget {
   const _SecurityBadge();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEE2E2),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        color: AppColors.crimsonBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.crimson.withValues(alpha: 0.3)),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.shield_rounded, color: Color(0xFFDC2626), size: 14),
+          Icon(Icons.shield_rounded, color: AppColors.crimson, size: 14),
           SizedBox(width: 4),
           Text(
             'Admin Override',
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
-              color: Color(0xFFB91C1C),
+              color: AppColors.crimson,
             ),
           ),
         ],
@@ -493,7 +664,7 @@ class _BreakGlassSplitPane<T> extends StatefulWidget {
   final String Function(T) itemTitle;
   final String Function(T) itemSubtitle;
   final String Function(T) initialValueText;
-  final List<Widget> Function(T) buildSelectionSummary;
+  final List<Widget> Function(T, String currentValueText) buildSelectionSummary;
   final Widget Function(TextEditingController ctrl, ValueChanged<String> setVal)
       buildInputField;
   final String? Function(String value)? validateValue;
@@ -521,8 +692,8 @@ class _BreakGlassSplitPaneState<T> extends State<_BreakGlassSplitPane<T>> {
     AppFeedback.showSnackBar(
       context,
       msg,
-      isError: bg == Colors.red,
-      backgroundColor: bg == Colors.red ? null : bg,
+      isError: bg == AppColors.crimson,
+      backgroundColor: bg == AppColors.crimson ? null : bg,
     );
   }
 
@@ -531,67 +702,74 @@ class _BreakGlassSplitPaneState<T> extends State<_BreakGlassSplitPane<T>> {
     if (item == null) return;
     final valErr = widget.validateValue?.call(_valueCtrl.text);
     if (valErr != null) {
-      _showSnack(valErr, Colors.red);
+      _showSnack(valErr, AppColors.crimson);
       return;
     }
     final reason = _reasonCtrl.text.trim();
     if (reason.isEmpty) {
-      _showSnack('BẮT BUỘC nhập lý do can thiệp Break-Glass!', Colors.red);
+      _showSnack(
+        'BẮT BUỘC nhập lý do can thiệp Break-Glass!',
+        AppColors.crimson,
+      );
       return;
     }
     try {
       final successMsg = await widget.onExecute(item, _valueCtrl.text, reason);
       if (!mounted) return;
-      _showSnack(successMsg, const Color(0xFF10B981));
+      _showSnack(successMsg, AppColors.emerald);
       setState(() {
         _reasonCtrl.clear();
         if (widget.clearSelectionOnSuccess) _selected = null;
       });
     } catch (e) {
-      if (mounted) _showSnack('Lỗi: $e', Colors.red);
+      if (mounted) _showSnack('Lỗi: $e', AppColors.crimson);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return widget.asyncItems.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: CircularProgressIndicator(color: AppColors.navyPrimary),
+        ),
+      ),
       error: (e, _) => Center(
-        child: Text('${widget.errorPrefix}: $e',
-            style: const TextStyle(color: Colors.red)),
+        child: Text(
+          '${widget.errorPrefix}: $e',
+          style: const TextStyle(color: AppColors.crimson),
+        ),
       ),
       data: (all) {
         final q = _searchQuery.toLowerCase();
         final filtered = all.where((it) => widget.matchesSearch(it, q)).toList();
 
-        final boxDeco = BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        );
+        final boxDeco = adminCardDecoration(radius: 14);
 
         return LayoutBuilder(
           builder: (context, constraints) {
             final isCompact = constraints.maxWidth < 760;
             final leftPane = Container(
-              padding: EdgeInsets.all(isCompact ? 14 : 16),
+              padding: EdgeInsets.all(isCompact ? 14 : 18),
               decoration: boxDeco,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.leftTitle,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: Color(0xFF0F172A))),
+                  Text(
+                    widget.leftTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
-                    decoration: InputDecoration(
-                      hintText: widget.searchHint,
+                    decoration: adminInputDecoration(
+                      hint: widget.searchHint,
                       prefixIcon: const Icon(Icons.search_rounded),
-                      border: const OutlineInputBorder(),
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      isDense: true,
                     ),
                     onChanged: (val) => setState(() => _searchQuery = val),
                   ),
@@ -608,14 +786,30 @@ class _BreakGlassSplitPaneState<T> extends State<_BreakGlassSplitPane<T>> {
                           final isChosen = _selected != null &&
                               widget.itemId(_selected as T) == widget.itemId(it);
                           return ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             selected: isChosen,
-                            selectedTileColor: const Color(0xFFEFF6FF),
-                            title: Text(widget.itemTitle(it),
-                                style: const TextStyle(
-                                    fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: Text(widget.itemSubtitle(it),
-                                style: const TextStyle(
-                                    fontSize: 12, color: Color(0xFF64748B))),
+                            selectedTileColor: AppColors.surfaceLow,
+                            title: Text(
+                              widget.itemTitle(it),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: isChosen
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: isChosen
+                                    ? AppColors.navyPrimary
+                                    : AppColors.onSurface,
+                              ),
+                            ),
+                            subtitle: Text(
+                              widget.itemSubtitle(it),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
                             onTap: () => setState(() {
                               _selected = it;
                               _valueCtrl.text = widget.initialValueText(it);
@@ -640,50 +834,61 @@ class _BreakGlassSplitPaneState<T> extends State<_BreakGlassSplitPane<T>> {
                           widget.emptySelectionHint,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              color: Color(0xFF64748B), fontSize: 14),
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                     )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.rightTitle,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                color: Color(0xFF0F172A))),
-                        const SizedBox(height: 16),
-                        ...widget.buildSelectionSummary(_selected as T),
+                        Text(
+                          widget.rightTitle,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _valueCtrl,
+                          builder: (_, val, __) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: widget.buildSelectionSummary(
+                              _selected as T,
+                              val.text,
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         widget.buildInputField(_valueCtrl, (val) {
                           setState(() => _valueCtrl.text = val);
                         }),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         TextField(
                           controller: _reasonCtrl,
                           maxLines: 3,
-                          decoration: InputDecoration(
-                            labelText: widget.reasonLabel,
-                            hintText: widget.reasonHint,
-                            border: const OutlineInputBorder(),
+                          decoration: adminInputDecoration(
+                            label: widget.reasonLabel,
+                            hint: widget.reasonHint,
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
+                            style: adminPrimaryButtonStyle(
                               backgroundColor: widget.buttonColor,
-                              foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: _submit,
                             icon: Icon(widget.buttonIcon),
-                            label: Text(widget.buttonLabel,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
+                            label: Text(
+                              widget.buttonLabel,
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
                       ],
@@ -707,6 +912,182 @@ class _BreakGlassSplitPaneState<T> extends State<_BreakGlassSplitPane<T>> {
           },
         );
       },
+    );
+  }
+}
+
+class _BreakGlassAuditTrailSection extends ConsumerWidget {
+  const _BreakGlassAuditTrailSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logsAsync = ref.watch(breakGlassAuditLogsProvider);
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: adminCardDecoration(radius: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: const BoxDecoration(
+              color: AppColors.canvas,
+              border: Border(bottom: BorderSide(color: AppColors.line)),
+            ),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.history_edu_rounded,
+                      size: 19,
+                      color: AppColors.crimson,
+                    ),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Nhật ký Break-Glass gần đây (Audit Trail)',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                adminPillBadge(
+                  'Immutable / Append-only',
+                  fg: AppColors.navyPrimary,
+                  bg: AppColors.primaryFixed,
+                  borderColor: Colors.transparent,
+                  icon: Icons.lock_outline_rounded,
+                  fontSize: 11,
+                ),
+              ],
+            ),
+          ),
+          logsAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.navyPrimary),
+              ),
+            ),
+            error: (_, __) => const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Không tải được nhật ký Break-Glass.',
+                style: TextStyle(fontSize: 12.5, color: AppColors.outline),
+              ),
+            ),
+            data: (logs) {
+              if (logs.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'Chưa ghi nhận thao tác can thiệp Break-Glass nào gần đây.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (var i = 0; i < logs.take(8).length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: AppColors.crimsonBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.gavel_rounded,
+                              size: 16,
+                              color: AppColors.crimson,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      logs[i].action.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.crimson,
+                                      ),
+                                    ),
+                                    Text(
+                                      logs[i].createdAt != null
+                                          ? formatDateTime(logs[i].createdAt!)
+                                          : 'Vừa xong',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: AppColors.outline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (logs[i].details != null &&
+                                    logs[i].details!.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    logs[i].details!,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
+                                ],
+                                if (logs[i].reason != null &&
+                                    logs[i].reason!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Lý do: "${logs[i].reason}" • ${logs[i].actorEmail ?? logs[i].userId}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

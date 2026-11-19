@@ -1,6 +1,6 @@
 // lib/features/auth/login_form.dart
-// Form Đăng nhập — prototype CW.login.
-// Checklist 2.1: đăng nhập bằng Email & Password, lỗi hiện inline dưới ô bị sai.
+// Form Đăng nhập — phong cách Stitch Tech Commerce Minimal.
+// Đăng nhập bằng Email & Password qua Firebase Auth, hỗ trợ ghi nhớ tài khoản.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +14,9 @@ import 'auth_form_widgets.dart';
 import 'forgot_password_dialog.dart';
 
 class LoginForm extends ConsumerStatefulWidget {
-  const LoginForm({super.key});
+  const LoginForm({super.key, this.onForgotPassword});
+
+  final VoidCallback? onForgotPassword;
 
   @override
   ConsumerState<LoginForm> createState() => _LoginFormState();
@@ -29,6 +31,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   final _passwordController = TextEditingController();
   bool _obscurePwd = true;
   bool _rememberAccount = false;
+  bool _loadedSavedEmail = false;
   String? _serverError;
 
   @override
@@ -45,6 +48,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       if (mounted && remember && savedEmail.isNotEmpty) {
         setState(() {
           _rememberAccount = true;
+          _loadedSavedEmail = true;
           _emailController.text = savedEmail;
         });
       }
@@ -101,95 +105,88 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       key: _formKey,
       child: Column(
         key: const ValueKey('LoginForm'),
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Đăng nhập',
+            'Chào mừng trở lại!',
             key: const ValueKey('title'),
             style: theme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
+              color: AppColors.onSurface,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
-            'Dùng tài khoản đã đăng ký để xem đơn và lịch sử mua.',
-            style: theme.bodyMedium?.copyWith(color: kAuthInkMuted),
+            'Đăng nhập tài khoản DHHShop để nhận ưu đãi cá nhân hóa và quản lý đơn hàng.',
+            style: theme.bodyMedium?.copyWith(
+              color: kAuthInkMuted,
+              height: 1.45,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           authFieldLabel('Email'),
           const SizedBox(height: 8),
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: authInputDecoration(),
+            decoration: authInputDecoration(
+              hint: 'khachhang@dhhshop.vn',
+              prefixIcon: const Icon(
+                Icons.alternate_email_rounded,
+                size: 19,
+                color: kAuthInkMuted,
+              ),
+              suffixIcon: _loadedSavedEmail && _rememberAccount
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryFixed,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bookmark_rounded,
+                              size: 12,
+                              color: kAuthBrandBlue,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Đã lưu',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: kAuthBrandBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
             validator: (value) {
               if (value == null || value.isEmpty) return 'Vui lòng nhập email';
               if (!value.contains('@')) return 'Email không hợp lệ';
               return null;
             },
           ),
-          const SizedBox(height: 13),
-          authFieldLabel('Mật khẩu'),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _passwordController,
-            obscureText: _obscurePwd,
-            decoration: authInputDecoration(
-              suffixIcon: authPasswordToggle(
-                obscure: _obscurePwd,
-                onPressed: () => setState(() => _obscurePwd = !_obscurePwd),
-              ),
-            ),
-            validator: (value) => (value == null || value.isEmpty)
-                ? 'Vui lòng nhập mật khẩu'
-                : null,
-          ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: () =>
-                    setState(() => _rememberAccount = !_rememberAccount),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: Checkbox(
-                          key: const ValueKey('rememberAccountCheckbox'),
-                          value: _rememberAccount,
-                          activeColor: kAuthBrandBlue,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                          onChanged: (val) =>
-                              setState(() => _rememberAccount = val ?? false),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Ghi nhớ tài khoản',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.ink2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              authFieldLabel('Mật khẩu'),
               TextButton(
-                onPressed: () => showForgotPasswordDialog(context),
+                onPressed: widget.onForgotPassword ??
+                    () => showForgotPasswordDialog(context),
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
@@ -206,21 +203,86 @@ class _LoginFormState extends ConsumerState<LoginForm> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: _obscurePwd,
+            onFieldSubmitted: (_) => _handleLogin(),
+            decoration: authInputDecoration(
+              hint: '••••••••••••',
+              prefixIcon: const Icon(
+                Icons.lock_outline_rounded,
+                size: 19,
+                color: kAuthInkMuted,
+              ),
+              suffixIcon: authPasswordToggle(
+                obscure: _obscurePwd,
+                onPressed: () => setState(() => _obscurePwd = !_obscurePwd),
+              ),
+            ),
+            validator: (value) => (value == null || value.isEmpty)
+                ? 'Vui lòng nhập mật khẩu'
+                : null,
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () =>
+                setState(() => _rememberAccount = !_rememberAccount),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: Checkbox(
+                      key: const ValueKey('rememberAccountCheckbox'),
+                      value: _rememberAccount,
+                      activeColor: kAuthBrandBlue,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (val) =>
+                          setState(() => _rememberAccount = val ?? false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Ghi nhớ tài khoản',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           if (_serverError != null) ...[
             const SizedBox(height: 10),
             AuthErrorBox(message: _serverError!),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           AuthPrimaryButton(
             label: 'Đăng nhập',
+            icon: Icons.lock_open_rounded,
             isLoading: isLoading,
             onPressed: _handleLogin,
           ),
-          const SizedBox(height: 13),
-          AuthSwitchLink(
-            prefix: 'Chưa có tài khoản? ',
-            actionLabel: 'Đăng ký miễn phí',
-            onTap: () => ref.read(isLoginProvider.notifier).state = false,
+          const SizedBox(height: 14),
+          Center(
+            child: AuthSwitchLink(
+              prefix: 'Chưa có tài khoản? ',
+              actionLabel: 'Đăng ký miễn phí',
+              onTap: () => ref.read(isLoginProvider.notifier).state = false,
+            ),
           ),
         ],
       ),

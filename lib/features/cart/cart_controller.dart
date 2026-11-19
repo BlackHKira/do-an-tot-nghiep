@@ -69,8 +69,12 @@ class CartNotifier extends Notifier<Map<String, int>> {
       remove(productId);
       return;
     }
+    final isNew = !state.containsKey(productId);
     state = {...state, productId: quantity};
     _sync(() => ref.read(cartRepositoryProvider).upsertEntry(productId, quantity));
+    if (isNew) {
+      ref.read(cartSelectionProvider.notifier).toggleGroup([productId], select: true);
+    }
   }
 
   void remove(String productId) {

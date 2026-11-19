@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/revenue_calculator.dart';
+import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../widgets/seller_shared.dart';
 
@@ -66,9 +67,9 @@ class OrderRevenueDetailDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line),
             ),
             child: Column(
               children: [
@@ -106,9 +107,9 @@ class OrderRevenueDetailDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
+              color: AppColors.emeraldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFA7F3D0)),
             ),
             child: Column(
               children: [
@@ -120,14 +121,14 @@ class OrderRevenueDetailDialog extends StatelessWidget {
                 _BreakdownRow(
                   '− Phí vận chuyển nội địa',
                   '- ${currencyFormat.format(order.deliveryFee)}',
-                  valueColor: const Color(0xFF64748B),
+                  valueColor: AppColors.onSurfaceVariant,
                 ),
-                const Divider(height: 16, color: Color(0xFFBBF7D0)),
+                const Divider(height: 16, color: Color(0xFFA7F3D0)),
                 _BreakdownRow(
                   'Doanh thu thực nhận',
                   currencyFormat.format(netRevenue),
                   emphasize: true,
-                  valueColor: const Color(0xFF059669),
+                  valueColor: AppColors.emerald,
                 ),
               ],
             ),

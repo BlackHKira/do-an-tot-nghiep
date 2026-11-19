@@ -1,5 +1,7 @@
 // lib/features/seller/seller_revenue_screen.dart
-// Màn hình Quản lý Doanh thu theo Đơn hàng cho Người bán & Admin.
+// Màn hình Quản lý Doanh thu & Đối soát theo Đơn hàng (Stitch Screen 13 UC-18).
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +30,8 @@ class SellerRevenueScreen extends ConsumerStatefulWidget {
   const SellerRevenueScreen({super.key});
 
   @override
-  ConsumerState<SellerRevenueScreen> createState() => _SellerRevenueScreenState();
+  ConsumerState<SellerRevenueScreen> createState() =>
+      _SellerRevenueScreenState();
 }
 
 class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
@@ -123,16 +126,15 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
       AppFeedback.showSnackBar(
         context,
         'Không có dữ liệu đơn hàng để xuất báo cáo.',
-        backgroundColor: const Color(0xFFF59E0B),
+        backgroundColor: AppColors.amberWarn,
       );
       return;
     }
 
     final dateFmt = DateFormat('dd/MM/yyyy');
     final fileDateFmt = DateFormat('dd_MM_yyyy');
-    final startStr = _appliedStart != null
-        ? fileDateFmt.format(_appliedStart!)
-        : 'All';
+    final startStr =
+        _appliedStart != null ? fileDateFmt.format(_appliedStart!) : 'All';
     final endStr = _appliedEnd != null
         ? fileDateFmt.format(_appliedEnd!)
         : fileDateFmt.format(DateTime.now());
@@ -177,7 +179,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
     final db = ref.watch(firestoreProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: ordersAsync.when(
         loading: () => const AppLoadingState(
           message: 'Đang tải dữ liệu doanh thu đơn hàng...',
@@ -188,7 +190,9 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             if (!RevenueCalculator.isValidRevenueOrder(o)) return false;
             if (_appliedStart != null && _appliedEnd != null) {
               final dt = o.createdAt;
-              if (dt == null || dt.isBefore(_appliedStart!) || dt.isAfter(_appliedEnd!)) {
+              if (dt == null ||
+                  dt.isBefore(_appliedStart!) ||
+                  dt.isAfter(_appliedEnd!)) {
                 return false;
               }
             }
@@ -201,10 +205,28 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
           }).toList();
 
           final summary = RevenueCalculator.summarize(validInPeriod);
+          num qrRevenue = 0;
+          int qrCount = 0;
+          num codRevenue = 0;
+          int codCount = 0;
+          num totalShippingFee = 0;
+          for (final o in validInPeriod) {
+            final net = RevenueCalculator.orderNetRevenue(o);
+            totalShippingFee += o.deliveryFee;
+            if (o.paymentMethod == PaymentMethod.bankTransfer) {
+              qrRevenue += net;
+              qrCount++;
+            } else {
+              codRevenue += net;
+              codCount++;
+            }
+          }
+
           final tabFiltered = switch (_activeTab) {
             _RevenueTab.all => validInPeriod,
-            _RevenueTab.unpaid =>
-              validInPeriod.where((o) => !RevenueCalculator.isPaidOrder(o)).toList(),
+            _RevenueTab.unpaid => validInPeriod
+                .where((o) => !RevenueCalculator.isPaidOrder(o))
+                .toList(),
             _RevenueTab.paid =>
               validInPeriod.where(RevenueCalculator.isPaidOrder).toList(),
           };
@@ -225,13 +247,19 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                 ),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1200),
+                    constraints: const BoxConstraints(maxWidth: 1280),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildHeader(isMobile, tabFiltered),
                         const SizedBox(height: 18),
-                        _buildMetricsRow(isMobile, summary),
+                        _buildMetricsRow(
+                          summary: summary,
+                          qrRevenue: qrRevenue,
+                          qrCount: qrCount,
+                          codRevenue: codRevenue,
+                          codCount: codCount,
+                        ),
                         const SizedBox(height: 18),
                         _buildFilterCard(isMobile),
                         const SizedBox(height: 16),
@@ -260,6 +288,17 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                             endIdx: slice.endIndex,
                             db: db,
                           ),
+                        if (validInPeriod.isNotEmpty) ...[
+                          const SizedBox(height: 20),
+                          _buildChannelSplitAndSummary(
+                            summary: summary,
+                            qrRevenue: qrRevenue,
+                            qrCount: qrCount,
+                            codRevenue: codRevenue,
+                            codCount: codCount,
+                            totalShippingFee: totalShippingFee,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -273,31 +312,55 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
   }
 
   Widget _buildHeader(bool isMobile, List<Order> exportOrders) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
       child: Wrap(
-        spacing: 12,
+        spacing: 16,
         runSpacing: 12,
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Quản lý Doanh thu',
-                style: TextStyle(
-                  fontSize: isMobile ? 20 : 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'KÊNH NGƯỜI BÁN  ›  DOANH THU & ĐỐI SOÁT (UC-18)',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navyPrimary,
+                    letterSpacing: 0.7,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Thống kê doanh thu theo đơn hàng, lọc theo thời gian & trạng thái thanh toán và xuất báo cáo Excel.',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
-              ),
-            ],
+                const SizedBox(height: 6),
+                Text(
+                  'Quản lý Doanh thu',
+                  style: TextStyle(
+                    fontSize: isMobile ? 21 : 25,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Thống kê doanh thu thực thu, đối soát công nợ VietQR / COD theo thời gian & xuất báo cáo Excel.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
           ElevatedButton.icon(
             onPressed: () => _exportCsv(exportOrders),
@@ -307,10 +370,12 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
+              backgroundColor: AppColors.emerald,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 0,
             ),
           ),
@@ -319,62 +384,91 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
     );
   }
 
-  Widget _buildMetricsRow(bool isMobile, RevenueSummary summary) {
+  Widget _buildMetricsRow({
+    required RevenueSummary summary,
+    required num qrRevenue,
+    required int qrCount,
+    required num codRevenue,
+    required int codCount,
+  }) {
     final cards = [
       AppMetricCard(
-        title: 'Tổng doanh thu',
-        tooltip:
-            'Tổng doanh thu bán hàng bao gồm cả doanh thu chưa thanh toán và đã thanh toán\n(Tổng doanh thu = Chưa thanh toán + Đã thanh toán)',
-        value: _currencyFmt.format(summary.totalRevenue),
-        subtitle: '${summary.totalValidOrders} đơn hàng hợp lệ trong kỳ',
-        color: AppColors.brand600,
-        iconBgColor: const Color(0xFFEFF6FF),
-        icon: Icons.account_balance_wallet_rounded,
-        iconOnRight: true,
-      ),
-      AppMetricCard(
-        title: 'Doanh thu chưa thanh toán',
-        tooltip:
-            'Doanh thu của tất cả các đơn hàng đang xử lý (Chờ xác nhận, Đã xác nhận, Đang đóng gói, Đang giao), trừ những đơn đã hủy, hoàn hàng và đã nhận hàng.',
-        value: _currencyFmt.format(summary.unpaidRevenue),
-        subtitle: '${summary.unpaidCount} đơn chưa thanh toán',
-        color: const Color(0xFFD97706),
-        iconBgColor: const Color(0xFFFEF3C7),
-        icon: Icons.schedule_rounded,
-        iconOnRight: true,
-      ),
-      AppMetricCard(
-        title: 'Doanh thu đã thanh toán',
+        title: 'Tổng doanh thu thực thu',
         tooltip:
             'Doanh thu của tất cả các đơn hàng ở trạng thái Đã nhận hàng (Đã giao / Hoàn tất) hoặc đã thanh toán thành công.',
         value: _currencyFmt.format(summary.paidRevenue),
-        subtitle: '${summary.paidCount} đơn đã thanh toán',
-        color: const Color(0xFF059669),
-        iconBgColor: const Color(0xFFD1FAE5),
+        subtitle:
+            '${summary.paidCount} đơn đã thu · Tổng kỳ ${_currencyFmt.format(summary.totalRevenue)}',
+        color: AppColors.emerald,
+        iconBgColor: AppColors.emeraldBg,
         icon: Icons.verified_rounded,
+        valueColor: AppColors.emerald,
+        iconOnRight: true,
+      ),
+      AppMetricCard(
+        title: 'Doanh thu chờ đối soát',
+        tooltip:
+            'Doanh thu của các đơn hàng đang xử lý (Chờ xác nhận, Đã xác nhận, Đang đóng gói, Đang giao), chưa hoàn tất thanh toán.',
+        value: _currencyFmt.format(summary.unpaidRevenue),
+        subtitle: '${summary.unpaidCount} đơn chờ đối soát thanh toán',
+        color: AppColors.amberWarn,
+        iconBgColor: AppColors.amberBg,
+        icon: Icons.schedule_rounded,
+        valueColor: AppColors.onSurface,
+        iconOnRight: true,
+      ),
+      AppMetricCard(
+        title: 'Kênh VietQR (Chuyển khoản)',
+        value: _currencyFmt.format(qrRevenue),
+        subtitle: '$qrCount đơn thanh toán qua VietQR EMVCo',
+        color: AppColors.navyPrimary,
+        iconBgColor: AppColors.surfaceLow,
+        icon: Icons.qr_code_2_rounded,
+        valueColor: AppColors.navyPrimary,
+        iconOnRight: true,
+      ),
+      AppMetricCard(
+        title: 'Kênh COD (Thu hộ)',
+        value: _currencyFmt.format(codRevenue),
+        subtitle: '$codCount đơn giao hàng thu tiền mặt (COD)',
+        color: AppColors.flame,
+        iconBgColor: AppColors.flameSoft,
+        icon: Icons.local_shipping_rounded,
+        valueColor: AppColors.flame,
         iconOnRight: true,
       ),
     ];
 
-    final children = [
-      for (int i = 0; i < cards.length; i++) ...[
-        if (i > 0) SizedBox(width: isMobile ? 0 : 14, height: isMobile ? 12 : 0),
-        if (isMobile) cards[i] else Expanded(child: cards[i]),
-      ],
-    ];
-
-    return isMobile
-        ? Column(children: children)
-        : Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final w = constraints.maxWidth;
+        final cols = w < 560 ? 1 : (w < 1040 ? 2 : 4);
+        const spacing = 12.0;
+        final cardWidth =
+            ((w - spacing * (cols - 1)) / cols).floorToDouble();
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final c in cards)
+              SizedBox(
+                width: cardWidth,
+                child: c,
+              ),
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildFilterCard(bool isMobile) {
     return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      padding: EdgeInsets.all(isMobile ? 14 : 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,7 +485,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             const SizedBox(height: 6),
             const Text(
               'Đang hiển thị toàn bộ thời gian',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ],
           const SizedBox(height: 14),
@@ -434,23 +528,31 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFBFDBFE)),
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.line),
           ),
           child: const Row(
             children: [
-              Icon(Icons.info_outline_rounded, size: 17, color: AppColors.brand600),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 17,
+                color: AppColors.navyPrimary,
+              ),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Công thức doanh thu đơn hàng = Tổng giá trị đơn hàng − Phí vận chuyển nội địa (Chưa thanh toán: Ngày dự kiến TT = Ngày đặt + 30 ngày)',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF1E3A8A)),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.onPrimaryFixed,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
@@ -479,8 +581,8 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
     final dateFmt = DateFormat('dd/MM/yyyy');
     final paginationBar = Container(
       decoration: const BoxDecoration(
-        color: Color(0xFFF8FAFC),
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        color: AppColors.surfaceLow,
+        border: Border(top: BorderSide(color: AppColors.line)),
       ),
       child: AppPaginationBar(
         currentPage: safePage,
@@ -504,8 +606,8 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.line),
             ),
             clipBehavior: Clip.antiAlias,
             child: paginationBar,
@@ -517,8 +619,9 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -531,21 +634,21 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               2: FlexColumnWidth(2.0),
               3: FlexColumnWidth(1.6),
               4: FlexColumnWidth(1.5),
-              5: FixedColumnWidth(76),
+              5: FixedColumnWidth(116),
             },
             rows: [
               TableRow(
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF8FAFC),
-                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                  color: AppColors.surfaceLow,
+                  border: Border(bottom: BorderSide(color: AppColors.line)),
                 ),
                 children: [
-                  sellerTableHeaderCell('Thông tin đơn hàng'),
-                  sellerTableHeaderCell('Trạng thái TT'),
-                  sellerTableHeaderCell('Phương thức thanh toán'),
-                  sellerTableHeaderCell('Số tiền thanh toán'),
-                  sellerTableHeaderCell(_dateColumnTitle),
-                  sellerTableHeaderCell('Chi tiết', alignCenter: true),
+                  sellerTableHeaderCell('THÔNG TIN ĐƠN HÀNG'),
+                  sellerTableHeaderCell('TRẠNG THÁI TT'),
+                  sellerTableHeaderCell('PHƯƠNG THỨC'),
+                  sellerTableHeaderCell('SỐ TIỀN THỰC THU'),
+                  sellerTableHeaderCell(_dateColumnTitle.toUpperCase()),
+                  sellerTableHeaderCell('CHI TIẾT', alignCenter: true),
                 ],
               ),
               for (final order in orders) _buildOrderRow(order, dateFmt, db),
@@ -577,11 +680,12 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
         : '?';
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,13 +694,13 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             children: [
               CircleAvatar(
                 radius: 17,
-                backgroundColor: const Color(0xFFEFF6FF),
+                backgroundColor: AppColors.surfaceLow,
                 child: Text(
                   initial,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: AppColors.brand600,
+                    color: AppColors.navyPrimary,
                   ),
                 ),
               ),
@@ -612,7 +716,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.onSurface,
                       ),
                     ),
                     Text(
@@ -621,7 +725,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF64748B),
+                        color: AppColors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -630,10 +734,8 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               const SizedBox(width: 8),
               SellerStatusPill(
                 label: isPaid ? 'Đã thanh toán' : 'Chưa thanh toán',
-                bgColor:
-                    isPaid ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
-                fgColor:
-                    isPaid ? const Color(0xFF059669) : const Color(0xFFD97706),
+                bgColor: isPaid ? AppColors.emeraldBg : AppColors.amberBg,
+                fgColor: isPaid ? AppColors.emerald : AppColors.amberWarn,
               ),
             ],
           ),
@@ -642,7 +744,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: AppColors.surfaceLow,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Wrap(
@@ -651,11 +753,17 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               children: [
                 Text(
                   'PT: ${order.paymentMethod.label}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurface,
+                  ),
                 ),
                 Text(
                   '$_dateColumnTitle: ${payDate != null ? dateFmt.format(payDate) : '—'}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -669,14 +777,17 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                   children: [
                     const Text(
                       'Số tiền thanh toán',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                     ),
                     Text(
                       _currencyFmt.format(netRevenue),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.flame,
                       ),
                     ),
                   ],
@@ -684,17 +795,25 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: () => _openRevenueDetail(order, db),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navyPrimary,
+                  backgroundColor: AppColors.surfaceLow,
+                  side: const BorderSide(color: AppColors.line),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(
                   Icons.visibility_outlined,
                   size: 17,
-                  color: AppColors.brand600,
+                  color: AppColors.navyPrimary,
                 ),
                 label: const Text(
                   'Xem chi tiết',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.brand600,
+                    color: AppColors.navyPrimary,
                   ),
                 ),
               ),
@@ -715,7 +834,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
 
     return TableRow(
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+        border: Border(bottom: BorderSide(color: AppColors.line)),
       ),
       children: [
         Padding(
@@ -724,13 +843,13 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             children: [
               CircleAvatar(
                 radius: 17,
-                backgroundColor: const Color(0xFFEFF6FF),
+                backgroundColor: AppColors.surfaceLow,
                 child: Text(
                   initial,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: AppColors.brand600,
+                    color: AppColors.navyPrimary,
                   ),
                 ),
               ),
@@ -746,12 +865,15 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
-                        color: Color(0xFF0F172A),
+                        color: AppColors.onSurface,
                       ),
                     ),
                     Text(
                       '#${order.shortCode} • ${order.status.label}',
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -765,8 +887,8 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             alignment: Alignment.centerLeft,
             child: SellerStatusPill(
               label: isPaid ? 'Đã thanh toán' : 'Chưa thanh toán',
-              bgColor: isPaid ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
-              fgColor: isPaid ? const Color(0xFF059669) : const Color(0xFFD97706),
+              bgColor: isPaid ? AppColors.emeraldBg : AppColors.amberBg,
+              fgColor: isPaid ? AppColors.emerald : AppColors.amberWarn,
             ),
           ),
         ),
@@ -774,7 +896,11 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Text(
             order.paymentMethod.label,
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155)),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         Padding(
@@ -784,7 +910,7 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
             style: const TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 13.5,
-              color: Color(0xFF0F172A),
+              color: AppColors.flame,
             ),
           ),
         ),
@@ -792,21 +918,380 @@ class _SellerRevenueScreenState extends ConsumerState<SellerRevenueScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Text(
             payDate != null ? dateFmt.format(payDate) : '—',
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.onSurfaceVariant,
+            ),
           ),
         ),
         Center(
-          child: IconButton(
-            tooltip: 'Xem chi tiết doanh thu đơn hàng',
+          child: TextButton(
             onPressed: () => _openRevenueDetail(order, db),
-            icon: const Icon(
-              Icons.visibility_outlined,
-              size: 19,
-              color: AppColors.brand600,
+            style: TextButton.styleFrom(
+              backgroundColor: AppColors.surfaceLow,
+              foregroundColor: AppColors.navyPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Xem chi tiết',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
         ),
       ],
     );
   }
+
+  Widget _buildChannelSplitAndSummary({
+    required RevenueSummary summary,
+    required num qrRevenue,
+    required int qrCount,
+    required num codRevenue,
+    required int codCount,
+    required num totalShippingFee,
+  }) {
+    final total = summary.totalRevenue;
+    final qrRatio = total <= 0 ? 0.0 : (qrRevenue / total).clamp(0.0, 1.0);
+    final codRatio = total <= 0 ? 0.0 : (codRevenue / total).clamp(0.0, 1.0);
+
+    final channelCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tỷ Trọng Kênh Thanh Toán',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Phân bổ doanh thu thực nhận theo phương thức VietQR & COD',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackDonut = constraints.maxWidth < 400;
+              final donut = SizedBox(
+                width: 112,
+                height: 112,
+                child: CustomPaint(
+                  painter: _SplitDonutPainter(qrRatio: qrRatio),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${(qrRatio * 100).round()}%',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navyPrimary,
+                          ),
+                        ),
+                        const Text(
+                          'VietQR',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+
+              final bars = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ChannelProgressItem(
+                    label: 'Chuyển khoản VietQR ($qrCount đơn)',
+                    amount: _currencyFmt.format(qrRevenue),
+                    ratio: qrRatio,
+                    color: AppColors.navyPrimary,
+                  ),
+                  const SizedBox(height: 14),
+                  _ChannelProgressItem(
+                    label: 'Thu hộ COD ($codCount đơn)',
+                    amount: _currencyFmt.format(codRevenue),
+                    ratio: codRatio,
+                    color: AppColors.flameBright,
+                  ),
+                ],
+              );
+
+              if (stackDonut) {
+                return Column(
+                  children: [
+                    Center(child: donut),
+                    const SizedBox(height: 16),
+                    bars,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  donut,
+                  const SizedBox(width: 20),
+                  Expanded(child: bars),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+
+    final accountingCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tổng Kết Đối Soát Kế Toán',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Áp dụng cho ${summary.totalValidOrders} đơn hàng hợp lệ trong kỳ',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SummaryRow(
+            'Doanh thu thực thu (Đã TT)',
+            _currencyFmt.format(summary.paidRevenue),
+            valueColor: AppColors.emerald,
+          ),
+          const Divider(height: 16, color: AppColors.line),
+          _SummaryRow(
+            'Công nợ chờ đối soát (Chưa TT)',
+            _currencyFmt.format(summary.unpaidRevenue),
+            valueColor: AppColors.amberWarn,
+          ),
+          const Divider(height: 16, color: AppColors.line),
+          _SummaryRow(
+            'Phí vận chuyển nội địa đã khấu trừ',
+            '- ${_currencyFmt.format(totalShippingFee)}',
+            valueColor: AppColors.onSurfaceVariant,
+          ),
+          const Divider(height: 18, color: AppColors.line),
+          _SummaryRow(
+            'Tổng doanh thu ròng trong kỳ',
+            _currencyFmt.format(summary.totalRevenue),
+            emphasize: true,
+            valueColor: AppColors.navyPrimary,
+          ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        if (constraints.maxWidth < 860) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              channelCard,
+              const SizedBox(height: 16),
+              accountingCard,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 6, child: channelCard),
+            const SizedBox(width: 16),
+            Expanded(flex: 5, child: accountingCard),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ChannelProgressItem extends StatelessWidget {
+  const _ChannelProgressItem({
+    required this.label,
+    required this.amount,
+    required this.ratio,
+    required this.color,
+  });
+
+  final String label;
+  final String amount;
+  final double ratio;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${(ratio * 100).round()}%',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          amount,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            backgroundColor: AppColors.surfaceLow,
+            valueColor: AlwaysStoppedAnimation(color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow(
+    this.label,
+    this.value, {
+    this.emphasize = false,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasize;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: emphasize ? 14 : 13,
+              fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
+              color: emphasize ? AppColors.onSurface : AppColors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: emphasize ? 16 : 13.5,
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? AppColors.onSurface,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SplitDonutPainter extends CustomPainter {
+  _SplitDonutPainter({required this.qrRatio});
+
+  final double qrRatio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - 14) / 2;
+    const strokeWidth = 13.0;
+
+    final trackPaint = Paint()
+      ..color = AppColors.flameBright
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (qrRatio > 0) {
+      final qrPaint = Paint()
+        ..color = AppColors.navyPrimary
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = strokeWidth;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2,
+        2 * math.pi * qrRatio.clamp(0.0, 1.0),
+        false,
+        qrPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SplitDonutPainter oldDelegate) =>
+      oldDelegate.qrRatio != qrRatio;
 }

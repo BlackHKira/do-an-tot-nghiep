@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/chatbot_settings.dart';
 import '../models/operations_settings.dart';
+import '../models/store_settings.dart';
 import '../models/voucher_settings.dart';
 import 'firebase_providers.dart';
 
@@ -42,4 +43,16 @@ final operationsSettingsProvider = StreamProvider<OperationsSettings>((ref) {
       .map((doc) => doc.exists && doc.data() != null
           ? OperationsSettings.fromFirestore(doc.data()!)
           : OperationsSettings.defaults());
+});
+
+/// Cấu hình cửa hàng (settings/store).
+final storeSettingsProvider = StreamProvider<StoreSettings?>((ref) {
+  return ref
+      .watch(firestoreProvider)
+      .collection('settings')
+      .doc('store')
+      .snapshots()
+      .map((doc) => doc.exists && doc.data() != null
+          ? StoreSettings.fromFirestore(doc.data()!)
+          : null);
 });

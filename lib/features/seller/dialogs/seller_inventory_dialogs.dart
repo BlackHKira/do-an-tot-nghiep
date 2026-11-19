@@ -50,9 +50,9 @@ Future<void> showSellerStockAdjustmentDialog({
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        color: AppColors.surfaceLow,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.line),
                       ),
                       child: Wrap(
                         alignment: WrapAlignment.spaceAround,
@@ -154,8 +154,12 @@ Future<void> showSellerStockAdjustmentDialog({
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brand600,
+                backgroundColor: AppColors.navyPrimary,
                 foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: isSaving
                   ? null
@@ -534,7 +538,7 @@ Future<void> showSellerInventoryCsvImportDialog({
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
             children: [
-              const Icon(Icons.upload_file_rounded, color: AppColors.brand600),
+              const Icon(Icons.upload_file_rounded, color: AppColors.navyPrimary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -617,14 +621,14 @@ Future<void> showSellerInventoryCsvImportDialog({
                     children: [
                       SellerStatusPill(
                         label: 'Hợp lệ: ${matched.length} dòng',
-                        bgColor: const Color(0xFFD1FAE5),
-                        fgColor: const Color(0xFF059669),
+                        bgColor: AppColors.emeraldBg,
+                        fgColor: AppColors.emerald,
                       ),
                       if (unmatched.isNotEmpty)
                         SellerStatusPill(
                           label: 'Lỗi/Bỏ qua: ${unmatched.length} dòng',
-                          bgColor: const Color(0xFFFEE2E2),
-                          fgColor: const Color(0xFFDC2626),
+                          bgColor: AppColors.crimsonBg,
+                          fgColor: AppColors.crimson,
                         ),
                     ],
                   ),
@@ -655,8 +659,12 @@ Future<void> showSellerInventoryCsvImportDialog({
               icon: const Icon(Icons.publish_rounded, size: 18),
               label: Text('Nhập kho (${matched.length} mã)'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brand600,
+                backgroundColor: AppColors.navyPrimary,
                 foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: isImporting || matched.isEmpty
                   ? null

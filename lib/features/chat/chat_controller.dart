@@ -6,6 +6,8 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'gemini_chat_service.dart';
+
 enum ChatRole { user, bot }
 
 class ChatMessage {
@@ -48,9 +50,9 @@ class PlaceholderChatService implements ChatService {
   }
 }
 
-/// ĐỔI Ở ĐÂY khi có API thật.
+/// Dịch vụ Trợ lý AI kết nối Google Gemini API kèm mô hình RAG & Domain Guardrails.
 final chatServiceProvider =
-    Provider<ChatService>((ref) => const PlaceholderChatService());
+    Provider<ChatService>((ref) => GeminiChatService(ref));
 
 const kChatWelcome =
     'Xin chào 👋 Mình là trợ lý mua sắm DHHShop. Bạn cần tư vấn sản phẩm, '

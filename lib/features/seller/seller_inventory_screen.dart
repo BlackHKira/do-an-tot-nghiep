@@ -112,7 +112,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.canvas,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isMobile = constraints.maxWidth < 760;
@@ -153,8 +153,15 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
   }
 
   Widget _buildHeader(bool isMobile) {
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
       child: Wrap(
         spacing: 12,
         runSpacing: 12,
@@ -164,18 +171,29 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'KÊNH NGƯỜI BÁN  ›  TỒN KHO & NHẬP XUẤT',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyPrimary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Quản lý Tồn kho',
                 style: TextStyle(
-                  fontSize: isMobile ? 22 : 26,
+                  fontSize: isMobile ? 21 : 25,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.onSurface,
+                  letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 4),
               const Text(
                 'Theo dõi tồn thực tế, tồn đặt trước và lịch sử ghi phiếu nhập/xuất kho (stock_movements).',
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
               ),
             ],
           ),
@@ -184,25 +202,53 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             runSpacing: 8,
             children: [
               ChoiceChip(
-                avatar: const Icon(Icons.inventory_2_outlined, size: 17),
-                label: const Text(
+                showCheckmark: false,
+                avatar: Icon(
+                  Icons.inventory_2_outlined,
+                  size: 17,
+                  color: _activeTab == 0 ? Colors.white : AppColors.onSurfaceVariant,
+                ),
+                label: Text(
                   'Tồn kho mặt hàng',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: _activeTab == 0 ? Colors.white : AppColors.onSurfaceVariant,
+                  ),
                 ),
                 selected: _activeTab == 0,
-                selectedColor: const Color(0xFFEFF6FF),
+                backgroundColor: AppColors.surfaceLow,
+                selectedColor: AppColors.navyPrimary,
+                side: BorderSide(
+                  color: _activeTab == 0 ? AppColors.navyPrimary : AppColors.line,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 onSelected: (_) => setState(() => _activeTab = 0),
               ),
               ChoiceChip(
-                avatar: const Icon(Icons.receipt_long_outlined, size: 17),
+                showCheckmark: false,
+                avatar: Icon(
+                  Icons.receipt_long_outlined,
+                  size: 17,
+                  color: _activeTab == 1 ? Colors.white : AppColors.onSurfaceVariant,
+                ),
                 label: Text(
                   isMobile
                       ? 'Lịch sử phiếu'
                       : 'Lịch sử phiếu nhập xuất (stock_movements)',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: _activeTab == 1 ? Colors.white : AppColors.onSurfaceVariant,
+                  ),
                 ),
                 selected: _activeTab == 1,
-                selectedColor: const Color(0xFFEFF6FF),
+                backgroundColor: AppColors.surfaceLow,
+                selectedColor: AppColors.navyPrimary,
+                side: BorderSide(
+                  color: _activeTab == 1 ? AppColors.navyPrimary : AppColors.line,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 onSelected: (_) => setState(() => _activeTab = 1),
               ),
             ],
@@ -249,7 +295,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             value: '${allItems.length}',
             subtitle: 'Bấm để xem tất cả',
             icon: Icons.qr_code_2_rounded,
-            color: AppColors.brand600,
+            color: AppColors.navyPrimary,
           ),
           (
             id: 'in_stock',
@@ -257,7 +303,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             value: '$totalOnHand ($inStockCount mã đủ)',
             subtitle: 'Bấm lọc SP đủ hàng',
             icon: Icons.warehouse_outlined,
-            color: const Color(0xFF16A34A),
+            color: AppColors.emerald,
           ),
           (
             id: 'reserved',
@@ -265,7 +311,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             value: '$totalReserved ($reservedSkuCount SP)',
             subtitle: 'Bấm xem SP đang đặt',
             icon: Icons.lock_clock_outlined,
-            color: const Color(0xFFD97706),
+            color: AppColors.amberWarn,
           ),
           (
             id: 'low_or_out',
@@ -273,7 +319,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             value: '${lowOrOutItems.length} mã',
             subtitle: 'Bấm xem SP cần nhập',
             icon: Icons.warning_amber_rounded,
-            color: const Color(0xFFDC2626),
+            color: AppColors.crimson,
           ),
         ];
 
@@ -353,8 +399,9 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.line),
+                  boxShadow: AppTokens.cardShadows,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
@@ -373,8 +420,8 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
                       rows: [
                         TableRow(
                           decoration: const BoxDecoration(
-                            color: Color(0xFFF8FAFC),
-                            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                            color: AppColors.surfaceLow,
+                            border: Border(bottom: BorderSide(color: AppColors.line)),
                           ),
                           children: [
                             sellerTableHeaderCell('Mặt hàng'),
@@ -421,7 +468,7 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
       },
       decoration: InputDecoration(
         hintText: 'Tìm theo tên sản phẩm hoặc mã SKU...',
-        prefixIcon: const Icon(Icons.search, color: Color(0xFF94A3B8)),
+        prefixIcon: const Icon(Icons.search, color: AppColors.navyPrimary),
         suffixIcon: _searchCtrl.text.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear, size: 18),
@@ -434,10 +481,14 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             : null,
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: AppColors.surfaceLow,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
         ),
       ),
     );
@@ -448,10 +499,14 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
       decoration: InputDecoration(
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: AppColors.surfaceLow,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       ),
@@ -474,11 +529,12 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
     );
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,8 +565,12 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
                 icon: const Icon(Icons.flash_on_rounded, size: 17),
                 label: Text('Bù nhanh SP sắp hết (${lowOrOutItems.length})'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF59E0B),
+                  backgroundColor: AppColors.flameBright,
                   foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -519,11 +579,26 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
                   ref: ref,
                   allItems: allItems,
                 ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navyPrimary,
+                  backgroundColor: AppColors.surfaceLow,
+                  side: const BorderSide(color: AppColors.line),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.upload_file_rounded, size: 17),
                 label: const Text('Nhập kho từ Excel / CSV'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _exportInventoryCsv(filtered, catNames),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.onSurface,
+                  side: const BorderSide(color: AppColors.line2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 icon: const Icon(Icons.download_rounded, size: 17),
                 label: const Text('Xuất báo cáo Tồn kho (.CSV)'),
               ),
@@ -536,17 +611,17 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
 
   (String, Color, Color) _stockStatusBadge(SellerStockItem item) {
     if (item.isOutOfStock) {
-      return ('Hết hàng', const Color(0xFFFEE2E2), const Color(0xFFDC2626));
+      return ('Hết hàng', AppColors.crimsonBg, AppColors.crimson);
     }
     if (item.isLowStock) {
-      return ('Sắp hết hàng', const Color(0xFFFEF3C7), const Color(0xFFD97706));
+      return ('Sắp hết hàng', AppColors.amberBg, AppColors.amberWarn);
     }
-    return ('Đủ hàng', const Color(0xFFD1FAE5), const Color(0xFF059669));
+    return ('Đủ hàng', AppColors.emeraldBg, AppColors.emerald);
   }
 
   Color _availableColor(SellerStockItem item) => item.isOutOfStock
-      ? const Color(0xFFDC2626)
-      : (item.isLowStock ? const Color(0xFFD97706) : const Color(0xFF059669));
+      ? AppColors.crimson
+      : (item.isLowStock ? AppColors.amberWarn : AppColors.emerald);
 
   Widget _buildInventoryPagination(
     ({List<SellerStockItem> items, int currentPage, int totalPages, int startIndex, int endIndex}) slice,
@@ -600,11 +675,12 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
     final availableColor = _availableColor(item);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,8 +748,8 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(8),
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
@@ -709,6 +785,12 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
+                backgroundColor: AppColors.surfaceLow,
+                foregroundColor: AppColors.navyPrimary,
+                side: const BorderSide(color: AppColors.line),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () => showSellerStockAdjustmentDialog(
                 context: context,
@@ -860,7 +942,13 @@ class _SellerInventoryScreenState extends ConsumerState<SellerInventoryScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
               ),
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.surfaceLow,
+                foregroundColor: AppColors.navyPrimary,
+                side: const BorderSide(color: AppColors.line),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),

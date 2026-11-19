@@ -158,7 +158,11 @@ class SellerRepository {
     final orderRef = _db.collection('orders').doc(order.id);
     final batch = _db.batch();
 
-    batch.update(orderRef, {'status': nextStatus.name});
+    batch.update(orderRef, {
+      'status': nextStatus.name,
+      if (nextStatus == OrderStatus.delivered)
+        'delivered_at': FieldValue.serverTimestamp(),
+    });
     appendOrderHistory(
       batch,
       orderRef,
@@ -317,6 +321,97 @@ class SellerRepository {
         }
       }
     }
+
+    await batch.commit();
+  }
+
+  /// Hoàn tiền cho khách (đơn đã huỷ sau khi thanh toán hoặc đơn khách yêu cầu trả hàng trong 7 ngày).
+  /// Nếu là đơn trả hàng sau khi giao/hoàn tất, tự động nhập hoàn kho và ghi nhận `stock_movements`.
+  Future<void> refundOrderPayment({
+    required Order order,
+    required String refundNote,
+    required String staffUid,
+  }) async {
+    final orderRef = _db.collection('orders').doc(order.id);
+    final payRef = _db.collection('payments').doc(order.id);
+    final paySnap = await payRef.get();
+
+    final trimmedNote = refundNote.trim();
+    final effectiveNote =
+        trimmedNote.isEmpty ? 'Hoàn tiền cho khách' : trimmedNote;
+
+    final batch = _db.batch();
+
+    final orderUpdates = <String, dynamic>{
+      'payment_status': PaymentStatus.refunded.name,
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+    if (order.status == OrderStatus.canceled) {
+      orderUpdates['canceled_by'] = staffUid;
+      if (order.cancelReason == null || order.cancelReason!.isEmpty) {
+        orderUpdates['cancel_reason'] = effectiveNote;
+      }
+    }
+    batch.update(orderRef, orderUpdates);
+
+    if (paySnap.exists) {
+      if (paySnap.data()?['status'] == 'paid') {
+        batch.update(payRef, {
+          'status': 'refunded',
+          'refund_reason': effectiveNote,
+          'refunded_by': staffUid,
+          'refunded_at': FieldValue.serverTimestamp(),
+        });
+      }
+    } else {
+      batch.set(payRef, {
+        'order_id': order.id,
+        'method': order.paymentMethod.value,
+        'status': 'refunded',
+        'amount': order.total,
+        'refund_reason': effectiveNote,
+        'refunded_by': staffUid,
+        'refunded_at': FieldValue.serverTimestamp(),
+        'created_at': FieldValue.serverTimestamp(),
+      });
+    }
+
+    if (order.returnRequested && order.isDeliveredOrCompleted) {
+      final qtyByProduct = await fetchOrderQtyByProduct(orderRef);
+      for (final entry in qtyByProduct.entries) {
+        final invRef = _db.collection('inventory').doc(entry.key);
+        final invDoc = await invRef.get();
+        if (!invDoc.exists) continue;
+        final inv = readInventoryNumbers(invDoc.data() ?? {});
+        final qty = entry.value;
+        batch.update(invRef, {
+          'stock_on_hand': inv.onHand + qty,
+          'stock_available': inv.available + qty,
+          'stock_reserved': inv.reserved,
+          'updated_at': FieldValue.serverTimestamp(),
+        });
+        appendStockMovement(
+          _db,
+          batch,
+          productId: entry.key,
+          type: 'return',
+          quantity: qty,
+          reason: 'Nhập hoàn trả hàng đơn ${order.shortCode}: $effectiveNote',
+          actorId: staffUid,
+        );
+      }
+    }
+
+    appendOrderHistory(
+      batch,
+      orderRef,
+      fromStatus: order.status.name,
+      toStatus: order.status.name,
+      actorId: staffUid,
+      reason: order.returnRequested
+          ? 'Đã nhận hàng trả & hoàn tiền: $effectiveNote'
+          : 'Đã hoàn tiền cho khách: $effectiveNote',
+    );
 
     await batch.commit();
   }

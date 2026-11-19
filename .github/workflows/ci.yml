@@ -102,7 +102,9 @@ jobs:
       - name: flutter build web
         run: |
           flutter build web --release \
-            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}"
+            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
+            --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
 
       # Đẩy bản build lên artifact để CD lấy đúng thứ CI vừa test,
       # khỏi build lại lần nữa (pattern IMAGE_TAG của ví dụ f2c).

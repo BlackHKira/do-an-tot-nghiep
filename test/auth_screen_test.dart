@@ -189,18 +189,27 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Padding ngang của dải là 24px (web_top_bar.dart). Trước đây cả 8 link
-      // nằm trong một `Wrap` canh giữa nên nhóm tài khoản bị dính giữa dải.
+      // Padding ngang của dải là 24px (web_top_bar.dart).
       final viewport = tester.view.physicalSize.width;
-      final login = tester.getRect(find.text('Đăng nhập'));
-      expect(viewport - login.right, closeTo(24, 1));
+      final loginItem = tester.getRect(
+        find.ancestor(
+          of: find.text('Đăng nhập / Đăng ký'),
+          matching: find.byType(GestureDetector),
+        ),
+      );
+      expect(viewport - loginItem.right, closeTo(24, 1));
 
       // Còn "Tài khoản" nằm ngay bên trái, dính liền trong nhóm.
-      final account = tester.getRect(find.text('Tài khoản'));
-      expect(login.left - account.right, lessThan(30));
+      final accountItem = tester.getRect(
+        find.ancestor(
+          of: find.text('Tài khoản'),
+          matching: find.byType(GestureDetector),
+        ),
+      );
+      expect(loginItem.left - accountItem.right, lessThan(30));
     });
 
-    testWidgets('link chính sách bám mép trái', (tester) async {
+    testWidgets('hotline bám mép trái và cùng hàng nhóm link phải', (tester) async {
       tester.view.physicalSize = _desktop;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -212,10 +221,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        tester.getRect(find.text('Bán hàng trực tuyến')).left,
-        closeTo(24, 1),
-      );
+      final hotline = tester.getRect(find.textContaining('Hotline hỗ trợ:'));
+      final track = tester.getRect(find.text('Tra cứu đơn hàng'));
+      expect(hotline.left, closeTo(24, 1));
+      expect((track.center.dy - hotline.center.dy).abs(), lessThan(8));
     });
 
     testWidgets('khung hẹp thì link xuống dòng, nhóm tài khoản vẫn sát phải', (
@@ -234,12 +243,11 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'không được tràn');
 
-      final first = tester.getRect(find.text('Bán hàng trực tuyến'));
-      final last = tester.getRect(find.text('Liên hệ'));
+      final first = tester.getRect(find.text('Tra cứu đơn hàng'));
+      final last = tester.getRect(find.text('Đăng nhập / Đăng ký'));
       expect(last.top, greaterThan(first.top), reason: 'link đã xuống dòng');
 
-      final login = tester.getRect(find.text('Đăng nhập'));
-      expect(700 - login.right, closeTo(24, 1));
+      expect(700 - last.right, closeTo(24, 1));
     });
   });
 }

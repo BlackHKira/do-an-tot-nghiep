@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ChatbotSettings {
   final bool enabled;
+  final String apiKey;
   final String model;
   final double temperature;
   final int ragTopK;
@@ -15,6 +16,7 @@ class ChatbotSettings {
 
   const ChatbotSettings({
     required this.enabled,
+    this.apiKey = '',
     required this.model,
     required this.temperature,
     required this.ragTopK,
@@ -26,7 +28,8 @@ class ChatbotSettings {
 
   factory ChatbotSettings.defaults() => const ChatbotSettings(
         enabled: true,
-        model: 'gemini-2.0-flash',
+        apiKey: String.fromEnvironment('GEMINI_API_KEY', defaultValue: ''),
+        model: 'gemini-3.5-flash-lite',
         temperature: 0.7,
         ragTopK: 5,
         welcomeMessage:
@@ -40,6 +43,19 @@ class ChatbotSettings {
         ],
         systemPrompt: '',
       );
+
+  static String sanitizeModel(String raw) {
+    final clean = raw.replaceFirst(RegExp(r'^models/'), '').trim();
+    if (clean.isEmpty ||
+        clean == 'gemini-2.0-flash' ||
+        clean == 'gemini-2.0-flash-lite' ||
+        clean == 'gemini-1.5-flash' ||
+        clean == 'gemini-1.5-pro' ||
+        clean == 'gemini-pro') {
+      return 'gemini-3.5-flash-lite';
+    }
+    return clean;
+  }
 
   factory ChatbotSettings.fromFirestore(Map<String, dynamic> data) {
     final fallback = ChatbotSettings.defaults();
@@ -55,13 +71,17 @@ class ChatbotSettings {
     }
 
     final rawModel = data['model'] is String ? (data['model'] as String).trim() : '';
+    final rawApiKey = data['api_key'] is String ? (data['api_key'] as String).trim() : '';
     final rawWelcome = data['welcome_message'] is String
         ? (data['welcome_message'] as String).trim()
         : '';
 
     return ChatbotSettings(
       enabled: data['enabled'] is bool ? data['enabled'] as bool : fallback.enabled,
-      model: rawModel.isNotEmpty ? rawModel : fallback.model,
+      apiKey: rawApiKey.isNotEmpty
+          ? rawApiKey
+          : const String.fromEnvironment('GEMINI_API_KEY', defaultValue: ''),
+      model: sanitizeModel(rawModel.isNotEmpty ? rawModel : fallback.model),
       temperature: data['temperature'] is num
           ? (data['temperature'] as num).toDouble().clamp(0.0, 2.0)
           : fallback.temperature,
@@ -83,6 +103,7 @@ class ChatbotSettings {
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'enabled': enabled,
+        'api_key': apiKey.trim(),
         'model': model.trim(),
         'temperature': temperature,
         'rag_top_k': ragTopK,
@@ -96,6 +117,7 @@ class ChatbotSettings {
 
   ChatbotSettings copyWith({
     bool? enabled,
+    String? apiKey,
     String? model,
     double? temperature,
     int? ragTopK,
@@ -106,6 +128,7 @@ class ChatbotSettings {
   }) {
     return ChatbotSettings(
       enabled: enabled ?? this.enabled,
+      apiKey: apiKey ?? this.apiKey,
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       ragTopK: ragTopK ?? this.ragTopK,

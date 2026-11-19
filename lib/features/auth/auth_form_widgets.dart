@@ -1,53 +1,70 @@
 // lib/features/auth/auth_form_widgets.dart
-// Thành phần UI dùng chung cho các màn/form xác thực (login, register, reset, forgot).
+// Thành phần UI dùng chung cho các màn/form xác thực (login, register, reset, forgot)
+// theo phong cách Stitch Tech Commerce Minimal.
 
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 
-const kAuthBrandBlue = AppColors.brand600;
-const kAuthInkMuted = AppColors.ink3;
+const kAuthBrandBlue = AppColors.navyPrimary;
+const kAuthInkMuted = AppColors.onSurfaceVariant;
 
-/// Nhãn trường nhập liệu viết đậm cho form đăng nhập / đăng ký.
+/// Nhãn trường nhập liệu chuẩn Stitch cho form xác thực.
 Widget authFieldLabel(String text) => Text(
       text,
       style: const TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w800,
-        color: kAuthInkMuted,
-        letterSpacing: 0.3,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: AppColors.onSurface,
+        letterSpacing: 0.1,
       ),
     );
 
-/// Border chuẩn 11px cho các ô nhập liệu màn xác thực.
+/// Border bo góc 12px chuẩn Stitch cho các ô nhập liệu màn xác thực.
 OutlineInputBorder authFieldBorder({bool focused = false}) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
       borderSide: BorderSide(
-        color: focused ? kAuthBrandBlue : AppColors.line2,
-        width: 1.5,
+        color: focused ? kAuthBrandBlue : AppColors.line,
+        width: focused ? 1.6 : 1.0,
       ),
     );
 
-/// Decoration chuẩn cho form xác thực (hỗ trợ hintText, labelText, prefix/suffix).
+/// Decoration chuẩn Stitch (`#F2F3FF` surfaceLow fill) cho form xác thực.
 InputDecoration authInputDecoration({
   String hint = '',
   String? labelText,
   Widget? prefixIcon,
   Widget? suffixIcon,
+  EdgeInsetsGeometry? contentPadding,
 }) {
   final border = authFieldBorder();
   return InputDecoration(
     hintText: hint,
+    hintStyle: const TextStyle(color: AppColors.ink4, fontSize: 13.5),
     labelText: labelText,
+    labelStyle: const TextStyle(
+      color: kAuthInkMuted,
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+    ),
     prefixIcon: prefixIcon,
     suffixIcon: suffixIcon,
     filled: true,
-    fillColor: Colors.white,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+    fillColor: AppColors.surfaceLow,
+    contentPadding: contentPadding ??
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     border: border,
     enabledBorder: border,
     focusedBorder: authFieldBorder(focused: true),
-    errorStyle: const TextStyle(fontSize: 12),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+      borderSide: const BorderSide(color: AppColors.crimson, width: 1.2),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+      borderSide: const BorderSide(color: AppColors.crimson, width: 1.6),
+    ),
+    errorStyle: const TextStyle(fontSize: 11.5, color: AppColors.crimson),
   );
 }
 
@@ -59,7 +76,7 @@ Widget authPasswordToggle({
 }) =>
     IconButton(
       icon: Icon(
-        obscure ? Icons.visibility_off : Icons.visibility,
+        obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         size: iconSize,
         color: kAuthInkMuted,
       ),
@@ -72,8 +89,8 @@ class AuthErrorBox extends StatelessWidget {
     super.key,
     required this.message,
     this.showIcon = true,
-    this.fontSize = 14,
-    this.padding = 11,
+    this.fontSize = 13.5,
+    this.padding = 12,
   });
 
   final String message;
@@ -86,23 +103,28 @@ class AuthErrorBox extends StatelessWidget {
     final text = Text(
       message,
       style: TextStyle(
-        color: AppColors.errDark,
+        color: AppColors.onCrimsonBg,
         fontSize: fontSize,
-        height: showIcon ? null : 1.5,
+        fontWeight: FontWeight.w600,
+        height: showIcon ? 1.4 : 1.5,
       ),
     );
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: AppColors.errLight,
-        borderRadius: BorderRadius.circular(AppTokens.radiusSmall),
+        color: AppColors.crimsonBg,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMedium),
+        border: Border.all(color: AppColors.crimson.withValues(alpha: 0.28)),
       ),
       child: showIcon
           ? Row(
               children: [
-                const Icon(Icons.error_outline,
-                    color: AppColors.errDark, size: 20),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.crimson,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: text),
               ],
@@ -112,16 +134,17 @@ class AuthErrorBox extends StatelessWidget {
   }
 }
 
-/// Nút submit chính có trạng thái loading xoay vòng trắng.
+/// Nút submit chính màu Navy `#00288E` có trạng thái loading xoay vòng trắng.
 class AuthPrimaryButton extends StatelessWidget {
   const AuthPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.isLoading = false,
-    this.minHeight = 56,
-    this.borderRadius = 14,
-    this.fontSize = 16.5,
+    this.minHeight = 52,
+    this.borderRadius = 12,
+    this.fontSize = 15.5,
+    this.icon,
   });
 
   final String label;
@@ -130,6 +153,7 @@ class AuthPrimaryButton extends StatelessWidget {
   final double minHeight;
   final double borderRadius;
   final double fontSize;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -137,23 +161,44 @@ class AuthPrimaryButton extends StatelessWidget {
       onPressed: isLoading ? null : onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: kAuthBrandBlue,
+        foregroundColor: Colors.white,
         minimumSize: Size.fromHeight(minHeight),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
       child: isLoading
           ? SizedBox(
-              height: minHeight > 50 ? 20 : 19,
-              width: minHeight > 50 ? 20 : 19,
+              height: minHeight > 50 ? 20 : 18,
+              width: minHeight > 50 ? 20 : 18,
               child: const CircularProgressIndicator(
                 strokeWidth: 2,
                 color: Colors.white,
               ),
             )
-          : Text(
-              label,
-              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: fontSize,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
@@ -176,7 +221,7 @@ class AuthSwitchLink extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text.rich(
       TextSpan(
-        style: const TextStyle(fontSize: 12.5, color: kAuthInkMuted),
+        style: const TextStyle(fontSize: 13, color: kAuthInkMuted),
         children: [
           TextSpan(text: prefix),
           WidgetSpan(
@@ -189,7 +234,7 @@ class AuthSwitchLink extends StatelessWidget {
                 child: Text(
                   actionLabel,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: kAuthBrandBlue,
                   ),

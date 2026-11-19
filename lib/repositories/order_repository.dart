@@ -25,7 +25,8 @@ class DeliveryZone {
   final String district;
   final num fee;
 
-  String get label => '$district, $city';
+  String get label =>
+      district.trim().isNotEmpty ? '${district.trim()}, ${city.trim()}' : city.trim();
 }
 
 class OrderRepository {
@@ -48,6 +49,7 @@ class OrderRepository {
     required PaymentMethod paymentMethod,
     required num deliveryFee,
     num discountAmount = 0,
+    String? voucherCode,
     InvoiceInfo? invoiceInfo,
   }) async {
     if (items.isEmpty) throw StateError('Đơn hàng không có sản phẩm');
@@ -74,6 +76,8 @@ class OrderRepository {
       'note': shipping.note,
       'item_count': items.fold<int>(0, (s, i) => s + i.quantity),
       'first_item_name': items.first.productName,
+      if (voucherCode != null && voucherCode.trim().isNotEmpty)
+        'voucher_code': voucherCode.trim().toUpperCase(),
       'created_at': FieldValue.serverTimestamp(),
       if (invoiceInfo != null && invoiceInfo.required)
         ...invoiceInfo.toFirestore(),
@@ -122,6 +126,15 @@ class OrderRepository {
         .toList();
   }
 
+  /// Đánh dấu đơn VietQR đã thanh toán khi đối soát SePAY thành công.
+  Future<void> markVietQrOrderPaid(String orderId) async {
+    await _orders.doc(orderId).update({
+      'payment_status': PaymentStatus.paid.name,
+      'paid_at': FieldValue.serverTimestamp(),
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Khách huỷ đơn pending — rules bắt buộc có lý do + canceled_by.
   Future<void> cancelOrder({
     required String orderId,
@@ -145,6 +158,36 @@ class OrderRepository {
     await batch.commit();
   }
 
+  /// Khách gửi yêu cầu trả hàng / hoàn tiền trong thời hạn 7 ngày sau khi nhận hàng.
+  Future<void> requestOrderReturn({
+    required Order order,
+    required String uid,
+    required String reason,
+  }) async {
+    if (order.isReturnWindowExpired || !order.canCustomerRequestReturn) {
+      throw StateError(
+        'Đã quá thời hạn 7 ngày đổi trả/hoàn tiền kể từ khi nhận hàng.',
+      );
+    }
+    final trimmedReason = reason.trim();
+    final orderRef = _orders.doc(order.id);
+    final batch = _db.batch();
+    batch.update(orderRef, {
+      'return_requested': true,
+      'return_reason': trimmedReason,
+      'return_requested_at': FieldValue.serverTimestamp(),
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+    batch.set(orderRef.collection('history').doc(), {
+      'from_status': order.status.name,
+      'to_status': order.status.name,
+      'actor_id': uid,
+      'reason': 'Yêu cầu trả hàng / hoàn tiền (7 ngày): $trimmedReason',
+      'created_at': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
   Future<List<DeliveryZone>> fetchDeliveryZones() async {
     final snap = await _db.collection('delivery_zones').get();
     return snap.docs.map((d) {
@@ -153,7 +196,7 @@ class OrderRepository {
         id: d.id,
         city: data['city'] as String? ?? '',
         district: data['district'] as String? ?? '',
-        fee: (data['fee'] as num?) ?? 0,
+        fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
       );
     }).toList()
       ..sort((a, b) => a.label.compareTo(b.label));

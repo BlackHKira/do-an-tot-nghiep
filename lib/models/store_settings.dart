@@ -27,6 +27,8 @@ class StoreSettings {
   final String bankBin;
   final String bankAccountNo;
   final String bankAccountName;
+  /// Token API SePAY dùng để tự động đối soát giao dịch chuyển khoản VietQR
+  final String sepayApiKey;
   /// Dẫn nhập giới thiệu cửa hàng (hiện ở /info/about)
   final String aboutIntro;
   /// Danh sách cam kết của DHHShop (hiện ở /info/about)
@@ -53,6 +55,7 @@ class StoreSettings {
     this.bankBin = '',
     this.bankAccountNo = '',
     this.bankAccountName = '',
+    this.sepayApiKey = const String.fromEnvironment('SEPAY_API_KEY', defaultValue: ''),
     this.aboutIntro = '',
     this.commitments = const [],
     this.footerDescription = '',
@@ -86,6 +89,9 @@ class StoreSettings {
       bankAccountName: data['bank_account_name'] is String
           ? data['bank_account_name'] as String
           : '',
+      sepayApiKey: data['sepay_api_key'] is String && (data['sepay_api_key'] as String).isNotEmpty
+          ? data['sepay_api_key'] as String
+          : const String.fromEnvironment('SEPAY_API_KEY', defaultValue: ''),
       aboutIntro: data['about_intro'] is String ? data['about_intro'] as String : '',
       commitments: parseCommitments(data['commitments']),
       footerDescription: data['footer_description'] is String

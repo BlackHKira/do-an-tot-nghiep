@@ -36,6 +36,7 @@ import '../features/admin/admin_content_screen.dart';
 import '../features/admin/admin_invoices_screen.dart';
 import '../features/admin/admin_settings_screen.dart';
 import '../features/admin/admin_stores_screen.dart';
+import '../features/admin/admin_system_overview_screen.dart';
 import '../features/admin/admin_users_screen.dart';
 import '../features/seller/seller_inventory_screen.dart';
 import '../features/seller/seller_orders_screen.dart';
@@ -258,7 +259,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/dashboard',
-            builder: (context, state) => const AdminDashboardScreen(),
+            builder: (context, state) => const AdminSystemOverviewScreen(),
           ),
           GoRoute(
             path: '/admin/users',

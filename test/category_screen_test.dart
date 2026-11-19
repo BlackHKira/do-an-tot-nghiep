@@ -75,10 +75,17 @@ Future<void> pumpCategory(
 
 void main() {
   group('CategoryScreen', () {
-    testWidgets('khong filter -> hien search + chip danh muc', (tester) async {
-      await pumpCategory(tester);
+    testWidgets('khong filter -> hien search + chip danh muc + tat ca san pham', (tester) async {
+      await pumpCategory(
+        tester,
+        searchItems: AsyncValue<List<CatalogItem>>.data([
+          _item(_product('all1', 'pc-gaming'), 4),
+          _item(_product('all2', 'pc-mini'), 2),
+        ]),
+      );
       expect(find.byType(TextField), findsWidgets);
       expect(find.byType(ActionChip), findsWidgets);
+      expect(find.byType(ProductCard), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -265,6 +272,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(navigations.last.queryParameters['q'], 'rx');
+    });
+
+    testWidgets('go tieng Viet khi dang focus khong bi ghi de khi URL cap nhat',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final router = GoRouter(
+        initialLocation: '/category',
+        routes: [
+          GoRoute(
+            path: '/category',
+            builder: (context, state) => const CategoryScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            categoriesProvider.overrideWith((ref) => Stream.value([_cat1])),
+            categoryProductsProvider.overrideWith(
+              (ref, args) => AsyncValue.data(const []),
+            ),
+            productSearchItemsProvider.overrideWith(
+              (ref, args) => AsyncValue.data(const []),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField), 'điện');
+      await tester.pump(const Duration(milliseconds: 360));
+      await tester.enterText(find.byType(TextField), 'điện thoại');
+      await tester.pump();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'điện thoại');
+      await tester.pump(const Duration(milliseconds: 400));
     });
   });
 }

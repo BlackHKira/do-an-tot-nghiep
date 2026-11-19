@@ -34,6 +34,18 @@ final myOrdersProvider = StreamProvider<List<Order>>((ref) {
   return ref.watch(orderRepositoryProvider).myOrdersStream(user.uid);
 });
 
+/// Danh sách mã voucher khách đã sử dụng trong các đơn chưa huỷ (mỗi TK chỉ dùng 1 lần/mã).
+final usedVoucherCodesProvider = Provider<Set<String>>((ref) {
+  final orders = ref.watch(myOrdersProvider).value ?? const <Order>[];
+  return orders
+      .where((o) =>
+          o.status != OrderStatus.canceled &&
+          o.voucherCode != null &&
+          o.voucherCode!.trim().isNotEmpty)
+      .map((o) => o.voucherCode!.trim().toUpperCase())
+      .toSet();
+});
+
 /// Stream chi tiết 1 đơn hàng theo orderId (realtime).
 final orderStreamProvider =
     StreamProvider.family<Order?, String>((ref, orderId) {

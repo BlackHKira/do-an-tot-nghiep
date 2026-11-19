@@ -123,8 +123,12 @@ void showSellerQuickStockDialog(
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.brand600,
+              backgroundColor: AppColors.navyPrimary,
               foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: isSaving
                 ? null

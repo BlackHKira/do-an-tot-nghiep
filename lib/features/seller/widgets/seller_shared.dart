@@ -102,14 +102,14 @@ class SellerTimePresetRow extends StatelessWidget {
         const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.calendar_month_rounded, size: 18, color: Color(0xFF475569)),
+            Icon(Icons.calendar_month_rounded, size: 18, color: AppColors.navyPrimary),
             SizedBox(width: 6),
             Text(
               'Thời gian:',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF334155),
+                color: AppColors.onSurface,
               ),
             ),
           ],
@@ -119,14 +119,22 @@ class SellerTimePresetRow extends StatelessWidget {
             label: Text(entry.label),
             selected: selectedPreset == entry.preset,
             onSelected: (_) => onSelectPreset(entry.preset),
-            selectedColor: AppColors.brand600.withValues(alpha: 0.14),
+            showCheckmark: false,
+            backgroundColor: AppColors.surfaceLow,
+            selectedColor: AppColors.navyPrimary,
+            side: BorderSide(
+              color: selectedPreset == entry.preset
+                  ? AppColors.navyPrimary
+                  : AppColors.line,
+            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
             labelStyle: TextStyle(
               fontSize: 12.5,
               fontWeight:
-                  selectedPreset == entry.preset ? FontWeight.w700 : FontWeight.w500,
+                  selectedPreset == entry.preset ? FontWeight.w700 : FontWeight.w600,
               color: selectedPreset == entry.preset
-                  ? AppColors.brand600
-                  : const Color(0xFF475569),
+                  ? Colors.white
+                  : AppColors.onSurfaceVariant,
             ),
           ),
         OutlinedButton.icon(
@@ -137,12 +145,13 @@ class SellerTimePresetRow extends StatelessWidget {
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: isCustom ? AppColors.brand600 : const Color(0xFF334155),
+            backgroundColor: isCustom ? AppColors.primaryFixed : Colors.white,
+            foregroundColor: isCustom ? AppColors.navyPrimary : AppColors.onSurfaceVariant,
             side: BorderSide(
-              color: isCustom ? AppColors.brand600 : const Color(0xFFCBD5E1),
+              color: isCustom ? AppColors.navyPrimary : AppColors.line2,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
           ),
         ),
       ],
@@ -177,8 +186,8 @@ class SellerSearchFilterRow extends StatelessWidget {
       onChanged: (_) => onChanged(),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
-        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
+        hintStyle: const TextStyle(color: AppColors.outline, fontSize: 13.5),
+        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.navyPrimary),
         suffixIcon: controller.text.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear_rounded, size: 18),
@@ -190,14 +199,22 @@ class SellerSearchFilterRow extends StatelessWidget {
             : null,
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF1F5F9),
+        fillColor: AppColors.surfaceLow,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.navyPrimary, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
-      style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
+      style: const TextStyle(fontSize: 14, color: AppColors.onSurface),
     );
 
     final applyBtn = ElevatedButton.icon(
@@ -208,10 +225,10 @@ class SellerSearchFilterRow extends StatelessWidget {
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
       ),
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.brand600,
+        backgroundColor: AppColors.navyPrimary,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         elevation: 0,
       ),
     );
@@ -221,10 +238,10 @@ class SellerSearchFilterRow extends StatelessWidget {
       icon: const Icon(Icons.refresh_rounded, size: 18),
       label: const Text('Đặt lại'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF475569),
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
+        foregroundColor: AppColors.onSurfaceVariant,
+        side: const BorderSide(color: AppColors.line2),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
 
@@ -313,9 +330,10 @@ Widget sellerTableHeaderCell(
             title,
             textAlign: alignCenter ? TextAlign.center : TextAlign.left,
             style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 12.5,
-              color: Color(0xFF334155),
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              color: AppColors.onSurfaceVariant,
+              letterSpacing: 0.2,
             ),
           )
         : Column(
@@ -324,14 +342,15 @@ Widget sellerTableHeaderCell(
               Text(
                 title,
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.5,
-                  color: Color(0xFF334155),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  color: AppColors.onSurfaceVariant,
+                  letterSpacing: 0.2,
                 ),
               ),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: const TextStyle(fontSize: 11, color: AppColors.outline),
               ),
             ],
           ),
@@ -432,18 +451,18 @@ class SellerDetailDialogFrame extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.surfaceLow,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.receipt_long_rounded,
-                      color: AppColors.brand600,
+                      color: AppColors.navyPrimary,
                       size: 22,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,7 +472,7 @@ class SellerDetailDialogFrame extends StatelessWidget {
                           style: TextStyle(
                             fontSize: isCompact ? 15.5 : 17,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
+                            color: AppColors.onSurface,
                           ),
                         ),
                         if (subtitle != null)
@@ -461,7 +480,7 @@ class SellerDetailDialogFrame extends StatelessWidget {
                             subtitle!,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF64748B),
+                              color: AppColors.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -473,7 +492,7 @@ class SellerDetailDialogFrame extends StatelessWidget {
                   ),
                 ],
               ),
-              const Divider(height: 20),
+              const Divider(height: 20, color: AppColors.line),
               Flexible(child: SingleChildScrollView(child: body)),
               const SizedBox(height: 16),
               Align(
@@ -486,14 +505,14 @@ class SellerDetailDialogFrame extends StatelessWidget {
                         ElevatedButton(
                           onPressed: () => Navigator.of(context).pop(),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
+                            backgroundColor: AppColors.navyPrimary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
                               vertical: 12,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           child: const Text('Đóng'),

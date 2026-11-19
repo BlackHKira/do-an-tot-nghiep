@@ -163,6 +163,8 @@ class OrderItem {
 }
 
 class Order {
+  static const int returnWindowDays = 7;
+
   const Order({
     required this.id,
     required this.userId,
@@ -177,7 +179,12 @@ class Order {
     this.itemCount = 0,
     this.firstItemName = '',
     this.cancelReason,
+    this.voucherCode,
     this.createdAt,
+    this.deliveredAt,
+    this.returnRequested = false,
+    this.returnReason,
+    this.returnRequestedAt,
   });
 
   final String id;
@@ -194,7 +201,12 @@ class Order {
   final int itemCount;
   final String firstItemName;
   final String? cancelReason;
+  final String? voucherCode;
   final DateTime? createdAt;
+  final DateTime? deliveredAt;
+  final bool returnRequested;
+  final String? returnReason;
+  final DateTime? returnRequestedAt;
 
   /// Mã ngắn hiện cho khách và dùng làm nội dung chuyển khoản.
   String get shortCode => 'DHH${id.substring(0, id.length < 8 ? id.length : 8).toUpperCase()}';
@@ -205,6 +217,61 @@ class Order {
       paymentMethod == PaymentMethod.bankTransfer &&
       paymentStatus == PaymentStatus.unpaid &&
       status != OrderStatus.canceled;
+
+  DateTime? get effectiveDeliveredAt => deliveredAt ?? createdAt;
+
+  bool get isDeliveredOrCompleted =>
+      status == OrderStatus.delivered || status == OrderStatus.completed;
+
+  int get daysSinceDelivered {
+    final base = effectiveDeliveredAt;
+    if (base == null) return 0;
+    final diff = DateTime.now().difference(base).inDays;
+    return diff < 0 ? 0 : diff;
+  }
+
+  int get remainingReturnDays {
+    final rem = returnWindowDays - daysSinceDelivered;
+    if (rem < 0) return 0;
+    if (rem > returnWindowDays) return returnWindowDays;
+    return rem;
+  }
+
+  bool get isReturnWindowExpired =>
+      isDeliveredOrCompleted &&
+      effectiveDeliveredAt != null &&
+      DateTime.now().difference(effectiveDeliveredAt!) >
+          const Duration(days: returnWindowDays);
+
+  bool get canCustomerRequestReturn =>
+      isDeliveredOrCompleted &&
+      paymentStatus == PaymentStatus.paid &&
+      !returnRequested &&
+      !isReturnWindowExpired;
+
+  bool get isCanceledUnpaid =>
+      status == OrderStatus.canceled && paymentStatus == PaymentStatus.unpaid;
+
+  bool get needsRefund =>
+      paymentStatus == PaymentStatus.paid &&
+      (status == OrderStatus.canceled || returnRequested);
+
+  String get displayPaymentStatusLabel {
+    if (paymentStatus == PaymentStatus.refunded) return 'Đã hoàn tiền';
+    if (returnRequested && paymentStatus == PaymentStatus.paid) {
+      return 'Trả hàng • Chờ hoàn tiền';
+    }
+    if (status == OrderStatus.canceled && paymentStatus == PaymentStatus.paid) {
+      return 'Chờ hoàn tiền';
+    }
+    if (isCanceledUnpaid) return 'Huỷ khi chưa TT';
+    if (awaitingTransfer) return 'Chưa thanh toán (Chờ CK)';
+    if (paymentStatus == PaymentStatus.unpaid &&
+        paymentMethod == PaymentMethod.cod) {
+      return 'Chưa thanh toán (Thu hộ COD)';
+    }
+    return paymentStatus.label;
+  }
 
   factory Order.fromFirestore(String id, Map<String, dynamic> data) {
     return Order(
@@ -230,8 +297,17 @@ class Order {
       itemCount: (data['item_count'] as num?)?.toInt() ?? 0,
       firstItemName: data['first_item_name'] as String? ?? '',
       cancelReason: data['cancel_reason'] as String?,
+      voucherCode: data['voucher_code'] as String?,
       createdAt: data['created_at'] is Timestamp
           ? (data['created_at'] as Timestamp).toDate()
+          : null,
+      deliveredAt: data['delivered_at'] is Timestamp
+          ? (data['delivered_at'] as Timestamp).toDate()
+          : null,
+      returnRequested: data['return_requested'] as bool? ?? false,
+      returnReason: data['return_reason'] as String?,
+      returnRequestedAt: data['return_requested_at'] is Timestamp
+          ? (data['return_requested_at'] as Timestamp).toDate()
           : null,
     );
   }

@@ -1,5 +1,5 @@
 // lib/features/account/address_form.dart
-// Model SavedAddress + form & dialog dung chung cho So dia chi (Account & Checkout).
+// Model SavedAddress + form & dialog dùng chung cho Sổ địa chỉ (Account & Checkout).
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -105,9 +105,28 @@ class AddressFormFields extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: showIcons && icon != null ? Icon(icon, size: 20) : null,
-        border: const OutlineInputBorder(),
+        prefixIcon: showIcons && icon != null
+            ? Icon(icon, size: 19, color: AppColors.navyPrimary)
+            : null,
+        filled: true,
+        fillColor: AppColors.surfaceLow,
         isDense: isDense,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: isDense ? 12 : 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.surfaceHigh),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.surfaceHigh),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.navyPrimary, width: 1.5),
+        ),
       ),
       validator: validator,
     );
@@ -120,7 +139,11 @@ class AddressFormFields extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (labelController != null) ...[
-          _field(controller: labelController!, label: labelFieldTitle),
+          _field(
+            controller: labelController!,
+            label: labelFieldTitle,
+            icon: Icons.label_outline_rounded,
+          ),
           gap,
         ],
         _field(
@@ -313,10 +336,39 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedTitle = widget.title ??
+        (widget.existing == null ? 'Thêm địa chỉ nhận hàng' : 'Sửa địa chỉ');
     return AlertDialog(
-      title: Text(
-        widget.title ??
-            (widget.existing == null ? 'Thêm địa chỉ nhận hàng' : 'Sửa địa chỉ'),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.location_on_outlined,
+              size: 20,
+              color: AppColors.navyPrimary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              resolvedTitle,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -334,17 +386,29 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                   cityController: _cityCtrl,
                   districtController: _districtCtrl,
                   addressLineController: _lineCtrl,
+                  showIcons: true,
                 ),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _isDefault,
-                  title: const Text(
-                    'Đặt làm địa chỉ mặc định',
-                    style: TextStyle(fontSize: 13.5),
+                const SizedBox(height: 10),
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceLow,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  onChanged: (val) => setState(() => _isDefault = val ?? false),
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: AppColors.navyPrimary,
+                    value: _isDefault,
+                    title: const Text(
+                      'Đặt làm địa chỉ mặc định',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    onChanged: (val) => setState(() => _isDefault = val ?? false),
+                  ),
                 ),
               ],
             ),
@@ -354,15 +418,25 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Huỷ'),
+          child: const Text(
+            'Huỷ',
+            style: TextStyle(color: AppColors.onSurfaceVariant),
+          ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.brand600,
+            backgroundColor: AppColors.navyPrimary,
             foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           ),
           onPressed: _save,
-          child: Text(widget.confirmLabel),
+          child: Text(
+            widget.confirmLabel,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );
