@@ -108,7 +108,7 @@ jobs:
       # Chỉ verify build được — bản deploy do job CD làm.
       - name: flutter build web
         run: |
-          flutter build web --release \
+          flutter build web --release --pwa-strategy=none \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
             --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
