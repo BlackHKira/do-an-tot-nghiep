@@ -57,10 +57,10 @@ class CustomerShell extends ConsumerWidget {
                 children: [
                   body,
                   Positioned(
-                    right: 24,
-                    bottom: 96,
-                    width: 390,
-                    height: math.min(580, size.height - 140),
+                    right: 20,
+                    bottom: 80,
+                    width: 350,
+                    height: math.max(260, math.min(500, size.height - 116)),
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(18),
