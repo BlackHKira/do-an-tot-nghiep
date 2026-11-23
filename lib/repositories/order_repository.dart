@@ -192,6 +192,47 @@ class OrderRepository {
     });
   }
 
+  static const String autoExpiredVietQrReason =
+      'Tự động huỷ đơn hàng do quá thời hạn thanh toán VietQR 15 phút';
+
+  /// Tự động huỷ 1 đơn VietQR nếu đã quá 15 phút chưa thanh toán.
+  Future<bool> autoCancelIfVietQrExpired(
+    Order order, {
+    required String actorUid,
+    String? customReason,
+  }) async {
+    if (!order.isVietQrExpired() || actorUid.trim().isEmpty) return false;
+    await cancelOrder(
+      orderId: order.id,
+      uid: actorUid,
+      reason: customReason ?? autoExpiredVietQrReason,
+    );
+    return true;
+  }
+
+  /// Quét danh sách đơn hàng và tự động huỷ các đơn VietQR quá hạn 15 phút chưa thanh toán.
+  Future<int> autoCancelExpiredVietQrOrders(
+    Iterable<Order> orders, {
+    required String actorUid,
+  }) async {
+    if (actorUid.trim().isEmpty) return 0;
+    var canceledCount = 0;
+    for (final order in orders) {
+      if (!order.isVietQrExpired()) continue;
+      try {
+        await cancelOrder(
+          orderId: order.id,
+          uid: actorUid,
+          reason: autoExpiredVietQrReason,
+        );
+        canceledCount++;
+      } catch (_) {
+        // Bỏ qua nếu đơn vừa được cập nhật bởi thiết bị/phiên khác.
+      }
+    }
+    return canceledCount;
+  }
+
   /// Khách huỷ đơn pending — rules bắt buộc có lý do + canceled_by.
   Future<void> cancelOrder({
     required String orderId,

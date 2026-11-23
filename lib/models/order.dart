@@ -164,6 +164,7 @@ class OrderItem {
 
 class Order {
   static const int returnWindowDays = 7;
+  static const Duration vietQrPaymentWindow = Duration(minutes: 15);
 
   const Order({
     required this.id,
@@ -217,6 +218,25 @@ class Order {
       paymentMethod == PaymentMethod.bankTransfer &&
       paymentStatus == PaymentStatus.unpaid &&
       status != OrderStatus.canceled;
+
+  /// Mốc hết hạn thanh toán VietQR (15 phút kể từ thời điểm đặt đơn).
+  DateTime? get vietQrDeadline => createdAt?.add(vietQrPaymentWindow);
+
+  /// Thời gian còn lại để thanh toán VietQR theo đồng hồ thực tế.
+  Duration remainingVietQrDuration({DateTime? now}) {
+    final deadline = vietQrDeadline;
+    if (deadline == null) return vietQrPaymentWindow;
+    final diff = deadline.difference(now ?? DateTime.now());
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  /// Đơn VietQR đang chờ xác nhận nhưng đã quá 15 phút chưa thanh toán.
+  bool isVietQrExpired({DateTime? now}) =>
+      status == OrderStatus.pending &&
+      paymentMethod == PaymentMethod.bankTransfer &&
+      paymentStatus == PaymentStatus.unpaid &&
+      vietQrDeadline != null &&
+      (now ?? DateTime.now()).isAfter(vietQrDeadline!);
 
   DateTime? get effectiveDeliveredAt => deliveredAt ?? createdAt;
 

@@ -39,6 +39,21 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   int _selectedTabIndex = 0;
   final _searchCtrl = TextEditingController();
   String _searchQuery = '';
+  final Set<String> _autoCancelAttempted = <String>{};
+
+  void _scheduleAutoCancelExpired(List<Order> orders, String uid) {
+    if (uid.isEmpty) return;
+    final expired = orders
+        .where((o) => o.isVietQrExpired() && _autoCancelAttempted.add(o.id))
+        .toList();
+    if (expired.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref
+          .read(orderRepositoryProvider)
+          .autoCancelExpiredVietQrOrders(expired, actorUid: uid);
+    });
+  }
 
   @override
   void dispose() {
@@ -114,6 +129,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         loading: () => const AppLoadingState(),
         error: (e, _) => AppErrorState(message: 'Lỗi tải danh sách đơn hàng: $e'),
         data: (allOrders) {
+          _scheduleAutoCancelExpired(allOrders, uid);
           final filtered = _filterOrders(allOrders, _selectedTabIndex);
 
           return ListView(

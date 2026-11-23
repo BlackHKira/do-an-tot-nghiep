@@ -300,6 +300,20 @@ class OrderDetailScreen extends ConsumerStatefulWidget {
 class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   bool _isCanceling = false;
   bool _isRequestingReturn = false;
+  bool _autoCancelAttempted = false;
+
+  void _scheduleAutoCancelIfExpired(Order order) {
+    if (_autoCancelAttempted || !order.isVietQrExpired()) return;
+    final uid = ref.read(authStateProvider).value?.uid ?? '';
+    if (uid.isEmpty) return;
+    _autoCancelAttempted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref
+          .read(orderRepositoryProvider)
+          .autoCancelIfVietQrExpired(order, actorUid: uid);
+    });
+  }
 
   Future<void> _showCancelDialog(Order order) async {
     const quickReasons = [
@@ -737,6 +751,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           if (order == null) {
             return const Center(child: Text('Đơn hàng không tồn tại'));
           }
+          _scheduleAutoCancelIfExpired(order);
 
           final hasVat = order.invoiceInfo?.required == true;
           final logisticsAndVat = LayoutBuilder(
