@@ -1,17 +1,15 @@
 name: CI
 
-# Chạy khi push lên BẤT KỲ branch, không chỉ main.
-# push: chắc chắn chạy ngay khi đẩy code lên.
-# pull_request: chạy thêm khi mở PR vào main mà không push commit mới.
+# Chỉ chạy CI/CD khi đẩy Tag lên GitHub (không tự chạy khi push nhánh hay mở PR).
+# - Tag `stag_*` (hoặc `*-rc*`): chạy CI (Rules + Flutter analyze/test/build) rồi tự động Deploy Staging.
+# - Tag `prod_*` hoặc `v*`: chạy CI + build sẵn artifact `web-build` để CD Deploy Production.
 on:
   push:
-    branches: ['**']
     tags:
       - 'stag_*'
       - 'prod_*'
       - 'v*'
-  pull_request:
-    branches: [main]
+      - '*-rc*'
 
 # Đẩy lại trên cùng một ref thì hủy run cũ cho khỏi tốn phút máy.
 concurrency:
