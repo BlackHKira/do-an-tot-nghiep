@@ -1,6 +1,8 @@
 import 'package:do_an_tot_nghiem/core/vn_locations.dart';
+import 'package:do_an_tot_nghiem/features/account/address_form.dart';
 import 'package:do_an_tot_nghiem/repositories/admin_repository.dart';
 import 'package:do_an_tot_nghiem/repositories/order_repository.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -189,6 +191,82 @@ void main() {
         zones: customZones,
       );
       expect(baVi?.fee, 25000);
+    });
+  });
+
+  group('AddressFormFields cascading UI picker', () {
+    testWidgets('opens province list, filters by search, and cascades districts', (tester) async {
+      final nameCtrl = TextEditingController(text: 'Customer');
+      final phoneCtrl = TextEditingController(text: '0987654321');
+      final cityCtrl = TextEditingController(text: 'Hà Nội');
+      final distCtrl = TextEditingController();
+      final lineCtrl = TextEditingController(text: '123 Phố Huế');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AddressFormFields(
+                nameController: nameCtrl,
+                phoneController: phoneCtrl,
+                cityController: cityCtrl,
+                districtController: distCtrl,
+                addressLineController: lineCtrl,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Tap Tỉnh / Thành phố * -> opens Chọn Tỉnh / Thành phố dialog
+      await tester.tap(find.text('Tỉnh / Thành phố *'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chọn Tỉnh / Thành phố'), findsOneWidget);
+      expect(find.text('Free ship nội thành'), findsWidgets);
+
+      // Search for "Hồ Chí Minh" and select TP. Hồ Chí Minh
+      await tester.enterText(find.byType(TextField).last, 'ho chi minh');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('TP. Hồ Chí Minh').last);
+      await tester.pumpAndSettle();
+
+      expect(cityCtrl.text, 'TP. Hồ Chí Minh');
+      expect(distCtrl.text, isEmpty);
+
+      // 2. Tap Quận / Huyện * -> shows TP. Hồ Chí Minh districts with Nội thành / Ngoại thành
+      await tester.tap(find.text('Quận / Huyện *'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Quận / Huyện — TP. Hồ Chí Minh'), findsOneWidget);
+      expect(find.text('Quận 1'), findsOneWidget);
+      expect(find.text('Nội thành'), findsWidgets);
+
+      await tester.tap(find.text('Quận 1'));
+      await tester.pumpAndSettle();
+      expect(distCtrl.text, 'Quận 1');
+
+      // 3. Switch to Nghệ An -> clears Quận 1 and shows Nghệ An districts
+      await tester.tap(find.text('Tỉnh / Thành phố *'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'nghe an');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nghệ An').last);
+      await tester.pumpAndSettle();
+
+      expect(cityCtrl.text, 'Nghệ An');
+      expect(distCtrl.text, isEmpty);
+
+      await tester.tap(find.text('Quận / Huyện *'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quận / Huyện — Nghệ An'), findsOneWidget);
+      expect(find.text('TP. Vinh'), findsOneWidget);
+
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+      cityCtrl.dispose();
+      distCtrl.dispose();
+      lineCtrl.dispose();
     });
   });
 }
