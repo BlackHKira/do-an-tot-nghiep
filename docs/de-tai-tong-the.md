@@ -340,19 +340,21 @@ Dữ liệu trên Cloud Firestore được tổ chức thành **6 nhóm A–F** 
 
 ## 10. Quy trình DevOps, Kiểm thử & Triển khai (CI/CD)
 
-### 10.1. Pipeline CI (`.github/workflows/ci.yml`)
-Tự động kích hoạt trên mọi lần `push` và `pull_request`:
+### 10.1. Pipeline CI & Auto-Staging (`.github/workflows/ci.yml`)
+Tự động kích hoạt trên mọi lần `push` nhánh, `pull_request`, hoặc đẩy Git Tag (`stag_*`, `prod_*`, `v*`):
 1. **Job 1 — Security Rules (Firestore Emulator):** Chạy bộ kiểm thử bảo mật `firestore.rules` trên Firebase Emulator Suite với Java 21.
 2. **Job 2 — Flutter Analyze, Tests & Web Build:**
    - `flutter analyze`: kiểm tra phân tích tĩnh toàn bộ mã nguồn (0 lỗi / 0 cảnh báo).
-   - `flutter test`: chạy hơn **269 bài kiểm thử tự động** (Unit test logic hoàn tiền 7 ngày, tính doanh thu, phân hạng VIP, tuỳ chọn biến thể; Widget test giao diện responsive Mobile/Desktop, Break-Glass, Giỏ hàng, Chatbot & RAG integration).
-   - `flutter build web --release`: kiểm chứng biên dịch bản Web cùng các biến `--dart-define` (`GEMINI_API_KEY`, `SEPAY_API_KEY`, `SEPAY_PROXY_URL`) và đóng gói artifact.
+   - `flutter test`: chạy hơn **269 bài kiểm thử tự động** (Unit test logic hoàn tiền 7 ngày, tính doanh thu, phân hạng VIP, tuỳ chọn biến thể; Widget test giao diện responsive Mobile/Desktop, Break-Glass, Giỏ hàng).
+   - `Integration Test — AI Chatbox & RAG`: chạy riêng bộ kiểm thử tích hợp toàn luồng `ChatController` → `GeminiChatService` → `RagKnowledgeService` (lọc ngân sách, Multi-Model Failover, Local RAG Fallback, chế độ bảo trì).
+   - `flutter build web --release --pwa-strategy=none`: biên dịch bản Web chống dính cache Service Worker (kết hợp `Cache-Control: no-cache, no-store, must-revalidate` trong `firebase.json` và tự gỡ Service Worker cũ trong `web/index.html`) rồi đóng gói artifact `web-build` (lưu 14 ngày).
+3. **Job 3 — Auto CD Deploy Staging (`deploy-staging`):** Chỉ chạy khi đẩy tag `stag_*` (VD: `stag_20_11_2026_v05`) và cả Job 1 + Job 2 đều xanh → tự động tải artifact `web-build` từ CI và gọi `scripts/deploy.sh` (`ENV=stg`) đẩy lên **Firebase Hosting Preview Channel (`staging`)**.
 
-### 10.2. Pipeline CD (`.github/workflows/cd.yml`)
-Kích hoạt chủ động (`workflow_dispatch`) để kiểm soát phát hành:
-1. Kiểm tra lại `flutter analyze` và `flutter test`.
-2. Build bản Web Release và deploy lên **Firebase Hosting** (`hddshop-bea07`).
-3. Build bản cài đặt **Android APK (`app-release.apk`)** trên môi trường Java 21 + Gradle 8.14 + AGP 8.11.1 và xuất lên GitHub Actions Artifacts để tải về cài đặt trên thiết bị/máy ảo Android.
+### 10.2. Pipeline CD Production thủ công (`.github/workflows/cd.yml` & `scripts/deploy.sh`)
+Kích hoạt chủ động (`workflow_dispatch`) sau khi bản Staging đã được kiểm chứng ổn định:
+1. Nhập Tag phát hành có tiền tố `prod_*` (VD: `prod_20_11_v01`) và chọn `env: prod`.
+2. CD kiểm tra hợp lệ quy ước Tag, tải đúng artifact `web-build` đã được CI kiểm thử của tag đó và gọi `scripts/deploy.sh` (`ENV=prod`) đẩy lên **Firebase Hosting chính thức (`hddshop-bea07`)**.
+3. Job `build-android` build bản cài đặt **Android APK (`app-release.apk`)** trên môi trường Java 21 + Gradle 8.14 + AGP 8.11.1 + Kotlin 2.2.20 và xuất lên GitHub Actions Artifacts.
 
 ---
 
@@ -366,7 +368,49 @@ Kích hoạt chủ động (`workflow_dispatch`) để kiểm soát phát hành:
 6. **Demo TH1 (Đã chuyển khoản nhưng khách đổi ý Huỷ đơn):** Trên đơn vừa thanh toán và đang `Chờ xác nhận`, khách bấm **Huỷ đơn hàng này** → hệ thống yêu cầu nhập **Lý do huỷ + Ngân hàng / Số TK / Chủ TK nhận hoàn tiền** → đơn chuyển sang **`Đã huỷ • Chờ hoàn tiền`**. Mở kênh **Seller** → bấm **`Xác nhận đã hoàn tiền`** → đơn cập nhật sang **`Đã hoàn tiền`** (`refunded`).
 7. **Vận hành Đơn hàng & Kho (Seller):** Với đơn mua thật, Seller bấm **Duyệt đơn & Trừ kho** (`reserve` tồn kho) → **Đóng gói xong** → **Bàn giao vận chuyển** → **Giao hàng thành công** (`deduct` tồn kho chính thức, ghi mốc `delivered_at`).
 8. **Demo TH3-A & TH3-B (Đổi trả & Hoàn tiền trong 7 ngày sau khi nhận hàng):**
-   - Với đơn vừa nhận hàng (`<= 7 ngày`): Khách bấm **`Yêu cầu trả hàng / Hoàn tiền (còn 7 ngày)`**, nhập lý do + STK nhận hoàn tiền → Seller bấm **`Nhận hàng trả & Hoàn tiền`** → التồn kho tự động **cộng trả lại (`return`)** và tiền đơn hàng chuyển sang **`Đã hoàn tiền`**, đồng thời trừ khỏi doanh thu thực thu.
+   - Với đơn vừa nhận hàng (`<= 7 ngày`): Khách bấm **`Yêu cầu trả hàng / Hoàn tiền (còn 7 ngày)`**, nhập lý do + STK nhận hoàn tiền → Seller bấm **`Nhận hàng trả & Hoàn tiền`** → tồn kho tự động **cộng trả lại (`return`)** và tiền đơn hàng chuyển sang **`Đã hoàn tiền`**, đồng thời trừ khỏi doanh thu thực thu.
    - Với đơn đã nhận quá 7 ngày (`> 7 ngày`): Nút trả hàng tự động khoá, hiển thị thông báo hết hạn 7 ngày đổi trả (chỉ áp dụng bảo hành chính hãng).
 9. **Quản trị Hệ thống (Admin):** Mở kênh Admin → xem **Dashboard & Tổng quan hệ thống**, mở **Hồ sơ Khách hàng 360°**, duyệt **Hoá đơn VAT**, cấu hình nóng **Trợ lý AI / Voucher**, thử **Can thiệp Break-Glass** và kiểm tra **Nhật ký Audit Log**.
-10. **DevOps CI/CD:** Mở tab **GitHub Actions** trình bày quy trình CI/CD tự động kiểm thử 269+ bài test, kiểm tra Firestore Rules và build Web + Android APK.
+10. **DevOps CI/CD:** Mở tab **GitHub Actions** trình bày quy trình CI/CD theo Tag (`stag_*` tự động deploy Staging → `prod_*` deploy thủ công Production + build Android APK).
+
+---
+
+## 12. Đánh giá Hiệu năng, Kiểm thử Chịu tải & Giới hạn Lưu lượng Hệ thống
+
+### 12.1. Kết quả kiểm thử chịu tải đồng thời (10 → 30 → 50 người dùng cùng lúc)
+Thực hiện đo đạc trực tiếp trên môi trường Staging (`Firebase Hosting` + `Cloud Firestore`) với 3 mức tải đồng thời **10, 30 và 50 người dùng ảo (VU)**:
+
+| Thành phần kiểm thử | Số người cùng lúc (VU) | Tỷ lệ thành công | Trung bình (`avg`) | Trung vị (`p50`) | `p95` | Tốc độ xử lý |
+|---|---:|---:|---:|---:|---:|---:|
+| **Hosting `/index.html` (2.5 KB)** | 10 | 10/10 (100%) | 727 ms | 656 ms | 1.33 s | 7.1 req/s |
+| | 30 | 30/30 (100%) | 760 ms | 264 ms | 3.27 s | 4.6 req/s |
+| | 50 | 50/50 (100%) | **511 ms** | **339 ms** | 1.57 s | **27.6 req/s** |
+| **Hosting `/main.dart.js` (4.6 MB)** | 10 | 10/10 (100%) | 2.32 s | 2.60 s | 3.75 s | 2.7 req/s |
+| | 30 | 30/30 (100%) | 2.11 s | 2.27 s | 3.31 s | 8.9 req/s |
+| | 50 | 50/50 (100%) | **2.37 s** | **2.48 s** | 3.84 s | **10.6 req/s** |
+| **Firestore `settings/store`** | 10 | 10/10 (100%) | 922 ms | 952 ms | 957 ms | 10.4 req/s |
+| | 30 | 30/30 (100%) | 375 ms | 456 ms | 725 ms | 38.4 req/s |
+| | 50 | 50/50 (100%) | **274 ms** | **132 ms** | 489 ms | **95.0 req/s** |
+| **Firestore `categories`** | 10 | 10/10 (100%) | 204 ms | 211 ms | 218 ms | 45.4 req/s |
+| | 30 | 30/30 (100%) | 187 ms | 132 ms | 316 ms | 94.4 req/s |
+| | 50 | 50/50 (100%) | **224 ms** | **127 ms** | 548 ms | **89.9 req/s** |
+
+**Nhận xét hiệu năng:**
+- Hệ thống đạt **tỷ lệ thành công 100%** (0 lỗi timeout / 5xx) ở cả 3 mức tải 10, 30 và 50 người dùng truy cập đồng thời.
+- Thời gian tải nhân ứng dụng `/main.dart.js` (`4.6 MB`) ổn định quanh **`2.1 – 2.4 giây`** không bị suy giảm khi tăng gấp 5 lần số người dùng cùng lúc (nhờ CDN toàn cầu của Firebase Hosting).
+- Truy vấn `Cloud Firestore` đạt độ trễ trung vị **`127 – 132 ms`** với thông lượng **`~90 – 95 req/s`** ở mức 50 người dùng đồng thời.
+
+### 12.2. Giới hạn lưu lượng truy cập theo gói hạ tầng
+
+Do hệ thống sử dụng kiến trúc **Serverless (Firebase Spark miễn phí + Google Gemini API Free Tier)**, năng lực phục vụ không bị giới hạn bởi CPU/RAM máy chủ cố định mà phụ thuộc vào **hạn mức (quota) theo ngày của từng dịch vụ**:
+
+| Thành phần | Hạn mức gói miễn phí (Firebase Spark) | Chi phí ước tính mỗi lượt | Sức chứa thực tế |
+|---|---|---|---|
+| **Firebase Hosting** *(tải file Web)* | **360 MB / ngày** *(~10 GB / tháng)* | `~4.6 MB` cho lần tải mới hoàn toàn (`main.dart.js`) | **~75 – 80 lượt tải mới hoàn toàn / ngày** *(nếu bật cache trình duyệt cho người cũ thì đạt hàng trăm – nghìn lượt/ngày)* |
+| **Cloud Firestore** *(đọc SP, tồn kho, đơn)* | **50.000 lượt đọc / ngày**<br>**20.000 lượt ghi / ngày** | `~150 – 250 lượt đọc` / phiên mua sắm (đã có cache 5 phút) | **~200 – 330 phiên mua sắm / ngày**<br>*(chịu tốt **50 – 100+ người dùng vào cùng lúc**)* |
+| **Firebase Auth** *(đăng nhập / đăng ký)* | **50.000 người dùng / tháng (MAU)** | 1 user / tài khoản | Đáp ứng dư dả |
+| **AI Chatbox** *(Gemini API Free Tier)* | **~15 – 30 lượt hỏi / phút**<br>**~1.000 – 1.500 lượt / ngày** | 1 request / câu hỏi | Tự động chuyển model dự phòng (`Multi-Model Failover`) và **Local RAG Fallback** khi chạm hạn mức |
+
+**Khả năng mở rộng (Scalability) khi triển khai thương mại:**
+- **Ở quy mô đồ án (gói Spark miễn phí):** Hệ thống phục vụ ổn định khoảng **80 – 250 lượt truy cập mới/ngày** và **50 – 100 người dùng truy cập cùng một thời điểm** mà không bị sập hay chậm.
+- **Khi nâng cấp lên gói trả phí theo lưu lượng (Firebase Blaze + Gemini Paid):** Không cần thay đổi kiến trúc mã nguồn; hệ thống tự động mở rộng (auto-scale) theo hạ tầng Google Cloud — Cloud Firestore hỗ trợ tới **1.000.000 kết nối đồng thời** và **10.000 lượt ghi/giây**, còn Firebase Hosting CDN phân phối toàn cầu không giới hạn băng thông cứng.

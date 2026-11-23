@@ -14,6 +14,7 @@ import '../../core/format.dart';
 import '../../core/settings_providers.dart';
 import '../../core/theme.dart';
 import '../../core/vietqr.dart';
+import '../../core/vn_locations.dart';
 import '../../core/widgets/app_product_image.dart';
 import '../../core/widgets/app_ui_components.dart';
 import '../../models/operations_settings.dart';
@@ -335,13 +336,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _addressController.text =
           addr.addressLine.isNotEmpty ? addr.addressLine : addr.fullAddress;
 
-      _selectedZone = zones.cast<DeliveryZone?>().firstWhere(
-            (z) =>
-                z != null &&
-                z.city.toLowerCase() == addr.city.toLowerCase() &&
-                z.district.toLowerCase() == addr.district.toLowerCase(),
-            orElse: () => null,
-          );
+      _selectedZone = DeliveryZone.matchAddress(
+        city: addr.city,
+        district: addr.district,
+        zones: zones,
+      );
     });
   }
 
@@ -763,36 +762,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final outsideFee = (storeSettings != null && storeSettings.deliveryFeeFlat > 0)
         ? storeSettings.deliveryFeeFlat
-        : 30000;
+        : 35000;
     final zonesList = zonesAsync.value ?? const <DeliveryZone>[];
     final activeCity = _selectedAddress?.city ?? _cityController.text;
     final activeDistrict =
         _selectedAddress?.district ?? _districtController.text;
 
-    DeliveryZone? matchedAddressZone;
-    if (_selectedZone == null && activeCity.trim().isNotEmpty) {
-      final normCity = normalizeSearch(activeCity).trim();
-      final normDistrict = normalizeSearch(activeDistrict).trim();
-      for (final z in zonesList) {
-        final zCity = normalizeSearch(z.city).trim();
-        final zDist = normalizeSearch(z.district).trim();
-        final cityMatches =
-            zCity.isNotEmpty && (normCity.contains(zCity) || zCity.contains(normCity));
-        if (!cityMatches) continue;
-        if (zDist.isNotEmpty &&
-            (normDistrict.contains(zDist) || zDist.contains(normDistrict))) {
-          matchedAddressZone = z;
-          break;
-        }
-        if (zDist.isEmpty) {
-          matchedAddressZone ??= z;
-        }
-      }
-    }
+    final matchedAddressZone = _selectedZone ??
+        DeliveryZone.matchAddress(
+          city: activeCity,
+          district: activeDistrict,
+          zones: zonesList,
+        );
 
     final deliveryFee = tier.isFreeShipping(subtotal)
         ? 0
-        : (_selectedZone?.fee ?? matchedAddressZone?.fee ?? outsideFee);
+        : (matchedAddressZone?.fee ?? outsideFee);
     final netSubtotal =
         (subtotal - totalDiscount) > 0 ? (subtotal - totalDiscount) : 0;
     final total = netSubtotal + deliveryFee;
@@ -1114,33 +1099,47 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     final activeDistrict =
                         (_selectedAddress?.district ?? _districtController.text)
                             .trim();
-                    final normCity = normalizeSearch(activeCity).trim();
-                    final normDistrict = normalizeSearch(activeDistrict).trim();
-                    DeliveryZone? matched;
-                    if (normCity.isNotEmpty) {
-                      for (final z in zones) {
-                        final zCity = normalizeSearch(z.city).trim();
-                        final zDist = normalizeSearch(z.district).trim();
-                        if (zCity.isEmpty ||
-                            !(normCity.contains(zCity) ||
-                                zCity.contains(normCity))) {
-                          continue;
-                        }
-                        if (zDist.isNotEmpty &&
-                            (normDistrict.contains(zDist) ||
-                                zDist.contains(normDistrict))) {
-                          matched = z;
-                          break;
-                        }
-                        if (zDist.isEmpty) matched ??= z;
-                      }
-                    }
+                    final matched = DeliveryZone.matchAddress(
+                      city: activeCity,
+                      district: activeDistrict,
+                      zones: zones,
+                    );
                     final outsideFee = (storeSettings != null &&
                             storeSettings.deliveryFeeFlat > 0)
                         ? storeSettings.deliveryFeeFlat
-                        : 30000;
+                        : 35000;
                     final areaFee = matched?.fee ?? outsideFee;
                     final isFreeArea = areaFee <= 0;
+                    final displayCity = activeCity.isNotEmpty
+                        ? VnLocations.canonicalProvinceName(activeCity)
+                        : (matched?.city ?? 'Tỉnh khác');
+                    final distSuffix = activeDistrict.isNotEmpty
+                        ? ' ($activeDistrict)'
+                        : '';
+                    final String bannerText;
+                    if (matched != null && isFreeArea) {
+                      final scopePrefix =
+                          normalizeSearch(matched.district) == 'noi thanh'
+                              ? 'Nội thành '
+                              : 'Giao nội thành ';
+                      bannerText =
+                          '$scopePrefix$displayCity$distSuffix — Miễn phí vận chuyển (0₫)';
+                    } else if (matched != null) {
+                      final normScope = normalizeSearch(matched.district).trim();
+                      if (normScope == 'ngoai thanh') {
+                        bannerText =
+                            'Ngoại thành $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      } else if (normScope == 'noi thanh') {
+                        bannerText =
+                            'Nội thành $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      } else {
+                        bannerText =
+                            'Khu vực $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      }
+                    } else {
+                      bannerText =
+                          'Giao hàng liên tỉnh ($displayCity) — Phí vận chuyển ngoại tỉnh: ${formatPrice(outsideFee)}';
+                    }
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: Container(
@@ -1173,9 +1172,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                isFreeArea
-                                    ? 'Giao nội thành (${activeCity.isNotEmpty ? activeCity : matched!.city}) — Miễn phí vận chuyển (0đ)'
-                                    : 'Ngoài thành phố (${activeCity.isNotEmpty ? activeCity : 'Tỉnh khác'}) — Phí vận chuyển: ${formatPrice(areaFee)}',
+                                bannerText,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
@@ -1517,6 +1514,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           showIcons: true,
           isDense: false,
           spacing: 14,
+          onLocationChanged: () => setState(() => _selectedZone = null),
         ),
         const SizedBox(height: 8),
         CheckboxListTile(

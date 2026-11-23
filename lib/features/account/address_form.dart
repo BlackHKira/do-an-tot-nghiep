@@ -4,7 +4,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/vn_locations.dart';
 import '../../core/widgets/app_ui_components.dart';
 
 /// Địa chỉ nhận hàng trong sổ địa chỉ `users/{uid}/addresses/{addrId}`.
@@ -60,8 +62,328 @@ class SavedAddress {
       };
 }
 
+/// Dialog chọn Tỉnh / Thành phố (63 tỉnh/TP Việt Nam) có ô tìm kiếm nhanh.
+Future<String?> showVnProvincePicker(
+  BuildContext context, {
+  String? currentValue,
+}) async {
+  final canonicalCurrent =
+      currentValue != null ? VnLocations.canonicalProvinceName(currentValue) : '';
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => _VnLocationPickerDialog(
+      title: 'Chọn Tỉnh / Thành phố',
+      searchHint: 'Tìm kiếm Tỉnh / Thành phố (VD: Hà Nội, HCM, Đà Nẵng)...',
+      items: VnLocations.provinces
+          .map(
+            (p) => _PickerOption(
+              value: p,
+              label: p,
+              badge: VnLocations.isMajorFreeShipCity(p)
+                  ? 'Free ship nội thành'
+                  : null,
+              badgeIsPositive: true,
+            ),
+          )
+          .toList(),
+      selectedValue: canonicalCurrent,
+    ),
+  );
+}
+
+/// Dialog chọn Quận / Huyện / Thị xã phụ thuộc theo [province] đã chọn.
+Future<String?> showVnDistrictPicker(
+  BuildContext context, {
+  required String province,
+  String? currentValue,
+  List<({String value, String label, String? badge, bool positive})>
+      extraOptions = const [],
+}) async {
+  final canonicalProvince = VnLocations.canonicalProvinceName(province);
+  final districts = VnLocations.districtsForProvince(canonicalProvince);
+  final options = <_PickerOption>[
+    for (final ext in extraOptions)
+      _PickerOption(
+        value: ext.value,
+        label: ext.label,
+        badge: ext.badge,
+        badgeIsPositive: ext.positive,
+      ),
+    for (final d in districts)
+      _PickerOption(
+        value: d.name,
+        label: d.name,
+        badge: d.isInnerCity ? 'Nội thành' : 'Ngoại thành',
+        badgeIsPositive: d.isInnerCity,
+      ),
+  ];
+
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => _VnLocationPickerDialog(
+      title: canonicalProvince.isNotEmpty
+          ? 'Quận / Huyện — $canonicalProvince'
+          : 'Chọn Quận / Huyện',
+      searchHint: 'Tìm kiếm Quận / Huyện / Thị xã...',
+      items: options,
+      selectedValue: currentValue?.trim() ?? '',
+      emptyMessage: canonicalProvince.isEmpty
+          ? 'Vui lòng chọn Tỉnh / Thành phố trước.'
+          : 'Không tìm thấy Quận / Huyện phù hợp.',
+    ),
+  );
+}
+
+class _PickerOption {
+  const _PickerOption({
+    required this.value,
+    required this.label,
+    this.badge,
+    this.badgeIsPositive = false,
+  });
+
+  final String value;
+  final String label;
+  final String? badge;
+  final bool badgeIsPositive;
+}
+
+class _VnLocationPickerDialog extends StatefulWidget {
+  const _VnLocationPickerDialog({
+    required this.title,
+    required this.searchHint,
+    required this.items,
+    required this.selectedValue,
+    this.emptyMessage = 'Không tìm thấy kết quả phù hợp.',
+  });
+
+  final String title;
+  final String searchHint;
+  final List<_PickerOption> items;
+  final String selectedValue;
+  final String emptyMessage;
+
+  @override
+  State<_VnLocationPickerDialog> createState() =>
+      _VnLocationPickerDialogState();
+}
+
+class _VnLocationPickerDialogState extends State<_VnLocationPickerDialog> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normQuery = normalizeSearch(_query).trim();
+    final filtered = normQuery.isEmpty
+        ? widget.items
+        : widget.items
+            .where(
+              (o) =>
+                  normalizeSearch(o.label).contains(normQuery) ||
+                  (o.badge != null &&
+                      normalizeSearch(o.badge!).contains(normQuery)),
+            )
+            .toList();
+
+    final normSelected = normalizeSearch(widget.selectedValue).trim();
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 540),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 20,
+                    color: AppColors.navyPrimary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: widget.searchHint,
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.outline,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 19,
+                    color: AppColors.navyPrimary,
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 17),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: AppColors.surfaceLow,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.surfaceHigh),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.surfaceHigh),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(
+                      color: AppColors.navyPrimary,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          widget.emptyMessage,
+                          style: const TextStyle(
+                            color: AppColors.outline,
+                            fontSize: 13,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const Divider(
+                          height: 1,
+                          color: AppColors.surfaceLow,
+                        ),
+                        itemBuilder: (ctx, i) {
+                          final opt = filtered[i];
+                          final isSelected = normSelected.isNotEmpty &&
+                              normalizeSearch(opt.value).trim() == normSelected;
+                          return ListTile(
+                            dense: true,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            selected: isSelected,
+                            selectedTileColor: AppColors.surfaceLow,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 2,
+                            ),
+                            title: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    opt.label,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? AppColors.navyPrimary
+                                          : AppColors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (opt.badge != null) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: opt.badgeIsPositive
+                                          ? AppColors.emeraldBg
+                                          : AppColors.surfaceLow,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: opt.badgeIsPositive
+                                            ? AppColors.emerald
+                                                .withValues(alpha: 0.3)
+                                            : AppColors.line,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      opt.badge!,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: opt.badgeIsPositive
+                                            ? AppColors.emerald
+                                            : AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: AppColors.navyPrimary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(opt.value),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Nhóm input chuẩn cho địa chỉ nhận hàng (dùng chung Account dialog & Checkout).
-class AddressFormFields extends StatelessWidget {
+class AddressFormFields extends StatefulWidget {
   const AddressFormFields({
     super.key,
     this.labelController,
@@ -76,6 +398,7 @@ class AddressFormFields extends StatelessWidget {
     this.showIcons = false,
     this.isDense = true,
     this.spacing = 12,
+    this.onLocationChanged,
   });
 
   final TextEditingController? labelController;
@@ -90,6 +413,59 @@ class AddressFormFields extends StatelessWidget {
   final bool showIcons;
   final bool isDense;
   final double spacing;
+  final VoidCallback? onLocationChanged;
+
+  @override
+  State<AddressFormFields> createState() => _AddressFormFieldsState();
+}
+
+class _AddressFormFieldsState extends State<AddressFormFields> {
+  Future<void> _pickProvince() async {
+    final picked = await showVnProvincePicker(
+      context,
+      currentValue: widget.cityController.text,
+    );
+    if (picked == null || !mounted) return;
+    final prevCanonical =
+        VnLocations.canonicalProvinceName(widget.cityController.text);
+    setState(() {
+      widget.cityController.text = picked;
+      if (prevCanonical != picked) {
+        final newDistricts = VnLocations.districtsForProvince(picked);
+        final currentDistNorm =
+            normalizeSearch(widget.districtController.text).trim();
+        final stillValid = newDistricts.any(
+          (d) => normalizeSearch(d.name).trim() == currentDistNorm,
+        );
+        if (!stillValid) {
+          widget.districtController.clear();
+        }
+      }
+    });
+    widget.onLocationChanged?.call();
+  }
+
+  Future<void> _pickDistrict() async {
+    final currentCity = widget.cityController.text.trim();
+    if (currentCity.isEmpty) {
+      AppFeedback.showSnackBar(
+        context,
+        'Vui lòng chọn Tỉnh / Thành phố trước',
+        isError: true,
+      );
+      return;
+    }
+    final picked = await showVnDistrictPicker(
+      context,
+      province: currentCity,
+      currentValue: widget.districtController.text,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      widget.districtController.text = picked;
+    });
+    widget.onLocationChanged?.call();
+  }
 
   Widget _field({
     required TextEditingController controller,
@@ -97,23 +473,29 @@ class AddressFormFields extends StatelessWidget {
     String? hint,
     IconData? icon,
     TextInputType? keyboardType,
+    bool readOnly = false,
+    VoidCallback? onTap,
+    Widget? suffixIcon,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      readOnly: readOnly,
+      onTap: onTap,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: showIcons && icon != null
+        prefixIcon: widget.showIcons && icon != null
             ? Icon(icon, size: 19, color: AppColors.navyPrimary)
             : null,
+        suffixIcon: suffixIcon,
         filled: true,
         fillColor: AppColors.surfaceLow,
-        isDense: isDense,
+        isDense: widget.isDense,
         contentPadding: EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: isDense ? 12 : 14,
+          vertical: widget.isDense ? 12 : 14,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -134,20 +516,21 @@ class AddressFormFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = SizedBox(height: spacing);
+    final gap = SizedBox(height: widget.spacing);
+    final hasCity = widget.cityController.text.trim().isNotEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (labelController != null) ...[
+        if (widget.labelController != null) ...[
           _field(
-            controller: labelController!,
-            label: labelFieldTitle,
+            controller: widget.labelController!,
+            label: widget.labelFieldTitle,
             icon: Icons.label_outline_rounded,
           ),
           gap,
         ],
         _field(
-          controller: nameController,
+          controller: widget.nameController,
           label: 'Họ và tên người nhận *',
           icon: Icons.person_outline,
           validator: (v) =>
@@ -155,7 +538,7 @@ class AddressFormFields extends StatelessWidget {
         ),
         gap,
         _field(
-          controller: phoneController,
+          controller: widget.phoneController,
           label: 'Số điện thoại *',
           icon: Icons.phone_outlined,
           keyboardType: TextInputType.phone,
@@ -167,28 +550,44 @@ class AddressFormFields extends StatelessWidget {
           children: [
             Expanded(
               child: _field(
-                controller: cityController,
+                controller: widget.cityController,
                 label: 'Tỉnh / Thành phố *',
+                hint: 'Chọn Tỉnh / TP',
+                readOnly: true,
+                onTap: _pickProvince,
+                suffixIcon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: AppColors.navyPrimary,
+                ),
                 validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập Tỉnh/TP' : null,
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Tỉnh/TP' : null,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _field(
-                controller: districtController,
+                controller: widget.districtController,
                 label: 'Quận / Huyện *',
+                hint: hasCity ? 'Chọn Quận / Huyện' : 'Chọn Tỉnh/TP trước',
+                readOnly: true,
+                onTap: _pickDistrict,
+                suffixIcon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: hasCity ? AppColors.navyPrimary : AppColors.outline,
+                ),
                 validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập Quận/Huyện' : null,
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Quận/Huyện' : null,
               ),
             ),
           ],
         ),
         gap,
         _field(
-          controller: addressLineController,
-          label: addressLineTitle,
-          hint: addressLineHint,
+          controller: widget.addressLineController,
+          label: widget.addressLineTitle,
+          hint: widget.addressLineHint,
           icon: Icons.home_outlined,
           validator: (v) =>
               (v == null || v.trim().isEmpty) ? 'Vui lòng nhập địa chỉ cụ thể' : null,

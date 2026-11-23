@@ -17,6 +17,7 @@ import '../../models/store_settings.dart';
 import '../../models/voucher_settings.dart';
 import '../../repositories/admin_repository.dart';
 import '../../repositories/order_repository.dart';
+import '../account/address_form.dart';
 import '../orders/order_providers.dart';
 import 'admin_audit_logs_screen.dart';
 import 'widgets/admin_ui_helpers.dart';
@@ -744,9 +745,10 @@ class _DeliveryZonesCard extends ConsumerStatefulWidget {
 class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
   final _cityCtrl = TextEditingController(text: 'Hà Nội');
   final _districtCtrl = TextEditingController();
-  final _feeCtrl = TextEditingController(text: '25.000');
+  final _feeCtrl = TextEditingController(text: '0');
   String? _editingZoneId;
   bool _isSaving = false;
+  bool _isSeeding = false;
 
   @override
   void dispose() {
@@ -770,8 +772,96 @@ class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
       _editingZoneId = null;
       _cityCtrl.text = 'Hà Nội';
       _districtCtrl.clear();
-      _feeCtrl.text = '25.000';
+      _feeCtrl.text = '0';
     });
+  }
+
+  Future<void> _pickCity() async {
+    final picked = await showVnProvincePicker(
+      context,
+      currentValue: _cityCtrl.text,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (_cityCtrl.text != picked) {
+        _districtCtrl.clear();
+      }
+      _cityCtrl.text = picked;
+    });
+  }
+
+  Future<void> _pickDistrictOrScope() async {
+    final city = _cityCtrl.text.trim();
+    if (city.isEmpty) {
+      AppFeedback.showSnackBar(
+        context,
+        'Vui lòng chọn Tỉnh / Thành phố trước',
+        isError: true,
+      );
+      return;
+    }
+    final picked = await showVnDistrictPicker(
+      context,
+      province: city,
+      currentValue: _districtCtrl.text,
+      extraOptions: const [
+        (
+          value: 'Nội thành',
+          label: 'Nội thành (tất cả quận trung tâm)',
+          badge: 'Phạm vi',
+          positive: true,
+        ),
+        (
+          value: 'Ngoại thành',
+          label: 'Ngoại thành (các huyện/thị xã)',
+          badge: 'Phạm vi',
+          positive: false,
+        ),
+        (
+          value: '',
+          label: 'Toàn Tỉnh / Thành phố',
+          badge: 'Mặc định',
+          positive: false,
+        ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _districtCtrl.text = picked);
+  }
+
+  Future<void> _seedDefaults() async {
+    final confirmed = await AppFeedback.confirmDialog(
+      context,
+      title: 'Nạp bộ khu vực chuẩn?',
+      message:
+          'Hệ thống sẽ tự động nạp 14 cấu hình vùng giao hàng chuẩn (Nội thành HN/HCM/Đà Nẵng 0₫, Ngoại thành 15k, Hải Phòng/Cần Thơ 15k-25k, Vùng lân cận 20k) và đặt phí liên tỉnh mặc định 35.000₫.',
+      confirmLabel: 'Nạp ngay',
+      cancelLabel: 'Huỷ',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _isSeeding = true);
+    try {
+      final (adminUid, adminEmail) =
+          await AdminRepository.readAdminActorFromRef(ref);
+      await ref.read(adminRepositoryProvider).seedDefaultDeliveryZones(
+            adminUid: adminUid,
+            adminEmail: adminEmail,
+          );
+      ref.invalidate(deliveryZonesProvider);
+      if (mounted) {
+        AppFeedback.showSnackBar(
+          context,
+          'Đã nạp bộ 14 khu vực giao hàng chuẩn thành công!',
+          backgroundColor: AppColors.emerald,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.showSnackBar(context, 'Lỗi nạp khu vực: $e', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isSeeding = false);
+    }
   }
 
   Future<void> _saveZone() async {
@@ -847,20 +937,36 @@ class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
 
     final cityField = TextField(
       controller: _cityCtrl,
+      readOnly: true,
+      onTap: _pickCity,
       decoration: adminInputDecoration(
         label: 'Tỉnh / Thành phố *',
-        hint: 'VD: Hà Nội',
+        hint: 'Chọn Tỉnh / TP',
         fillColor: Colors.white,
         isDense: true,
+      ).copyWith(
+        suffixIcon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          size: 20,
+          color: AppColors.navyPrimary,
+        ),
       ),
     );
     final districtField = TextField(
       controller: _districtCtrl,
+      readOnly: true,
+      onTap: _pickDistrictOrScope,
       decoration: adminInputDecoration(
-        label: 'Quận / Huyện (trống = toàn TP)',
-        hint: 'VD: Cầu Giấy hoặc để trống',
+        label: 'Phạm vi / Quận Huyện',
+        hint: 'Nội thành / Ngoại thành / Toàn TP',
         fillColor: Colors.white,
         isDense: true,
+      ).copyWith(
+        suffixIcon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          size: 20,
+          color: AppColors.navyPrimary,
+        ),
       ),
     );
     final feeField = TextField(
@@ -873,6 +979,23 @@ class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
         label: isMobile ? 'Phí giao (₫) *' : 'Phí giao (VNĐ) *',
         fillColor: Colors.white,
         isDense: true,
+      ).copyWith(
+        suffixIcon: Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: AppColors.emerald,
+            ),
+            onPressed: () => setState(() => _feeCtrl.text = '0'),
+            child: const Text(
+              'Free 0₫',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
       ),
     );
     final actionBtns = Row(
@@ -905,14 +1028,46 @@ class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionHeading(
-            Icons.local_shipping_outlined,
-            AppColors.emerald,
-            '4. Bảng phí vận chuyển theo Khu vực (delivery_zones)',
+          Row(
+            children: [
+              Expanded(
+                child: _sectionHeading(
+                  Icons.local_shipping_outlined,
+                  AppColors.emerald,
+                  '4. Bảng phí vận chuyển theo Khu vực (delivery_zones)',
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navyPrimary,
+                  side: const BorderSide(color: AppColors.primaryFixed),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                ),
+                onPressed: _isSeeding ? null : _seedDefaults,
+                icon: _isSeeding
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high_rounded, size: 16),
+                label: Text(
+                  isMobile ? 'Nạp chuẩn' : 'Nạp bộ khu vực chuẩn',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           const Text(
-            'Cấu hình phí giao hàng theo Tỉnh/Thành phố và Quận/Huyện hiển thị tại màn Đặt hàng (Checkout).',
+            'Hỗ trợ phân tầng Nội thành / Ngoại thành / Quận cụ thể / Toàn Tỉnh-TP. Các tỉnh chưa cấu hình sẽ áp dụng phí liên tỉnh mặc định.',
             style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
@@ -1000,10 +1155,14 @@ class _DeliveryZonesCardState extends ConsumerState<_DeliveryZonesCard> {
                                   ),
                                 ),
                                 Text(
-                                  formatPrice(z.fee),
-                                  style: const TextStyle(
+                                  z.fee <= 0
+                                      ? 'Miễn phí (0₫)'
+                                      : formatPrice(z.fee),
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.emerald,
+                                    color: z.fee <= 0
+                                        ? AppColors.emerald
+                                        : AppColors.navyPrimary,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),

@@ -10,6 +10,8 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 
+import '../core/format.dart';
+import '../core/vn_locations.dart';
 import '../models/order.dart';
 
 class DeliveryZone {
@@ -18,15 +20,70 @@ class DeliveryZone {
     required this.city,
     required this.district,
     required this.fee,
+    this.isActive = true,
   });
 
   final String id;
   final String city;
   final String district;
   final num fee;
+  final bool isActive;
 
   String get label =>
-      district.trim().isNotEmpty ? '${district.trim()}, ${city.trim()}' : city.trim();
+      district.trim().isNotEmpty ? '${district.trim()}, ${city.trim()}' : '${city.trim()} (Toàn TP/Tỉnh)';
+
+  /// Khớp vùng giao hàng theo 4 cấp ưu tiên:
+  /// 1. Đúng Tỉnh/TP + đúng tên Quận/Huyện cụ thể
+  /// 2. Đúng Tỉnh/TP + phạm vi "Nội thành" hoặc "Ngoại thành" khớp với Quận/Huyện
+  /// 3. Đúng Tỉnh/TP + vùng áp dụng toàn Tỉnh/TP (`district` rỗng)
+  /// 4. Không khớp -> trả về `null` (áp dụng phí giao hàng liên tỉnh / ngoại tỉnh)
+  static DeliveryZone? matchAddress({
+    required String city,
+    required String district,
+    required List<DeliveryZone> zones,
+  }) {
+    final canonicalCity = VnLocations.canonicalProvinceName(city);
+    final normCity = normalizeSearch(canonicalCity).trim();
+    if (normCity.isEmpty) return null;
+
+    final normDistrict = normalizeSearch(district).trim();
+    final isInner = VnLocations.isInnerCityDistrict(canonicalCity, district);
+    final targetScopeNorm = normalizeSearch(
+      isInner ? VnLocations.innerCityScope : VnLocations.outerCityScope,
+    ).trim();
+
+    DeliveryZone? exactDistrictMatch;
+    DeliveryZone? scopeMatch;
+    DeliveryZone? wholeCityMatch;
+
+    for (final z in zones) {
+      if (!z.isActive) continue;
+      final zCanonicalCity = VnLocations.canonicalProvinceName(z.city);
+      final zCity = normalizeSearch(zCanonicalCity).trim();
+      if (zCity.isEmpty || !(normCity == zCity || normCity.contains(zCity) || zCity.contains(normCity))) {
+        continue;
+      }
+
+      final zDist = normalizeSearch(z.district).trim();
+      if (zDist.isEmpty) {
+        wholeCityMatch ??= z;
+        continue;
+      }
+
+      if (zDist == targetScopeNorm) {
+        scopeMatch ??= z;
+        continue;
+      }
+
+      if (normDistrict.isNotEmpty &&
+          (normDistrict == zDist || normDistrict.contains(zDist) || zDist.contains(normDistrict))) {
+        exactDistrictMatch = z;
+        break;
+      }
+    }
+
+    return exactDistrictMatch ?? scopeMatch ?? wholeCityMatch;
+  }
 }
 
 class OrderRepository {
@@ -190,15 +247,21 @@ class OrderRepository {
 
   Future<List<DeliveryZone>> fetchDeliveryZones() async {
     final snap = await _db.collection('delivery_zones').get();
-    return snap.docs.map((d) {
-      final data = d.data();
-      return DeliveryZone(
-        id: d.id,
-        city: data['city'] as String? ?? '',
-        district: data['district'] as String? ?? '',
-        fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
-      );
-    }).toList()
+    return snap.docs
+        .map((d) {
+          final data = d.data();
+          final deleted = data['deleted_at'] != null;
+          final isActive = (data['is_active'] as bool? ?? true) && !deleted;
+          return DeliveryZone(
+            id: d.id,
+            city: data['city'] as String? ?? '',
+            district: data['district'] as String? ?? '',
+            fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
+            isActive: isActive,
+          );
+        })
+        .where((z) => z.isActive && z.city.trim().isNotEmpty)
+        .toList()
       ..sort((a, b) => a.label.compareTo(b.label));
   }
 }

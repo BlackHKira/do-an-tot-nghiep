@@ -316,7 +316,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final baseShippingFee = (storeSettings != null &&
             storeSettings.deliveryFeeFlat > 0)
         ? storeSettings.deliveryFeeFlat
-        : 30000;
+        : 35000;
     final estimatedShipping = selectedCount == 0
         ? 0
         : (tier.isFreeShipping(selectedSubtotal) ? 0 : baseShippingFee);
@@ -1510,6 +1510,17 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   : AppColors.onSurface,
             ),
             padding: const EdgeInsets.symmetric(vertical: 3),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 2),
+            child: Text(
+              'Miễn phí nội thành HN, TP.HCM, Đà Nẵng (ngoại thành 15k, liên tỉnh 35k)',
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.emerald,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
