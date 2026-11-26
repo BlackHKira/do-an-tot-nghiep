@@ -2418,42 +2418,23 @@ sequenceDiagram
 
 Quy trình DevOps của **DHHShop** được thiết kế theo mô hình **Tag-driven CI/CD** kết hợp nguyên tắc **"Build Once, Deploy Many"** trên GitHub Actions (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`) và tập lệnh triển khai thống nhất (`scripts/deploy.sh`), giúp tối ưu hạn mức phút chạy CI, tách biệt an toàn môi trường **Staging** và **Production**, đồng thời triệt tiêu lỗi lưu đệm cũ (cache) của trình duyệt Web.
 
-### 11.1. Đường ống DevSecOps (`[Sonar SAST] → CI → Staging → [OWASP ZAP DAST] → CD`)
+### 11.1. Đường ống DevSecOps (`CI/CD` theo Tag + `Sonar SAST` & `OWASP ZAP DAST` độc lập)
 
-Quy trình DevOps của **DHHShop** kết hợp cơ chế **Tag-driven CI/CD** (`stag_*`, `prod_*`, `v*`, `*-rc*`) với **2 lớp kiểm tra bảo mật & chất lượng mã nguồn chủ động (`workflow_dispatch`)** có thể kích hoạt trực tiếp trong `.github/workflows/ci.yml` hoặc chạy lẻ độc lập qua `.github/workflows/sonar.yml` và `.github/workflows/zap.yml`:
+Quy trình DevOps của **DHHShop** tách bạch rõ ràng giữa **luồng CI/CD tự động (`.github/workflows/ci.yml` → `.github/workflows/cd.yml`)** và **2 workflow kiểm tra bảo mật & chất lượng mã nguồn bấm tay độc lập (`.github/workflows/sonar.yml` & `.github/workflows/zap.yml`)** để chạy song song mà không làm hiện job bị bỏ qua (`Skipped`) trong sơ đồ CI:
 
 ```text
-[Stage 1: sonar (Manual ▶)] ─ ─► [Stage 2: rules ✅ + client ✅] ──► [Stage 3: deploy-staging ✅] ─ ─► [Stage 4: zap (Manual ▶)] ──► [CD: Production + APK 🚀]
+Nhánh CI/CD (ci.yml -> cd.yml):   [rules ✅ + client ✅] ──► [deploy-staging ✅] ──► [cd.yml: Production + APK 🚀]
+Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [zap.yml: OWASP ZAP Full Active Scan ▶]
 ```
 
-1. **Stage 1 — `sonar` (SAST & Độ phủ mã nguồn — Manual Non-blocking `workflow_dispatch`):**
-   - Chạy `flutter analyze` và `flutter test --coverage` để sinh báo cáo `coverage/lcov.info` (cấu hình trong `sonar-project.properties`).
-   - Nếu cấu hình `SONAR_TOKEN` trong GitHub Secrets, tự động đẩy kết quả phân tích tĩnh và độ phủ lên **SonarCloud / SonarQube** qua `SonarSource/sonarqube-scan-action@v5`; luôn lưu artifact `sonar-coverage-report` trong 30 ngày.
-   - Khi đẩy Git Tag thông thường (`stag_*`, `prod_*`), bước này tự động bỏ qua (`skipped`) để **không chặn** luồng CI/CD.
-2. **Stage 2A — `rules` (Security Rules trên Firestore Emulator):**
-   - Chạy trên `ubuntu-latest` với **Node.js 20**, **Java 21 (Temurin)** (bắt buộc cho `firebase-tools 15.x`) và bộ nhớ đệm JAR emulator (`~/.cache/firebase/emulators`).
-   - Thực thi lệnh `npm run test:rules:emulator` (sử dụng `firebase emulators:exec` để tự động khởi chạy và dừng sạch cổng Emulator), kiểm chứng toàn bộ 41 ca quy tắc phân quyền RBAC, bất biến tồn kho và bất biến `audit_logs`.
-   - Nếu kiểm thử thất bại, tự động tải tệp `firestore-debug.log` lên GitHub Artifacts để phục vụ truy vết.
-3. **Stage 2B — `client` (Flutter Analyze, Unit/Widget/Integration Test & Web Build):**
-   - Cài đặt Flutter `3.47.5` (kênh `stable`, bật cache), chạy lần lượt:
-     - `flutter pub get` & `flutter analyze` (kiểm tra phân tích tĩnh toàn dự án).
-     - `flutter test` (chạy toàn bộ bộ kiểm thử tự động 279 ca trong 34 bộ test Dart).
-     - `Integration Test — AI Chatbox & RAG`: chạy riêng `test/ai_chatbox_integration_test.dart` và `test/chat_panel_test.dart` nhằm bảo đảm luồng RAG/Failover luôn xanh trước khi phát hành.
-   - **Biên dịch Web chống dính cache (`--pwa-strategy=none`):**
-     ```bash
-     flutter build web --release --pwa-strategy=none \
-       --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
-       --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
-       --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
-     ```
-     Cờ `--pwa-strategy=none` tắt hoàn toàn Service Worker mặc định của Flutter Web (kết hợp header chống cache và 4 OWASP Security Headers `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` trong `firebase.json`).
-   - Đóng gói thư mục `build/web` thành artifact **`web-build`** (lưu trữ `14 ngày`) để các bước CD tái sử dụng nguyên bản.
-4. **Stage 3 — `deploy-staging` (Tự động triển khai Staging):**
-   - Chạy sau khi `rules` và `client` đạt `success` (khi đẩy tag `stag_*` / `*-rc*`, hoặc khi bấm tay `deploy_staging: true`).
-   - Tải lại đúng artifact `web-build` từ Stage 2 và gọi `scripts/deploy.sh` với `SERVICE=dhhshop`, `ENV=stg`, `FIREBASE_PROJECT=hddshop-bea07` để đẩy lên **Firebase Hosting Preview Channel (`staging`)** có thời hạn 7 ngày.
-5. **Stage 4 — `zap` (DAST — OWASP ZAP Full Active Scan — Manual Non-blocking `workflow_dispatch`):**
-   - Đặt **sau `deploy-staging`** (và trước khi đẩy Production `cd.yml`) để quét trực tiếp vào ứng dụng Web đang chạy trên URL mới nhất bằng `zaproxy/action-full-scan@v0.10.0` (kèm `.zap/rules.tsv`), xuất bộ báo cáo `zap-full-scan-report` (HTML/MD/JSON).
-   - Ngoài ra, có thể bấm chạy lẻ **OWASP ZAP Full Active Scan** (`.github/workflows/zap.yml`) hoặc **Sonar** (`.github/workflows/sonar.yml`) song song bất cứ lúc nào mà không cần chạy lại `build`.
+1. **Workflow 1 — `ci.yml` (Tự động theo Git Tag `stag_*`, `prod_*`, `v*`, `*-rc*` hoặc `workflow_dispatch`):**
+   - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21 và `npm run test:rules:emulator` (41 ca RBAC, bất biến tồn kho & `audit_logs`); tự lưu `firestore-debug.log` khi lỗi.
+   - **Job `client` (Flutter Analyze, Unit/Widget/Integration Test & Web Build):** Cài Flutter `3.47.5`, chạy `flutter pub get`, `flutter analyze`, `flutter test` (279 ca trong 34 bộ test Dart), `Integration Test — AI Chatbox & RAG`, rồi biên dịch Web bằng `--pwa-strategy=none` (kết hợp 4 OWASP Security Headers `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` trong `firebase.json`) và đóng gói artifact `web-build` (14 ngày).
+   - **Job `deploy-staging`:** Tự động chạy sau khi `rules` và `client` pass trên tag `stag_*`/`*-rc*` (hoặc khi chọn `deploy_staging: true`), đẩy lên Firebase Hosting Preview Channel (`staging`).
+2. **Workflow 2 — `sonar.yml` (`Sonar Code Quality & Coverage` — `workflow_dispatch` độc lập):**
+   - Chạy `flutter analyze` và `flutter test --coverage` để sinh `coverage/lcov.info` (theo `sonar-project.properties`); nếu có `SONAR_TOKEN` thì đẩy thẳng lên SonarCloud/SonarQube và luôn lưu artifact `sonar-coverage-report` (30 ngày).
+3. **Workflow 3 — `zap.yml` (`OWASP ZAP Full Active Scan` — `workflow_dispatch` độc lập):**
+   - Chạy `zaproxy/action-full-scan@v0.10.0` (kèm `.zap/rules.tsv`) quét DAST vào URL Production/Staging vừa triển khai và xuất bộ báo cáo `zap-full-scan-report` (HTML/MD/JSON, 30 ngày).
 
 ### 11.2. Đường ống CD Production thủ công, Script triển khai & SePAY Proxy
 
