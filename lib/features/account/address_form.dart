@@ -546,42 +546,54 @@ class _AddressFormFieldsState extends State<AddressFormFields> {
               (v == null || v.trim().length < 9) ? 'Số điện thoại không hợp lệ' : null,
         ),
         gap,
-        Row(
-          children: [
-            Expanded(
-              child: _field(
-                controller: widget.cityController,
-                label: 'Tỉnh / Thành phố *',
-                hint: 'Chọn Tỉnh / TP',
-                readOnly: true,
-                onTap: _pickProvince,
-                suffixIcon: const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: AppColors.navyPrimary,
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Tỉnh/TP' : null,
+        Builder(
+          builder: (context) {
+            final stackCityDistrict = MediaQuery.sizeOf(context).width < 460;
+            final cityField = _field(
+              controller: widget.cityController,
+              label: 'Tỉnh / Thành phố *',
+              hint: 'Chọn Tỉnh / TP',
+              readOnly: true,
+              onTap: _pickProvince,
+              suffixIcon: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: AppColors.navyPrimary,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _field(
-                controller: widget.districtController,
-                label: 'Quận / Huyện *',
-                hint: hasCity ? 'Chọn Quận / Huyện' : 'Chọn Tỉnh/TP trước',
-                readOnly: true,
-                onTap: _pickDistrict,
-                suffixIcon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: hasCity ? AppColors.navyPrimary : AppColors.outline,
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Quận/Huyện' : null,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Tỉnh/TP' : null,
+            );
+            final districtField = _field(
+              controller: widget.districtController,
+              label: 'Quận / Huyện *',
+              hint: hasCity ? 'Chọn Quận / Huyện' : 'Chọn Tỉnh/TP trước',
+              readOnly: true,
+              onTap: _pickDistrict,
+              suffixIcon: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: hasCity ? AppColors.navyPrimary : AppColors.outline,
               ),
-            ),
-          ],
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Vui lòng chọn Quận/Huyện' : null,
+            );
+            if (stackCityDistrict) {
+              return Column(
+                children: [
+                  cityField,
+                  gap,
+                  districtField,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: cityField),
+                const SizedBox(width: 10),
+                Expanded(child: districtField),
+              ],
+            );
+          },
         ),
         gap,
         _field(
@@ -737,7 +749,12 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
   Widget build(BuildContext context) {
     final resolvedTitle = widget.title ??
         (widget.existing == null ? 'Thêm địa chỉ nhận hàng' : 'Sửa địa chỉ');
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 16 : 40,
+        vertical: 24,
+      ),
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -793,20 +810,23 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
                     color: AppColors.surfaceLow,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: CheckboxListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.navyPrimary,
-                    value: _isDefault,
-                    title: const Text(
-                      'Đặt làm địa chỉ mặc định',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onSurface,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: AppColors.navyPrimary,
+                      value: _isDefault,
+                      title: const Text(
+                        'Đặt làm địa chỉ mặc định',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface,
+                        ),
                       ),
+                      onChanged: (val) => setState(() => _isDefault = val ?? false),
                     ),
-                    onChanged: (val) => setState(() => _isDefault = val ?? false),
                   ),
                 ),
               ],

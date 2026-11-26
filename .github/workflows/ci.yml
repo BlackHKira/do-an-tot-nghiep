@@ -1,8 +1,8 @@
 name: CI
 
-# Chỉ chạy CI/CD khi đẩy Tag lên GitHub (không tự chạy khi push nhánh hay mở PR).
-# - Tag `stag_*` (hoặc `*-rc*`): chạy CI (Rules + Flutter analyze/test/build) rồi tự động Deploy Staging.
-# - Tag `prod_*` hoặc `v*`: chạy CI + build sẵn artifact `web-build` để CD Deploy Production.
+# Quy trình DevSecOps:
+# - Chạy tự động theo Tag (`stag_*`, `prod_*`, `v*`, `*-rc*`): `rules` + `client (build)` -> `deploy-staging` (`sonar` & `zap` tự động skip để không chặn luồng).
+# - Chạy thủ công (`Run workflow`): có thể bật `run_sonar` (SAST trước Build) và `run_zap` (DAST Full Active Scan sau Deploy Staging).
 on:
   push:
     tags:
@@ -10,6 +10,28 @@ on:
       - 'prod_*'
       - 'v*'
       - '*-rc*'
+  workflow_dispatch:
+    inputs:
+      run_sonar:
+        description: 'Chạy Sonar SAST & Code Coverage (trước Build)'
+        type: boolean
+        required: false
+        default: true
+      run_zap:
+        description: 'Chạy OWASP ZAP Full Active Scan (sau Deploy Staging)'
+        type: boolean
+        required: false
+        default: true
+      target_url:
+        description: 'URL đích cho OWASP ZAP Full Active Scan'
+        type: string
+        required: false
+        default: 'https://hddshop-bea07.web.app'
+      deploy_staging:
+        description: 'Triển khai lên Firebase Hosting Staging sau khi Build'
+        type: boolean
+        required: false
+        default: true
 
 # Đẩy lại trên cùng một ref thì hủy run cũ cho khỏi tốn phút máy.
 concurrency:
@@ -17,9 +39,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ─── Job 1: Kiểm tra Firestore Security Rules ─────────────────────────────
+  # ─── Stage 1 (Manual ▶): SAST — Sonar Code Quality & Coverage ────────────
+  sonar:
+    name: SAST — Sonar Code Quality & Coverage
+    if: github.event_name == 'workflow_dispatch' && inputs.run_sonar == true
+    runs-on: ubuntu-latest
+    environment: env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze (SAST Dart)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: flutter test --coverage (sinh lcov.info)
+        run: flutter test --coverage
+
+      - name: Gửi kết quả lên SonarCloud / SonarQube (nếu có SONAR_TOKEN)
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Upload báo cáo Coverage (lcov.info)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-coverage-report
+          path: coverage/lcov.info
+          retention-days: 30
+
+  # ─── Stage 2A (Auto ✅): Kiểm tra Firestore Security Rules ────────────────
   rules:
     name: Security Rules (Firestore Emulator)
+    needs: [sonar]
+    if: always() && (needs.sonar.result == 'success' || needs.sonar.result == 'skipped')
     runs-on: ubuntu-latest
     # Bỏ qua job này nếu chưa có package.json (chưa setup test suite)
     steps:
@@ -76,9 +141,11 @@ jobs:
           name: firestore-debug-log
           path: firestore-debug.log
 
-  # ─── Job 2: Flutter — analyze / test / build web ─────────────────────────
+  # ─── Stage 2B (Auto ✅): Flutter — analyze / test / build web ───────────
   client:
     name: Flutter — analyze / test / build web
+    needs: [sonar]
+    if: always() && (needs.sonar.result == 'success' || needs.sonar.result == 'skipped')
     runs-on: ubuntu-latest
     environment: env
     # Flutter project nằm ở root repo (không có thư mục con client/)
@@ -120,11 +187,16 @@ jobs:
           path: build/web
           retention-days: 14
 
-  # ─── Job 3: Tự động CD lên Staging sau khi CI xanh trên tag stag_* ───────
+  # ─── Stage 3 (Auto ✅): Deploy Staging ───────────────────────────────────
   deploy-staging:
     name: Auto CD — Deploy Staging
     needs: [rules, client]
-    if: startsWith(github.ref, 'refs/tags/stag_') || contains(github.ref, '-rc')
+    if: >
+      always()
+      && needs.rules.result == 'success'
+      && needs.client.result == 'success'
+      && ((startsWith(github.ref, 'refs/tags/stag_') || contains(github.ref, '-rc'))
+          || (github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true))
     runs-on: ubuntu-latest
     environment: env
 
@@ -149,3 +221,37 @@ jobs:
         run: |
           chmod +x scripts/deploy.sh
           ./scripts/deploy.sh
+
+  # ─── Stage 4 (Manual ▶): DAST — OWASP ZAP Full Active Scan ────────────────
+  zap:
+    name: DAST — OWASP ZAP Full Active Scan
+    needs: [deploy-staging]
+    if: >
+      always()
+      && github.event_name == 'workflow_dispatch'
+      && inputs.run_zap == true
+      && (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chạy OWASP ZAP Full Active Scan
+        uses: zaproxy/action-full-scan@v0.10.0
+        with:
+          target: ${{ inputs.target_url || 'https://hddshop-bea07.web.app' }}
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a -j'
+          fail_action: false
+          allow_issue_writing: false
+
+      - name: Upload báo cáo OWASP ZAP Full Scan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-full-scan-report
+          path: |
+            report_html.html
+            report_md.md
+            report_json.json
+          if-no-files-found: ignore
+          retention-days: 30

@@ -396,3 +396,18 @@ final selectedVoucherCodeProvider =
   SelectedVoucherNotifier.new,
 );
 
+/// Sản phẩm đặt qua nút "Mua ngay" (tách biệt hoàn toàn với Giỏ hàng để không
+/// cộng dồn hoặc làm ảnh hưởng các món đã thêm trong Giỏ hàng).
+class BuyNowItemNotifier extends Notifier<CartLine?> {
+  @override
+  CartLine? build() => null;
+
+  void setItem(CartLine item) => state = item;
+
+  void clear() => state = null;
+}
+
+final buyNowItemProvider = NotifierProvider<BuyNowItemNotifier, CartLine?>(
+  BuyNowItemNotifier.new,
+);
+

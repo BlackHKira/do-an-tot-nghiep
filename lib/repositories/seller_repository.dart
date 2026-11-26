@@ -96,6 +96,26 @@ class SellerRepository {
             .toList());
   }
 
+  /// Kiểm tra tồn kho có thể giữ chỗ (Anti-Overselling tầng 2) trước khi duyệt đơn.
+  static void validateReservableStock({
+    required String orderShortCode,
+    required String productId,
+    required int requestedQty,
+    required int onHand,
+    required int reserved,
+    required int available,
+  }) {
+    final maxByOnHand = (onHand - reserved) > 0 ? (onHand - reserved) : 0;
+    final maxReservable = available < maxByOnHand ? available : maxByOnHand;
+    if (maxReservable < requestedQty) {
+      throw StateError(
+        'Không đủ tồn kho khả dụng để xác nhận đơn $orderShortCode: '
+        'sản phẩm $productId chỉ còn $maxReservable khả dụng (đơn yêu cầu $requestedQty). '
+        'Vui lòng nhập thêm kho hoặc huỷ đơn hàng.',
+      );
+    }
+  }
+
   /// Duyệt đơn hàng: chuyển status từ pending -> confirmed
   /// Đồng thời thực hiện trừ tồn kho theo số lượng sản phẩm trong đơn và ghi nhật ký stock_movements.
   Future<void> confirmOrder({
@@ -118,32 +138,39 @@ class SellerRepository {
     for (final entry in qtyByProduct.entries) {
       final invRef = _db.collection('inventory').doc(entry.key);
       final invDoc = await invRef.get();
-      if (!invDoc.exists) continue;
-      final inv = readInventoryNumbers(invDoc.data() ?? {});
-      final maxByOnHand =
-          (inv.onHand - inv.reserved) > 0 ? (inv.onHand - inv.reserved) : 0;
-      final maxReservable =
-          inv.available < maxByOnHand ? inv.available : maxByOnHand;
-      final reservedQty =
-          entry.value <= maxReservable ? entry.value : maxReservable;
-
-      if (reservedQty > 0) {
-        batch.update(invRef, {
-          'stock_on_hand': inv.onHand,
-          'stock_reserved': inv.reserved + reservedQty,
-          'stock_available': inv.available - reservedQty,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
-        appendStockMovement(
-          _db,
-          batch,
-          productId: entry.key,
-          type: 'reserve',
-          quantity: reservedQty,
-          reason: 'Giữ chỗ tồn kho cho đơn hàng ${order.shortCode}',
-          actorId: staffUid,
+      if (!invDoc.exists) {
+        throw StateError(
+          'Không tìm thấy bản ghi tồn kho cho sản phẩm ${entry.key} trong đơn ${order.shortCode}.',
         );
       }
+      final inv = readInventoryNumbers(invDoc.data() ?? {});
+
+      // Chống bán vượt tồn kho (Anti-Overselling tầng 2): tuyệt đối không duyệt
+      // đơn sang confirmed nếu tồn kho khả dụng không đủ cho số lượng đơn đặt.
+      validateReservableStock(
+        orderShortCode: order.shortCode,
+        productId: entry.key,
+        requestedQty: entry.value,
+        onHand: inv.onHand,
+        reserved: inv.reserved,
+        available: inv.available,
+      );
+
+      batch.update(invRef, {
+        'stock_on_hand': inv.onHand,
+        'stock_reserved': inv.reserved + entry.value,
+        'stock_available': inv.available - entry.value,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+      appendStockMovement(
+        _db,
+        batch,
+        productId: entry.key,
+        type: 'reserve',
+        quantity: entry.value,
+        reason: 'Giữ chỗ tồn kho cho đơn hàng ${order.shortCode}',
+        actorId: staffUid,
+      );
     }
 
     await batch.commit();
@@ -605,6 +632,13 @@ class SellerRepository {
     return id;
   }
 
+  /// Ngưỡng kiểm soát nội bộ 2 lớp (Maker-Checker): biến động kho thủ công
+  /// có biên độ >= 20 sản phẩm hoặc giảm kho thủ công sẽ tự động gắn cờ cần Admin hậu kiểm.
+  static const int highDeltaAuditThreshold = 20;
+
+  static bool shouldFlagAdminReview(int deltaQuantity) =>
+      deltaQuantity < 0 || deltaQuantity.abs() >= highDeltaAuditThreshold;
+
   /// Điều chỉnh số lượng nhập kho / xuất kho
   Future<void> adjustStock({
     required String productId,
@@ -615,6 +649,7 @@ class SellerRepository {
     final invRef = _db.collection('inventory').doc(productId);
     final invDoc = await invRef.get();
     final batch = _db.batch();
+    final flagReview = shouldFlagAdminReview(deltaQuantity);
 
     if (!invDoc.exists) {
       final initial = deltaQuantity > 0 ? deltaQuantity : 0;
@@ -633,6 +668,7 @@ class SellerRepository {
         reason:
             reason.trim().isNotEmpty ? reason.trim() : 'Khởi tạo tồn kho ban đầu',
         actorId: staffUid,
+        requiresAdminReview: flagReview,
       );
       await batch.commit();
       return;
@@ -657,8 +693,11 @@ class SellerRepository {
       productId: productId,
       type: deltaQuantity > 0 ? 'purchase' : 'adjustment',
       quantity: deltaQuantity,
-      reason: reason.trim(),
+      reason: reason.trim().length >= 3
+          ? reason.trim()
+          : 'Điều chỉnh tồn kho ($deltaQuantity)',
       actorId: staffUid,
+      requiresAdminReview: flagReview,
     );
     await batch.commit();
   }
@@ -716,8 +755,11 @@ class SellerRepository {
           productId: entry.productId,
           type: delta > 0 ? 'purchase' : 'adjustment',
           quantity: delta,
-          reason: reasonText,
+          reason: reasonText.length >= 3
+              ? reasonText
+              : 'Điều chỉnh tồn kho ($delta)',
           actorId: staffUid,
+          requiresAdminReview: shouldFlagAdminReview(delta),
         );
         return 2;
       },

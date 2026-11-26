@@ -104,6 +104,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
     if (_paymentSuccess || order.status != OrderStatus.pending) return;
     if (order.paymentStatus != PaymentStatus.unpaid) return;
     if ((_latestCheckResult?.totalReceived ?? 0) > 0) return;
+    // Bảo vệ chống Auto-Cancel oan khi cổng SePay đang gián đoạn kết nối mạng.
+    if (_latestCheckResult != null && !_latestCheckResult!.apiReachable) {
+      return;
+    }
     if (_deadlineOverride != null && DateTime.now().isBefore(_deadlineOverride!)) {
       return;
     }
@@ -132,7 +136,7 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
   }
 
   void _setupSepayPolling(Order order, String sepayToken, String? accountNumber) {
-    if (sepayToken.trim().isEmpty) return;
+    if (sepayToken.trim().isEmpty && !SepayService.hasProxyConfigured) return;
     if (_sepayTimer != null && _lastPolledOrderId == order.id) return;
     _lastPolledOrderId = order.id;
     _sepayTimer?.cancel();
@@ -168,6 +172,8 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               duration: const Duration(seconds: 5),
             );
           }
+        } else {
+          setState(() => _latestCheckResult = result);
         }
       } finally {
         if (mounted) setState(() => _isCheckingSepay = false);
@@ -327,8 +333,10 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
               result.apiReachable
                   ? 'Hệ thống SePay chưa ghi nhận khoản chuyển khoản nào có nội dung "${order.shortCode}".\n\n'
                       'Nếu bạn vừa chuyển khoản, ngân hàng có thể mất 10–30 giây để xử lý liên ngân hàng. '
-                      'Đơn hàng sẽ tự động huỷ sau 15 phút nếu không thanh toán (còn lại: $_formattedCountdown).'
-                  : 'Hiện không kết nối được cổng đối soát tự động SePay. Nếu bạn đã chuyển khoản thành công, bạn có thể gửi yêu cầu để cửa hàng đối soát thủ công.',
+                      'Đơn hàng sẽ tự động huỷ sau 15 phút nếu không thanh toán (còn lại: $_formattedCountdown).\n\n'
+                      'Mã tra cứu phiên: ${result.traceId}'
+                  : 'Hiện không kết nối được cổng đối soát tự động SePay. Đơn hàng được tạm giữ (không tự huỷ oan) để cửa hàng đối soát thủ công.\n\n'
+                      'Mã tra cứu phiên: ${result.traceId}',
               style: const TextStyle(
                 fontSize: 13.5,
                 color: AppColors.onSurfaceVariant,
@@ -566,11 +574,6 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
     if (orderId.isEmpty) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(
-          title: const Text('Thanh toán VietQR'),
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.onSurface,
-        ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -601,17 +604,6 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: isWide
-          ? null
-          : AppBar(
-              title: const Text(
-                'Cổng VietQR EMVCo',
-                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-              ),
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.onSurface,
-              elevation: 0,
-            ),
       body: orderAsync.when(
         loading: () => const AppLoadingState(),
         error: (e, _) => AppErrorState(message: 'Lỗi tải đơn hàng: $e'),
@@ -767,7 +759,9 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
             sepayToken: sepayToken,
           );
 
-          if (sepayToken.isNotEmpty && !_paymentSuccess && !isExpired) {
+          final canAutoVerifySepay =
+              sepayToken.isNotEmpty || SepayService.hasProxyConfigured;
+          if (canAutoVerifySepay && !_paymentSuccess && !isExpired) {
             _setupSepayPolling(order, sepayToken, bankAccountNo);
           }
 
@@ -1040,42 +1034,49 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Text(
-                    'NAPAS 247',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navyPrimary,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'NAPAS 247',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navyPrimary,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '  |  ',
-                    style: TextStyle(color: AppColors.line2),
-                  ),
-                  Text(
-                    'VietQR',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.flame,
+                    Text(
+                      '  |  ',
+                      style: TextStyle(color: AppColors.line2),
                     ),
-                  ),
-                ],
-              ),
-              const CustomerBadge(
-                label: 'EMVCO STANDARD',
-                bgColor: AppColors.surfaceLow,
-                fgColor: AppColors.onSurfaceVariant,
-                fontSize: 10.5,
-                radius: 6,
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              ),
-            ],
+                    Text(
+                      'VietQR',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.flame,
+                      ),
+                    ),
+                  ],
+                ),
+                const CustomerBadge(
+                  label: 'EMVCO STANDARD',
+                  bgColor: AppColors.surfaceLow,
+                  fgColor: AppColors.onSurfaceVariant,
+                  fontSize: 10.5,
+                  radius: 6,
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           Container(
@@ -1280,12 +1281,14 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
                     color: AppColors.flame,
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    'Cổng VietQR EMVCo',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.onSurface,
+                  Flexible(
+                    child: Text(
+                      'Cổng VietQR EMVCo',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
                     ),
                   ),
                 ],

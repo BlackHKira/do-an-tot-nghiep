@@ -28,25 +28,36 @@ import '../features/chat/chat_screen.dart';
 import '../features/info/info_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
-import '../features/admin/admin_break_glass_screen.dart';
-import '../features/admin/admin_categories_screen.dart';
-import '../features/admin/admin_dashboard_screen.dart';
-import '../features/admin/admin_audit_logs_screen.dart';
-import '../features/admin/admin_content_screen.dart';
-import '../features/admin/admin_invoices_screen.dart';
-import '../features/admin/admin_settings_screen.dart';
-import '../features/admin/admin_stores_screen.dart';
-import '../features/admin/admin_system_overview_screen.dart';
-import '../features/admin/admin_users_screen.dart';
-import '../features/seller/seller_inventory_screen.dart';
-import '../features/seller/seller_orders_screen.dart';
-import '../features/seller/seller_products_screen.dart';
-import '../features/seller/seller_revenue_screen.dart';
-import '../features/seller/seller_shell.dart';
+import '../features/admin/admin_break_glass_screen.dart'
+    deferred as admin_break_glass;
+import '../features/admin/admin_categories_screen.dart'
+    deferred as admin_categories;
+import '../features/admin/admin_dashboard_screen.dart'
+    deferred as admin_dashboard;
+import '../features/admin/admin_audit_logs_screen.dart'
+    deferred as admin_audit_logs;
+import '../features/admin/admin_content_screen.dart' deferred as admin_content;
+import '../features/admin/admin_invoices_screen.dart'
+    deferred as admin_invoices;
+import '../features/admin/admin_settings_screen.dart'
+    deferred as admin_settings;
+import '../features/admin/admin_stores_screen.dart' deferred as admin_stores;
+import '../features/admin/admin_system_overview_screen.dart'
+    deferred as admin_system_overview;
+import '../features/admin/admin_users_screen.dart' deferred as admin_users;
+import '../features/seller/seller_inventory_screen.dart'
+    deferred as seller_inventory;
+import '../features/seller/seller_orders_screen.dart' deferred as seller_orders;
+import '../features/seller/seller_products_screen.dart'
+    deferred as seller_products;
+import '../features/seller/seller_revenue_screen.dart'
+    deferred as seller_revenue;
+import '../features/seller/seller_shell.dart' deferred as seller_shell;
 import '../features/shell/customer_shell.dart';
 import '../models/user_profile.dart';
 import 'firebase_providers.dart';
 import 'route_guard_policy.dart';
+import 'widgets/deferred_route_loader.dart';
 
 /// Quản lý trạng thái phân quyền (Route Guard) tập trung, đồng bộ và phản ứng tức thì.
 class RouteGuardNotifier extends ChangeNotifier {
@@ -169,6 +180,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const CategoryScreen(),
           ),
           GoRoute(
+            path: '/category/:catId',
+            redirect: (context, state) {
+              final catId = state.pathParameters['catId'] ?? '';
+              if (catId.isEmpty || catId == 'all') return '/category';
+              return '/category?cat=${Uri.encodeQueryComponent(catId)}';
+            },
+          ),
+          GoRoute(
             path: '/product/:productId',
             builder: (context, state) => ProductDetailScreen(
               productId: state.pathParameters['productId']!,
@@ -224,9 +243,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      // Phân hệ Người bán (Seller Panel)
+      // Phân hệ Người bán & Quản trị viên (Tải lười Deferred Loading giúp giảm
+      // dung lượng bundle `main.dart.js` ban đầu cho Khách hàng trên Flutter Web).
       ShellRoute(
-        builder: (context, state, child) => SellerShell(child: child),
+        builder: (context, state, child) => DeferredRouteLoader(
+          libraryKey: 'seller_shell',
+          loadLibrary: seller_shell.loadLibrary,
+          loadingLabel: 'Đang tải không gian quản trị...',
+          builder: () => seller_shell.SellerShell(child: child),
+        ),
         routes: [
           GoRoute(
             path: '/seller',
@@ -234,23 +259,43 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/seller/dashboard',
-            builder: (context, state) => const AdminDashboardScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_dashboard',
+              loadLibrary: admin_dashboard.loadLibrary,
+              builder: () => admin_dashboard.AdminDashboardScreen(),
+            ),
           ),
           GoRoute(
             path: '/seller/orders',
-            builder: (context, state) => const SellerOrdersScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'seller_orders',
+              loadLibrary: seller_orders.loadLibrary,
+              builder: () => seller_orders.SellerOrdersScreen(),
+            ),
           ),
           GoRoute(
             path: '/seller/products',
-            builder: (context, state) => const SellerProductsScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'seller_products',
+              loadLibrary: seller_products.loadLibrary,
+              builder: () => seller_products.SellerProductsScreen(),
+            ),
           ),
           GoRoute(
             path: '/seller/inventory',
-            builder: (context, state) => const SellerInventoryScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'seller_inventory',
+              loadLibrary: seller_inventory.loadLibrary,
+              builder: () => seller_inventory.SellerInventoryScreen(),
+            ),
           ),
           GoRoute(
             path: '/seller/revenue',
-            builder: (context, state) => const SellerRevenueScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'seller_revenue',
+              loadLibrary: seller_revenue.loadLibrary,
+              builder: () => seller_revenue.SellerRevenueScreen(),
+            ),
           ),
           // Các phân hệ Quản trị viên (Admin Panel §6.1)
           GoRoute(
@@ -259,39 +304,75 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/dashboard',
-            builder: (context, state) => const AdminSystemOverviewScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_system_overview',
+              loadLibrary: admin_system_overview.loadLibrary,
+              builder: () => admin_system_overview.AdminSystemOverviewScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/users',
-            builder: (context, state) => const AdminUsersScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_users',
+              loadLibrary: admin_users.loadLibrary,
+              builder: () => admin_users.AdminUsersScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/categories',
-            builder: (context, state) => const AdminCategoriesScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_categories',
+              loadLibrary: admin_categories.loadLibrary,
+              builder: () => admin_categories.AdminCategoriesScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/invoices',
-            builder: (context, state) => const AdminInvoicesScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_invoices',
+              loadLibrary: admin_invoices.loadLibrary,
+              builder: () => admin_invoices.AdminInvoicesScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/stores',
-            builder: (context, state) => const AdminStoresScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_stores',
+              loadLibrary: admin_stores.loadLibrary,
+              builder: () => admin_stores.AdminStoresScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/break-glass',
-            builder: (context, state) => const AdminBreakGlassScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_break_glass',
+              loadLibrary: admin_break_glass.loadLibrary,
+              builder: () => admin_break_glass.AdminBreakGlassScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/content',
-            builder: (context, state) => const AdminContentScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_content',
+              loadLibrary: admin_content.loadLibrary,
+              builder: () => admin_content.AdminContentScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/settings',
-            builder: (context, state) => const AdminSettingsScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_settings',
+              loadLibrary: admin_settings.loadLibrary,
+              builder: () => admin_settings.AdminSettingsScreen(),
+            ),
           ),
           GoRoute(
             path: '/admin/audit-logs',
-            builder: (context, state) => const AdminAuditLogsScreen(),
+            builder: (context, state) => DeferredRouteLoader(
+              libraryKey: 'admin_audit_logs',
+              loadLibrary: admin_audit_logs.loadLibrary,
+              builder: () => admin_audit_logs.AdminAuditLogsScreen(),
+            ),
           ),
         ],
       ),

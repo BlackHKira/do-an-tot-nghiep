@@ -47,26 +47,10 @@ class OrderSuccessScreen extends ConsumerWidget {
             ? 'DHH${orderId.substring(0, 8).toUpperCase()}'
             : orderId);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isWide = screenWidth >= 900;
     final isMobile = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: isWide
-          ? null
-          : AppBar(
-              title: Text(
-                isVietQr ? 'Xác nhận thanh toán' : 'Đặt hàng thành công',
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              automaticallyImplyLeading: false,
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.onSurface,
-              elevation: 0,
-            ),
       body: ListView(
         children: [
           Center(
@@ -357,12 +341,14 @@ class _SummaryBox extends StatelessWidget {
             valueWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SelectableText(
-                  shortCode,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navyPrimary,
+                Flexible(
+                  child: SelectableText(
+                    shortCode,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navyPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),

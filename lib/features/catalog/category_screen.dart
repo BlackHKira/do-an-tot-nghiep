@@ -1761,7 +1761,9 @@ class _ResultsColumn extends ConsumerWidget {
                       final item = filteredItems[index];
                       return ProductCard(
                         item: item,
-                        onTap: () => context.go('/product/${item.product.id}'),
+                        onTap: () => context.push(
+                          '/product/${Uri.encodeComponent(item.product.id)}',
+                        ),
                         onAddToCart: () => _addToCart(context, ref, item),
                       );
                     },
@@ -1775,8 +1777,9 @@ class _ResultsColumn extends ConsumerWidget {
                     if (i > 0) const SizedBox(height: 10),
                     _ProductListTileCard(
                       item: filteredItems[i],
-                      onTap: () =>
-                          context.go('/product/${filteredItems[i].product.id}'),
+                      onTap: () => context.push(
+                        '/product/${Uri.encodeComponent(filteredItems[i].product.id)}',
+                      ),
                       onAddToCart: () =>
                           _addToCart(context, ref, filteredItems[i]),
                     ),

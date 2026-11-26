@@ -19,6 +19,7 @@ import '../../models/category.dart';
 import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
+import 'trade_in_estimator.dart';
 import 'widgets/product_card.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -92,31 +93,38 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HeroMosaic extends StatelessWidget {
+class _HeroMosaic extends ConsumerWidget {
   const _HeroMosaic({required this.isMobile, required this.isDesktop});
 
   final bool isMobile;
   final bool isDesktop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeQuote = ref.watch(activeTradeInQuoteProvider);
     final mainHero = _MainFlashHero(isMobile: isMobile, isDesktop: isDesktop);
     final tradeInCard = _SidePromoCard(
       compact: isMobile,
       backgroundColor: AppColors.card,
-      borderColor: AppColors.line,
-      badge: 'DỊCH VỤ ĐẶC QUYỀN',
-      badgeBg: AppColors.surfaceContainer,
-      badgeFg: AppColors.navyPrimary,
+      borderColor: activeQuote != null ? AppColors.emerald : AppColors.line,
+      badge: activeQuote != null ? 'PHIẾU THU CŨ ${activeQuote.quoteCode}' : 'DỊCH VỤ ĐẶC QUYỀN',
+      badgeBg: activeQuote != null ? AppColors.emeraldBg : AppColors.surfaceContainer,
+      badgeFg: activeQuote != null ? AppColors.emerald : AppColors.navyPrimary,
       icon: Icons.autorenew_rounded,
       iconBg: AppColors.flameSoft,
       iconFg: AppColors.flame,
-      title: 'Thu cũ đổi mới',
-      highlight: 'Trợ giá đến 2.500.000₫',
-      subtitle: 'Thủ tục 5 phút · Định giá chuẩn xác tại nhà',
-      actionLabel: 'Định giá máy ngay',
+      title: activeQuote != null
+          ? 'Thu cũ: ${activeQuote.device.name}'
+          : 'Thu cũ đổi mới',
+      highlight: activeQuote != null
+          ? 'Tổng thu & trợ giá: ${formatPrice(activeQuote.totalCredit)}'
+          : 'Trợ giá đến 2.500.000₫',
+      subtitle: activeQuote != null
+          ? '${activeQuote.selectedStorage.label} · ${activeQuote.condition.shortLabel} · Thu máy tại nhà'
+          : 'Thủ tục 5 phút · Định giá chuẩn xác tại nhà',
+      actionLabel: activeQuote != null ? 'Xem / Đổi máy cũ' : 'Định giá máy ngay',
       metaLabel: 'Hơn 12.000 khách tham gia',
-      onTap: () => context.go('/info/warranty'),
+      onTap: () => showTradeInEstimatorDialog(context, ref),
     );
     final qrCard = _SidePromoCard(
       compact: isMobile,

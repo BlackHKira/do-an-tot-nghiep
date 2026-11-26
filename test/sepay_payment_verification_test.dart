@@ -1,5 +1,7 @@
 import 'package:do_an_tot_nghiem/core/sepay_service.dart';
 import 'package:do_an_tot_nghiem/models/order.dart';
+import 'package:do_an_tot_nghiem/repositories/order_repository.dart';
+import 'package:do_an_tot_nghiem/repositories/seller_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Order _sampleVietQrOrder({
@@ -169,6 +171,79 @@ void main() {
       expect(result.totalReceived, 26200000);
       expect(result.remainingAmount, 0);
       expect(result.overpaidAmount, 3300);
+      expect(result.traceId, startsWith('TRC-DHHVEC0QMUR-'));
+      expect(result.checkedAt, isNotNull);
+    });
+  });
+
+  group('Anti-Overselling 2-tier protection (placeOrder & confirmOrder)', () {
+    test('OrderRepository.validateStockSufficiency throws StateError when stock_available is insufficient', () {
+      expect(
+        () => OrderRepository.validateStockSufficiency(
+          qtyByProduct: const {'prod_laptop_1': 2},
+          availableByProduct: const {'prod_laptop_1': 1},
+          nameByProduct: const {'prod_laptop_1': 'MacBook Pro M4'},
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // Should pass when stock is sufficient
+      OrderRepository.validateStockSufficiency(
+        qtyByProduct: const {'prod_laptop_1': 1},
+        availableByProduct: const {'prod_laptop_1': 1},
+        nameByProduct: const {'prod_laptop_1': 'MacBook Pro M4'},
+      );
+    });
+
+    test('SellerRepository.validateReservableStock blocks confirmation when stock_available is 0', () {
+      expect(
+        () => SellerRepository.validateReservableStock(
+          orderShortCode: 'DHHORDSECON',
+          productId: 'prod_laptop_1',
+          requestedQty: 1,
+          onHand: 1,
+          reserved: 1,
+          available: 0,
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // Should pass when stock is available
+      SellerRepository.validateReservableStock(
+        orderShortCode: 'DHHORDFIRST',
+        productId: 'prod_laptop_1',
+        requestedQty: 1,
+        onHand: 1,
+        reserved: 0,
+        available: 1,
+      );
+    });
+  });
+
+  group('SepayService proxy & key resolution', () {
+    test('resolveApiKey prefers non-empty settingsKey and trims whitespace', () {
+      expect(SepayService.resolveApiKey('  secret-token  '), 'secret-token');
+      expect(SepayService.resolveApiKey('   '), isEmpty);
+      expect(SepayService.resolveApiKey(null), isEmpty);
+    });
+
+    test('verifyOrderPayment returns apiReachable=false when both token and proxy are absent', () async {
+      final order = Order.fromFirestore('order_no_token', {
+        'user_id': 'u1',
+        'status': 'pending',
+        'payment_method': 'bank_transfer',
+        'payment_status': 'unpaid',
+        'subtotal': 100000,
+        'delivery_fee': 0,
+        'total': 100000,
+      });
+      final result = await SepayService.verifyOrderPayment(
+        order: order,
+        apiKey: '',
+      );
+      expect(result.status, SepayMatchStatus.none);
+      expect(result.apiReachable, isFalse);
+      expect(result.expectedTotal, 100000);
     });
   });
 }

@@ -717,33 +717,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   Widget build(BuildContext context) {
     final orderAsync = ref.watch(orderStreamProvider(widget.orderId));
     final itemsAsync = ref.watch(orderItemsProvider(widget.orderId));
-    final shortId = widget.orderId.length < 8
-        ? widget.orderId
-        : widget.orderId.substring(0, 8);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth >= 900;
     final isMobile = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.onSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'Chi tiết đơn hàng: ${shortId.toUpperCase()}',
-          style: const TextStyle(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onSurface,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.line),
-        ),
-      ),
       body: orderAsync.when(
         loading: () => const AppLoadingState(),
         error: (e, _) => AppErrorState(message: 'Lỗi tải chi tiết đơn: $e'),

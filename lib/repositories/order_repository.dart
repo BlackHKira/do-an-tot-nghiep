@@ -98,6 +98,25 @@ class OrderRepository {
   /// vẫn ghi vào cùng doc nên không ra hai đơn.
   String newOrderId() => _orders.doc().id;
 
+  /// Kiểm tra tồn kho khả dụng (Anti-Overselling tầng 1) — thuần logic, dùng cho cả runtime và unit test.
+  static void validateStockSufficiency({
+    required Map<String, int> qtyByProduct,
+    required Map<String, int> availableByProduct,
+    required Map<String, String> nameByProduct,
+  }) {
+    for (final entry in qtyByProduct.entries) {
+      final available = availableByProduct[entry.key];
+      if (available == null) continue;
+      if (available < entry.value) {
+        final pName = nameByProduct[entry.key] ?? entry.key;
+        throw StateError(
+          'Sản phẩm "$pName" chỉ còn $available sản phẩm khả dụng trong kho '
+          '(bạn đang đặt ${entry.value}). Vui lòng điều chỉnh giỏ hàng.',
+        );
+      }
+    }
+  }
+
   Future<void> placeOrder({
     required String orderId,
     required String uid,
@@ -108,8 +127,33 @@ class OrderRepository {
     num discountAmount = 0,
     String? voucherCode,
     InvoiceInfo? invoiceInfo,
+    bool clearFromCart = true,
   }) async {
     if (items.isEmpty) throw StateError('Đơn hàng không có sản phẩm');
+
+    // Chống bán vượt tồn kho (Anti-Overselling tầng 1): kiểm tra tồn kho khả dụng
+    // mới nhất cho từng sản phẩm (gộp tổng số lượng các biến thể cùng productId).
+    final qtyByProduct = <String, int>{};
+    final nameByProduct = <String, String>{};
+    for (final item in items) {
+      qtyByProduct[item.productId] =
+          (qtyByProduct[item.productId] ?? 0) + item.quantity;
+      nameByProduct.putIfAbsent(item.productId, () => item.productName);
+    }
+    final availableByProduct = <String, int>{};
+    for (final entry in qtyByProduct.entries) {
+      final invDoc = await _db.collection('inventory').doc(entry.key).get();
+      if (!invDoc.exists) continue;
+      final invData = invDoc.data() ?? const <String, dynamic>{};
+      availableByProduct[entry.key] =
+          (invData['stock_available'] as num?)?.toInt() ?? 0;
+    }
+    validateStockSufficiency(
+      qtyByProduct: qtyByProduct,
+      availableByProduct: availableByProduct,
+      nameByProduct: nameByProduct,
+    );
+
     final rawSubtotal = items.fold<num>(0, (s, i) => s + i.lineTotal);
     final subtotal = (rawSubtotal - discountAmount) > 0
         ? (rawSubtotal - discountAmount)
@@ -149,10 +193,12 @@ class OrderRepository {
       'actor_id': uid,
       'created_at': FieldValue.serverTimestamp(),
     });
-    final cartItems =
-        _db.collection('users').doc(uid).collection('carts').doc('active');
-    for (final item in items) {
-      batch.delete(cartItems.collection('items').doc(item.effectiveKey));
+    if (clearFromCart) {
+      final cartItems =
+          _db.collection('users').doc(uid).collection('carts').doc('active');
+      for (final item in items) {
+        batch.delete(cartItems.collection('items').doc(item.effectiveKey));
+      }
     }
     await batch.commit();
   }

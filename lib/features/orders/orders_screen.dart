@@ -107,24 +107,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.onSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Đơn hàng của tôi',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onSurface,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.line),
-        ),
-      ),
       body: myOrdersAsync.when(
         loading: () => const AppLoadingState(),
         error: (e, _) => AppErrorState(message: 'Lỗi tải danh sách đơn hàng: $e'),
@@ -706,80 +688,86 @@ class _OrderCard extends StatelessWidget {
                   const Divider(height: 24),
 
                   // Bottom total & action buttons
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Tổng thanh toán: ',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.onSurfaceVariant,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: [
+                            const Text(
+                              'Tổng thanh toán: ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                          Text(
-                            formatPrice(order.total),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.flame,
+                            Text(
+                              formatPrice(order.total),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.flame,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (order.awaitingTransfer) ...[
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  context.push('/qr?orderId=${order.id}'),
-                              icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                              label: const Text('Mã QR'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.flame,
-                                side: const BorderSide(color: AppColors.flame),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (order.awaitingTransfer)
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.push('/qr?orderId=${order.id}'),
+                                icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                                label: const Text('Mã QR'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.flame,
+                                  side: const BorderSide(color: AppColors.flame),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 9,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ElevatedButton(
+                              onPressed: () => context.push('/order/${order.id}'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.navyPrimary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 9,
+                                  horizontal: 16,
+                                  vertical: 10,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
+                              child: const Text(
+                                'Xem chi tiết',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                            const SizedBox(width: 8),
                           ],
-                          ElevatedButton(
-                            onPressed: () => context.push('/order/${order.id}'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.navyPrimary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text(
-                              'Xem chi tiết',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

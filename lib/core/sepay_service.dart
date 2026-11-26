@@ -64,6 +64,8 @@ class SepayPaymentCheckResult {
     required this.totalReceived,
     required this.matchedTransactions,
     this.apiReachable = true,
+    this.traceId = '',
+    this.checkedAt,
   });
 
   final SepayMatchStatus status;
@@ -71,6 +73,8 @@ class SepayPaymentCheckResult {
   final num totalReceived;
   final List<SepayTransaction> matchedTransactions;
   final bool apiReachable;
+  final String traceId;
+  final DateTime? checkedAt;
 
   num get remainingAmount =>
       expectedTotal > totalReceived ? (expectedTotal - totalReceived) : 0;
@@ -92,12 +96,31 @@ class SepayService {
   static const String _envApiKey = String.fromEnvironment('SEPAY_API_KEY', defaultValue: '');
   static const String _envProxyUrl = String.fromEnvironment('SEPAY_PROXY_URL', defaultValue: '');
 
+  /// Kiểm tra xem hệ thống đã cấu hình Proxy trung gian (SEPAY_PROXY_URL hoặc
+  /// proxy local trên Web) để giữ `SEPAY_API_KEY` ở phía máy chủ hay chưa.
+  static bool get hasProxyConfigured {
+    if (_envProxyUrl.trim().isNotEmpty) return true;
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host == 'localhost' || host == '127.0.0.1') return true;
+    }
+    return false;
+  }
+
   /// Lấy SePAY API Token từ cấu hình (ưu tiên param -> biến môi trường)
   static String resolveApiKey(String? settingsKey) {
     if (settingsKey != null && settingsKey.trim().isNotEmpty) {
       return settingsKey.trim();
     }
     return _envApiKey.trim();
+  }
+
+  static String generateTraceId(Order order, {DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    final hh = ts.hour.toString().padLeft(2, '0');
+    final mm = ts.minute.toString().padLeft(2, '0');
+    final ss = ts.second.toString().padLeft(2, '0');
+    return 'TRC-${order.shortCode}-$hh$mm$ss';
   }
 
   /// Đối soát chi tiết tất cả giao dịch khớp mã đơn hàng (hỗ trợ chưa thanh toán,
@@ -107,41 +130,52 @@ class SepayService {
     required String apiKey,
     String? targetAccountNumber,
   }) async {
+    final now = DateTime.now();
+    final traceId = generateTraceId(order, now: now);
     final expectedTotal = order.total.round();
     final token = apiKey.trim();
-    if (token.isEmpty) {
+    final proxyConfigured = hasProxyConfigured;
+    if (token.isEmpty && !proxyConfigured) {
       return SepayPaymentCheckResult(
         status: SepayMatchStatus.none,
         expectedTotal: expectedTotal,
         totalReceived: 0,
         matchedTransactions: const [],
         apiReachable: false,
+        traceId: traceId,
+        checkedAt: now,
       );
     }
 
     final customProxy = _envProxyUrl.trim();
     final isLocalWeb = kIsWeb &&
         (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1');
+    final proxyQuery =
+        'limit=50&orderCode=${Uri.encodeQueryComponent(order.shortCode)}&expected=$expectedTotal';
 
     final endpoints = <String>[
       if (customProxy.isNotEmpty)
-        '$customProxy${customProxy.contains('?') ? '&' : '?'}limit=50',
+        '$customProxy${customProxy.contains('?') ? '&' : '?'}$proxyQuery',
       if (isLocalWeb) ...[
-        'http://localhost:8787/transactions?limit=50',
-        'http://127.0.0.1:8787/transactions?limit=50',
+        'http://localhost:8787/transactions?$proxyQuery',
+        'http://127.0.0.1:8787/transactions?$proxyQuery',
       ],
-      'https://userapi.sepay.vn/v2/transactions?limit=50',
-      'https://my.sepay.vn/userapi/transactions/list?limit=50',
+      if (token.isNotEmpty) ...[
+        'https://userapi.sepay.vn/v2/transactions?limit=50',
+        'https://my.sepay.vn/userapi/transactions/list?limit=50',
+      ],
     ];
+
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
 
     for (final url in endpoints) {
       try {
         final response = await http.get(
           Uri.parse(url),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
+          headers: headers,
         ).timeout(const Duration(seconds: 10));
 
         if (response.statusCode == 200) {
@@ -161,6 +195,8 @@ class SepayService {
             transactions: transactions,
             order: order,
             targetAccountNumber: targetAccountNumber,
+            traceId: traceId,
+            checkedAt: now,
           );
         }
       } catch (_) {
@@ -174,6 +210,8 @@ class SepayService {
       totalReceived: 0,
       matchedTransactions: const [],
       apiReachable: false,
+      traceId: traceId,
+      checkedAt: now,
     );
   }
 
@@ -182,7 +220,12 @@ class SepayService {
     required List<SepayTransaction> transactions,
     required Order order,
     String? targetAccountNumber,
+    String? traceId,
+    DateTime? checkedAt,
   }) {
+    final ts = checkedAt ?? DateTime.now();
+    final resolvedTraceId =
+        (traceId != null && traceId.isNotEmpty) ? traceId : generateTraceId(order, now: ts);
     final searchCode = order.shortCode.toUpperCase().trim();
     final orderIdPrefix = order.id.length >= 8
         ? order.id.substring(0, 8).toUpperCase()
@@ -225,6 +268,8 @@ class SepayService {
       expectedTotal: expectedTotal,
       totalReceived: totalReceived,
       matchedTransactions: matched,
+      traceId: resolvedTraceId,
+      checkedAt: ts,
     );
   }
 
