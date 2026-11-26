@@ -2440,10 +2440,10 @@ Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [za
 
 #### 11.2.1. Triển khai Production & Build Android APK (`.github/workflows/cd.yml`)
 
-Workflow `CD` kích hoạt chủ động qua `workflow_dispatch` (nhập `image_tag` và chọn `env`: `prod` hoặc `stg`) với `concurrency` (`group: cd-manual`, `cancel-in-progress: false`) để tránh hai lệnh deploy đè lên nhau:
+Workflow `CD` kích hoạt chủ động qua `workflow_dispatch` — chỉ cần nhập **`image_tag`**, hệ thống tự động nhận diện môi trường từ prefix Tag (`stag_*` / `*-rc*` → `stg`; `prod_*` / `v*` → `prod`) với `concurrency` (`group: cd-manual`, `cancel-in-progress: false`) để tránh hai lệnh deploy đè lên nhau:
 
 1. **Job `deploy` (Deploy Firebase CD):**
-   - **Kiểm tra quy ước Tag theo môi trường:** Chặn ngay từ bước đầu nếu môi trường `prod` không dùng tag `prod_*` / `v*`, hoặc môi trường `stg` không dùng tag `stag_*` / `*-rc*`.
+   - **Tự nhận diện môi trường từ Tag (`resolve`):** Tag `stag_*` / `*-rc*` tự động gán `deploy_env=stg` (đẩy lên Staging Preview); tag `prod_*` / `v*` tự động gán `deploy_env=prod` (đẩy lên Production Live); tag sai quy ước bị chặn ngay từ bước đầu.
    - **Tái sử dụng Artifact CI (`fetch_ci`):** Dùng GitHub CLI (`gh run list --workflow=ci.yml --branch <tag> --status success` và `gh run download`) tải đúng gói `web-build` đã vượt qua kiểm thử ở CI. Chỉ khi chưa tìm thấy artifact CI mới chạy bước fallback kiểm thử & build web ngay tại tag đó.
    - Gọi `scripts/deploy.sh` đẩy lên **Firebase Hosting Live (`hddshop-bea07`)**.
 2. **Job `build-android` (Đóng gói Android APK Production):**
