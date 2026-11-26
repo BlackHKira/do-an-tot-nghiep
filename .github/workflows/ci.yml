@@ -1,8 +1,9 @@
-name: CI
+name: CI/CD
 
-# Chỉ chạy CI khi đẩy Tag (`stag_*`, `prod_*`, `v*`, `*-rc*`) hoặc bấm tay Run workflow.
-# Sonar và OWASP ZAP nằm ở 2 workflow riêng (`sonar.yml` và `zap.yml`) để tự bấm chạy song song,
-# không hiện job bị gạch chéo (Skipped) trong sơ đồ CI.
+# Quy trình CI/CD tự động theo Git Tag (chạy song song 3 luồng để rút ngắn thời gian xuống ~2 phút):
+# - Tag `stag_*` (hoặc `*-rc*`): chạy song song [Rules || Test || Build Web] -> tự động Deploy Staging.
+# - Tag `prod_*` (hoặc `v*`): chạy song song [Rules || Test || Build Web] -> tự động Deploy Production Live.
+# (Sonar & OWASP ZAP nằm ở 2 workflow riêng: `sonar.yml` và `zap.yml` để bấm chạy độc lập bất cứ lúc nào.)
 on:
   push:
     tags:
@@ -10,13 +11,6 @@ on:
       - 'prod_*'
       - 'v*'
       - '*-rc*'
-  workflow_dispatch:
-    inputs:
-      deploy_staging:
-        description: 'Triển khai lên Firebase Hosting Staging sau khi Build'
-        type: boolean
-        required: false
-        default: true
 
 # Đẩy lại trên cùng một ref thì hủy run cũ cho khỏi tốn phút máy.
 concurrency:
@@ -24,71 +18,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ─── Job 1: Kiểm tra Firestore Security Rules ─────────────────────────────
+  # ─── Stage 1A: Kiểm tra Firestore Security Rules ──────────────────────────
   rules:
     name: Security Rules (Firestore Emulator)
     runs-on: ubuntu-latest
-    # Bỏ qua job này nếu chưa có package.json (chưa setup test suite)
     steps:
       - uses: actions/checkout@v4
 
-      - name: Kiểm tra package.json
-        id: check_package
-        run: |
-          if [ -f "package.json" ]; then
-            echo "has_package=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_package=false" >> "$GITHUB_OUTPUT"
-            echo "Chưa có package.json. Bỏ qua kiểm tra Security Rules."
-          fi
-
       - uses: actions/setup-node@v4
-        if: steps.check_package.outputs.has_package == 'true'
         with:
           node-version: '20'
           cache: npm
 
       - name: Cài đặt npm dependencies
-        if: steps.check_package.outputs.has_package == 'true'
         run: npm ci
 
-      # firebase-tools 15.x yêu cầu Java >= 21 để chạy Firestore Emulator
       - uses: actions/setup-java@v4
-        if: steps.check_package.outputs.has_package == 'true'
         with:
           distribution: temurin
           java-version: '21'
 
-      # Cache JAR emulator (~100 MB) để không tải lại mỗi run
-      - uses: actions/cache@v4
-        if: steps.check_package.outputs.has_package == 'true'
+      - name: Cache Firestore Emulator JAR
+        uses: actions/cache@v4
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
 
-      - name: Cài đặt Firebase CLI
-        if: steps.check_package.outputs.has_package == 'true'
-        run: npm install -g firebase-tools
+      - name: Cache Firebase CLI
+        id: cache_firebase_cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm-global
+          key: firebase-tools-v1-${{ runner.os }}
 
-      # emulators:exec đảm bảo emulator dừng sạch, không kẹt cổng
+      - name: Cài đặt Firebase CLI (nếu chưa có cache)
+        if: steps.cache_firebase_cli.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.npm-global
+          npm config set prefix '~/.npm-global'
+          npm install -g firebase-tools
+
       - name: Chạy bộ kiểm thử Rules trên Emulator
-        if: steps.check_package.outputs.has_package == 'true'
-        run: npm run test:rules:emulator
+        run: |
+          export PATH="$HOME/.npm-global/bin:$PATH"
+          npm run test:rules:emulator
 
-      # Log chứa lý do Rules chặn từng phép thử — giữ lại khi thất bại
       - name: Upload firestore-debug.log khi thất bại
-        if: failure() && steps.check_package.outputs.has_package == 'true'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: firestore-debug-log
           path: firestore-debug.log
 
-  # ─── Job 2: Flutter — analyze / test / build web ─────────────────────────
-  client:
-    name: Flutter — analyze / test / build web
+  # ─── Stage 1B: Flutter Analyze & Test (chạy song song với Build Web) ───────
+  test:
+    name: Flutter — Analyze & Test
     runs-on: ubuntu-latest
-    environment: env
-    # Flutter project nằm ở root repo (không có thư mục con client/)
     steps:
       - uses: actions/checkout@v4
 
@@ -104,13 +89,26 @@ jobs:
       - name: flutter analyze
         run: flutter analyze
 
-      - name: flutter test
-        run: flutter test
+      - name: flutter test (--concurrency=4)
+        run: flutter test --concurrency=4
 
-      - name: Integration Test — AI Chatbox & RAG (Staging Check)
-        run: flutter test test/ai_chatbox_integration_test.dart test/chat_panel_test.dart
+  # ─── Stage 1C: Flutter Build Web (chạy song song với Rules & Test) ─────────
+  build:
+    name: Flutter — Build Web
+    runs-on: ubuntu-latest
+    environment: env
+    steps:
+      - uses: actions/checkout@v4
 
-      # Chỉ verify build được — bản deploy do job CD làm.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
       - name: flutter build web
         run: |
           flutter build web --release --pwa-strategy=none \
@@ -118,8 +116,6 @@ jobs:
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
             --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
 
-      # Đẩy bản build lên artifact để CD lấy đúng thứ CI vừa test,
-      # khỏi build lại lần nữa (pattern IMAGE_TAG của ví dụ f2c).
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
@@ -127,16 +123,12 @@ jobs:
           path: build/web
           retention-days: 14
 
-  # ─── Job 3: Tự động CD lên Staging sau khi CI xanh trên tag stag_* ───────
-  deploy-staging:
-    name: Auto CD — Deploy Staging
-    needs: [rules, client]
-    if: >
-      (startsWith(github.ref, 'refs/tags/stag_') || contains(github.ref, '-rc'))
-      || (github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true)
+  # ─── Stage 2: Tự động CD lên Staging hoặc Production theo prefix Tag ──────
+  deploy:
+    name: Auto CD — Deploy Firebase (Staging / Production)
+    needs: [rules, test, build]
     runs-on: ubuntu-latest
     environment: env
-
     steps:
       - uses: actions/checkout@v4
 
@@ -145,16 +137,40 @@ jobs:
           name: web-build
           path: build/web
 
-      - name: Cài firebase-tools
-        run: npm install -g firebase-tools
+      - name: Cache Firebase CLI
+        id: cache_firebase_cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm-global
+          key: firebase-tools-v1-${{ runner.os }}
 
-      - name: Deploy Staging bằng scripts/deploy.sh
+      - name: Cài đặt Firebase CLI (nếu chưa có cache)
+        if: steps.cache_firebase_cli.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.npm-global
+          npm config set prefix '~/.npm-global'
+          npm install -g firebase-tools
+
+      - name: Tự nhận diện môi trường từ Tag & Deploy bằng scripts/deploy.sh
         env:
           SERVICE: dhhshop
-          ENV: stg
           IMAGE_TAG: ${{ github.ref_name }}
           FIREBASE_PROJECT: hddshop-bea07
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
+          export PATH="$HOME/.npm-global/bin:$PATH"
+          case "${IMAGE_TAG}" in
+            stag_*|*-rc*)
+              export ENV="stg"
+              ;;
+            prod_*|v*)
+              export ENV="prod"
+              ;;
+            *)
+              echo "ERROR: Tag '${IMAGE_TAG}' không đúng quy ước stag_* hoặc prod_* / v*."
+              exit 1
+              ;;
+          esac
+          echo "==> Tag '${IMAGE_TAG}' -> Auto CD vào môi trường: ${ENV}"
           chmod +x scripts/deploy.sh
           ./scripts/deploy.sh

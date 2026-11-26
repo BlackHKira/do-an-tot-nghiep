@@ -2418,37 +2418,34 @@ sequenceDiagram
 
 Quy trình DevOps của **DHHShop** được thiết kế theo mô hình **Tag-driven CI/CD** kết hợp nguyên tắc **"Build Once, Deploy Many"** trên GitHub Actions (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`) và tập lệnh triển khai thống nhất (`scripts/deploy.sh`), giúp tối ưu hạn mức phút chạy CI, tách biệt an toàn môi trường **Staging** và **Production**, đồng thời triệt tiêu lỗi lưu đệm cũ (cache) của trình duyệt Web.
 
-### 11.1. Đường ống DevSecOps (`CI/CD` theo Tag + `Sonar SAST` & `OWASP ZAP DAST` độc lập)
+### 11.1. Đường ống CI/CD Tự động Song song theo Tag & DevSecOps Độc lập
 
-Quy trình DevOps của **DHHShop** tách bạch rõ ràng giữa **luồng CI/CD tự động (`.github/workflows/ci.yml` → `.github/workflows/cd.yml`)** và **2 workflow kiểm tra bảo mật & chất lượng mã nguồn bấm tay độc lập (`.github/workflows/sonar.yml` & `.github/workflows/zap.yml`)** để chạy song song mà không làm hiện job bị bỏ qua (`Skipped`) trong sơ đồ CI:
+Quy trình DevOps của **DHHShop** tự động hóa hoàn toàn từ **CI đến CD** trong `.github/workflows/ci.yml` khi đẩy Git Tag (`stag_*`, `prod_*`, `v*`, `*-rc*`), đồng thời chạy song song **3 job** ở Stage 1 để rút ngắn tổng thời gian xuống **~2 phút**, kết hợp **2 workflow kiểm tra bảo mật & chất lượng mã nguồn bấm tay độc lập** (`.github/workflows/sonar.yml` & `.github/workflows/zap.yml`):
 
 ```text
-Nhánh CI/CD (ci.yml -> cd.yml):   [rules ✅ + client ✅] ──► [deploy-staging ✅] ──► [cd.yml: Production + APK 🚀]
+Nhánh CI/CD tự động (ci.yml):     [rules ✅ || test ✅ || build ✅] ──► [Auto CD: stag_* → Staging | prod_* → Production 🚀]
 Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [zap.yml: OWASP ZAP Full Active Scan ▶]
 ```
 
-1. **Workflow 1 — `ci.yml` (Tự động theo Git Tag `stag_*`, `prod_*`, `v*`, `*-rc*` hoặc `workflow_dispatch`):**
-   - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21 và `npm run test:rules:emulator` (41 ca RBAC, bất biến tồn kho & `audit_logs`); tự lưu `firestore-debug.log` khi lỗi.
-   - **Job `client` (Flutter Analyze, Unit/Widget/Integration Test & Web Build):** Cài Flutter `3.47.5`, chạy `flutter pub get`, `flutter analyze`, `flutter test` (279 ca trong 34 bộ test Dart), `Integration Test — AI Chatbox & RAG`, rồi biên dịch Web bằng `--pwa-strategy=none` (kết hợp 4 OWASP Security Headers `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` trong `firebase.json`) và đóng gói artifact `web-build` (14 ngày).
-   - **Job `deploy-staging`:** Tự động chạy sau khi `rules` và `client` pass trên tag `stag_*`/`*-rc*` (hoặc khi chọn `deploy_staging: true`), đẩy lên Firebase Hosting Preview Channel (`staging`).
-2. **Workflow 2 — `sonar.yml` (`Sonar Code Quality & Coverage` — `workflow_dispatch` độc lập):**
+1. **Stage 1 (3 Job chạy song song — `.github/workflows/ci.yml`):**
+   - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21, cache JAR emulator và cache `firebase-tools` (`~/.npm-global`), thực thi `npm run test:rules:emulator` (41 ca RBAC, bất biến tồn kho & `audit_logs`).
+   - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ 279 ca trong 34 bộ test Dart, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
+   - **Job `build` (Flutter Web Build):** Chạy song song cùng `rules` và `test`, biên dịch Web bằng `flutter build web --release --pwa-strategy=none` (kết hợp 4 OWASP Security Headers trong `firebase.json`) và đóng gói artifact `web-build`.
+2. **Stage 2 — `deploy` (Auto CD — Tự động Deploy Staging / Production):**
+   - Chỉ chạy khi **cả 3 job `[rules, test, build]` đều thành công (`✅`)**, tải trực tiếp `web-build` từ cùng workflow run và khôi phục cache `firebase-tools`.
+   - Tự động nhận diện môi trường từ prefix Tag và gọi `scripts/deploy.sh`:
+     - Tag **`stag_*`** / **`*-rc*`** → tự động đẩy lên **Firebase Hosting Staging Preview**.
+     - Tag **`prod_*`** / **`v*`** → tự động đẩy thẳng lên **Firebase Hosting Production Live (`https://hddshop-bea07.web.app`)**.
+3. **Workflow `sonar.yml` (`Sonar Code Quality & Coverage` — `workflow_dispatch` độc lập):**
    - Chạy `flutter analyze` và `flutter test --coverage` để sinh `coverage/lcov.info` (theo `sonar-project.properties`); nếu có `SONAR_TOKEN` thì đẩy thẳng lên SonarCloud/SonarQube và luôn lưu artifact `sonar-coverage-report` (30 ngày).
-3. **Workflow 3 — `zap.yml` (`OWASP ZAP Full Active Scan` — `workflow_dispatch` độc lập):**
+4. **Workflow `zap.yml` (`OWASP ZAP Full Active Scan` — `workflow_dispatch` độc lập):**
    - Chạy `zaproxy/action-full-scan@v0.10.0` (kèm `.zap/rules.tsv`) quét DAST vào URL Production/Staging vừa triển khai và xuất bộ báo cáo `zap-full-scan-report` (HTML/MD/JSON, 30 ngày).
 
-### 11.2. Đường ống CD Production thủ công, Script triển khai & SePAY Proxy
+### 11.2. Tập lệnh triển khai thống nhất & SePAY Proxy
 
-#### 11.2.1. Triển khai Production & Build Android APK (`.github/workflows/cd.yml`)
+#### 11.2.1. Triển khai tự động bằng Tập lệnh thống nhất (`scripts/deploy.sh`)
 
-Workflow `CD` kích hoạt chủ động qua `workflow_dispatch` — chỉ cần nhập **`image_tag`**, hệ thống tự động nhận diện môi trường từ prefix Tag (`stag_*` / `*-rc*` → `stg`; `prod_*` / `v*` → `prod`) với `concurrency` (`group: cd-manual`, `cancel-in-progress: false`) để tránh hai lệnh deploy đè lên nhau:
-
-1. **Job `deploy` (Deploy Firebase CD):**
-   - **Tự nhận diện môi trường từ Tag (`resolve`):** Tag `stag_*` / `*-rc*` tự động gán `deploy_env=stg` (đẩy lên Staging Preview); tag `prod_*` / `v*` tự động gán `deploy_env=prod` (đẩy lên Production Live); tag sai quy ước bị chặn ngay từ bước đầu.
-   - **Tái sử dụng Artifact CI (`fetch_ci`):** Dùng GitHub CLI (`gh run list --workflow=ci.yml --branch <tag> --status success` và `gh run download`) tải đúng gói `web-build` đã vượt qua kiểm thử ở CI. Chỉ khi chưa tìm thấy artifact CI mới chạy bước fallback kiểm thử & build web ngay tại tag đó.
-   - Gọi `scripts/deploy.sh` đẩy lên **Firebase Hosting Live (`hddshop-bea07`)**.
-2. **Job `build-android` (Đóng gói Android APK Production):**
-   - Chạy nối tiếp (`needs: deploy`) chỉ khi `deploy_env == 'prod'`.
-   - Checkout đúng tag phát hành, thiết lập Java 21 + Flutter `3.47.5`, chạy `flutter build apk --release` kèm các biến `--dart-define` và tải tệp `build/app/outputs/flutter-apk/app-release.apk` lên artifact **`dhhshop-android-apk-<image_tag>`** (lưu trữ `30 ngày`).
+Thay vì tách thành một workflow CD thủ công riêng dễ phát sinh lỗi quyền truy cập artifact liên workflow (`HTTP 403`), toàn bộ quá trình triển khai Staging và Production được gộp vào Stage 2 (`deploy`) trong `.github/workflows/ci.yml` và thực thi qua `scripts/deploy.sh` (khi cần phát hành bản Android APK có thể chạy `flutter build apk --release` từ tag phát hành tương ứng).
 
 #### 11.2.2. Tập lệnh triển khai thống nhất (`scripts/deploy.sh`)
 
