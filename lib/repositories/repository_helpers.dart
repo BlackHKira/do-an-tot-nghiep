@@ -39,6 +39,7 @@ void appendStockMovement(
   required int quantity,
   required String reason,
   required String actorId,
+  bool requiresAdminReview = false,
 }) {
   batch.set(db.collection('stock_movements').doc(), {
     'product_id': productId,
@@ -46,6 +47,7 @@ void appendStockMovement(
     'quantity': quantity,
     'reason': reason,
     'actor_id': actorId,
+    if (requiresAdminReview) 'requires_admin_review': true,
     'created_at': FieldValue.serverTimestamp(),
   });
 }

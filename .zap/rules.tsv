@@ -1,0 +1,8 @@
+# Cấu hình rule OWASP ZAP cho Flutter Web SPA (DHHShop)
+# Giá trị: IGNORE | INFO | WARN | FAIL
+10015	INFO	(Incomplete or No Cache-control Header Set - intentional no-cache for index.html)
+10027	INFO	(Information Disclosure - Suspicious Comments in compiled JS bundle)
+10049	INFO	(Non-Storable Content - SPA dynamic routes)
+10096	INFO	(Timestamp Disclosure - Firebase/Flutter metadata)
+10098	WARN	(Cross-Domain Misconfiguration - verify CORS headers)
+10109	INFO	(Modern Web Application - Flutter CanvasKit SPA detected)

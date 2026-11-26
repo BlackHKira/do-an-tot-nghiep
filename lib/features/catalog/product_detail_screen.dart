@@ -26,6 +26,7 @@ import '../cart/cart_controller.dart';
 import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'catalog_providers.dart';
+import 'trade_in_estimator.dart';
 import 'widgets/product_card.dart';
 
 const _kDesktopBreakpoint = 900.0;
@@ -125,16 +126,32 @@ Future<void> _buyNow(
   required Product product,
   required int stockAvailable,
 }) async {
-  final cartKey = _addSelectedToCart(
-    context,
-    ref,
-    product: product,
-    stockAvailable: stockAvailable,
-    showFeedback: false,
-  );
-  await ref.read(cartSelectionProvider.notifier).selectAll([cartKey]);
+  final overrides = ref.read(_selectedOptionsProvider(product.id));
+  final resolved = _resolveSelectedOptions(product, overrides);
+  final adj = _resolveVariantAdjustments(product, resolved);
+  final cartKey = buildCartKey(product.id, resolved);
+
+  final requested = ref.read(quantityProvider(product.id));
+  final quantity =
+      stockAvailable > 0 && requested > stockAvailable ? stockAvailable : requested;
+
+  // Tách luồng "Mua ngay" độc lập hoàn toàn với Giỏ hàng: chỉ tính đúng
+  // sản phẩm & số lượng đang mua ngay, không cộng dồn với sản phẩm đã có trong giỏ.
+  ref.read(buyNowItemProvider.notifier).setItem(
+        CartLine(
+          cartKey: cartKey,
+          productId: product.id,
+          quantity: quantity,
+          product: product,
+          stockAvailable: stockAvailable,
+          selectedOptions: resolved,
+          priceDiff: adj.priceDiff,
+          customImageData: adj.variantImage,
+        ),
+      );
+
   if (context.mounted) {
-    context.push('/checkout');
+    context.push('/checkout?mode=buy_now');
   }
 }
 
@@ -910,6 +927,140 @@ class _ProductConfigurator extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 10),
+              Consumer(
+                builder: (ctx, ref, _) {
+                  final quote = ref.watch(activeTradeInQuoteProvider);
+                  if (quote == null) {
+                    return InkWell(
+                      onTap: () => showTradeInEstimatorDialog(
+                        ctx,
+                        ref,
+                        targetProduct: product,
+                        targetPrice: effectivePrice,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.flameSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.flame.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.autorenew_rounded,
+                              size: 18,
+                              color: AppColors.flame,
+                            ),
+                            SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'Thu cũ lên đời sản phẩm này — Trợ giá đến 2.500.000₫',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onFlameSoft,
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'Định giá →',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.flame,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  final netPay = quote.netPayableFor(effectivePrice);
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.emeraldBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.emerald.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.autorenew_rounded,
+                              size: 17,
+                              color: AppColors.emerald,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Thu cũ: ${quote.device.name} (${quote.selectedStorage.label})',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.emerald,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => showTradeInEstimatorDialog(
+                                ctx,
+                                ref,
+                                targetProduct: product,
+                                targetPrice: effectivePrice,
+                              ),
+                              child: const Text(
+                                'Đổi máy',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navyPrimary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            InkWell(
+                              onTap: () => ref
+                                  .read(activeTradeInQuoteProvider.notifier)
+                                  .clearQuote(),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Dự kiến thu cũ + trợ giá: -${formatPrice(quote.totalCredit)}  •  Chỉ cần bù thêm: ${formatPrice(netPay)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ),

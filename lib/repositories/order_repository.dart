@@ -10,6 +10,8 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 
+import '../core/format.dart';
+import '../core/vn_locations.dart';
 import '../models/order.dart';
 
 class DeliveryZone {
@@ -18,15 +20,70 @@ class DeliveryZone {
     required this.city,
     required this.district,
     required this.fee,
+    this.isActive = true,
   });
 
   final String id;
   final String city;
   final String district;
   final num fee;
+  final bool isActive;
 
   String get label =>
-      district.trim().isNotEmpty ? '${district.trim()}, ${city.trim()}' : city.trim();
+      district.trim().isNotEmpty ? '${district.trim()}, ${city.trim()}' : '${city.trim()} (Toàn TP/Tỉnh)';
+
+  /// Khớp vùng giao hàng theo 4 cấp ưu tiên:
+  /// 1. Đúng Tỉnh/TP + đúng tên Quận/Huyện cụ thể
+  /// 2. Đúng Tỉnh/TP + phạm vi "Nội thành" hoặc "Ngoại thành" khớp với Quận/Huyện
+  /// 3. Đúng Tỉnh/TP + vùng áp dụng toàn Tỉnh/TP (`district` rỗng)
+  /// 4. Không khớp -> trả về `null` (áp dụng phí giao hàng liên tỉnh / ngoại tỉnh)
+  static DeliveryZone? matchAddress({
+    required String city,
+    required String district,
+    required List<DeliveryZone> zones,
+  }) {
+    final canonicalCity = VnLocations.canonicalProvinceName(city);
+    final normCity = normalizeSearch(canonicalCity).trim();
+    if (normCity.isEmpty) return null;
+
+    final normDistrict = normalizeSearch(district).trim();
+    final isInner = VnLocations.isInnerCityDistrict(canonicalCity, district);
+    final targetScopeNorm = normalizeSearch(
+      isInner ? VnLocations.innerCityScope : VnLocations.outerCityScope,
+    ).trim();
+
+    DeliveryZone? exactDistrictMatch;
+    DeliveryZone? scopeMatch;
+    DeliveryZone? wholeCityMatch;
+
+    for (final z in zones) {
+      if (!z.isActive) continue;
+      final zCanonicalCity = VnLocations.canonicalProvinceName(z.city);
+      final zCity = normalizeSearch(zCanonicalCity).trim();
+      if (zCity.isEmpty || !(normCity == zCity || normCity.contains(zCity) || zCity.contains(normCity))) {
+        continue;
+      }
+
+      final zDist = normalizeSearch(z.district).trim();
+      if (zDist.isEmpty) {
+        wholeCityMatch ??= z;
+        continue;
+      }
+
+      if (zDist == targetScopeNorm) {
+        scopeMatch ??= z;
+        continue;
+      }
+
+      if (normDistrict.isNotEmpty &&
+          (normDistrict == zDist || normDistrict.contains(zDist) || zDist.contains(normDistrict))) {
+        exactDistrictMatch = z;
+        break;
+      }
+    }
+
+    return exactDistrictMatch ?? scopeMatch ?? wholeCityMatch;
+  }
 }
 
 class OrderRepository {
@@ -41,6 +98,25 @@ class OrderRepository {
   /// vẫn ghi vào cùng doc nên không ra hai đơn.
   String newOrderId() => _orders.doc().id;
 
+  /// Kiểm tra tồn kho khả dụng (Anti-Overselling tầng 1) — thuần logic, dùng cho cả runtime và unit test.
+  static void validateStockSufficiency({
+    required Map<String, int> qtyByProduct,
+    required Map<String, int> availableByProduct,
+    required Map<String, String> nameByProduct,
+  }) {
+    for (final entry in qtyByProduct.entries) {
+      final available = availableByProduct[entry.key];
+      if (available == null) continue;
+      if (available < entry.value) {
+        final pName = nameByProduct[entry.key] ?? entry.key;
+        throw StateError(
+          'Sản phẩm "$pName" chỉ còn $available sản phẩm khả dụng trong kho '
+          '(bạn đang đặt ${entry.value}). Vui lòng điều chỉnh giỏ hàng.',
+        );
+      }
+    }
+  }
+
   Future<void> placeOrder({
     required String orderId,
     required String uid,
@@ -51,8 +127,33 @@ class OrderRepository {
     num discountAmount = 0,
     String? voucherCode,
     InvoiceInfo? invoiceInfo,
+    bool clearFromCart = true,
   }) async {
     if (items.isEmpty) throw StateError('Đơn hàng không có sản phẩm');
+
+    // Chống bán vượt tồn kho (Anti-Overselling tầng 1): kiểm tra tồn kho khả dụng
+    // mới nhất cho từng sản phẩm (gộp tổng số lượng các biến thể cùng productId).
+    final qtyByProduct = <String, int>{};
+    final nameByProduct = <String, String>{};
+    for (final item in items) {
+      qtyByProduct[item.productId] =
+          (qtyByProduct[item.productId] ?? 0) + item.quantity;
+      nameByProduct.putIfAbsent(item.productId, () => item.productName);
+    }
+    final availableByProduct = <String, int>{};
+    for (final entry in qtyByProduct.entries) {
+      final invDoc = await _db.collection('inventory').doc(entry.key).get();
+      if (!invDoc.exists) continue;
+      final invData = invDoc.data() ?? const <String, dynamic>{};
+      availableByProduct[entry.key] =
+          (invData['stock_available'] as num?)?.toInt() ?? 0;
+    }
+    validateStockSufficiency(
+      qtyByProduct: qtyByProduct,
+      availableByProduct: availableByProduct,
+      nameByProduct: nameByProduct,
+    );
+
     final rawSubtotal = items.fold<num>(0, (s, i) => s + i.lineTotal);
     final subtotal = (rawSubtotal - discountAmount) > 0
         ? (rawSubtotal - discountAmount)
@@ -92,10 +193,12 @@ class OrderRepository {
       'actor_id': uid,
       'created_at': FieldValue.serverTimestamp(),
     });
-    final cartItems =
-        _db.collection('users').doc(uid).collection('carts').doc('active');
-    for (final item in items) {
-      batch.delete(cartItems.collection('items').doc(item.effectiveKey));
+    if (clearFromCart) {
+      final cartItems =
+          _db.collection('users').doc(uid).collection('carts').doc('active');
+      for (final item in items) {
+        batch.delete(cartItems.collection('items').doc(item.effectiveKey));
+      }
     }
     await batch.commit();
   }
@@ -133,6 +236,47 @@ class OrderRepository {
       'paid_at': FieldValue.serverTimestamp(),
       'updated_at': FieldValue.serverTimestamp(),
     });
+  }
+
+  static const String autoExpiredVietQrReason =
+      'Tự động huỷ đơn hàng do quá thời hạn thanh toán VietQR 15 phút';
+
+  /// Tự động huỷ 1 đơn VietQR nếu đã quá 15 phút chưa thanh toán.
+  Future<bool> autoCancelIfVietQrExpired(
+    Order order, {
+    required String actorUid,
+    String? customReason,
+  }) async {
+    if (!order.isVietQrExpired() || actorUid.trim().isEmpty) return false;
+    await cancelOrder(
+      orderId: order.id,
+      uid: actorUid,
+      reason: customReason ?? autoExpiredVietQrReason,
+    );
+    return true;
+  }
+
+  /// Quét danh sách đơn hàng và tự động huỷ các đơn VietQR quá hạn 15 phút chưa thanh toán.
+  Future<int> autoCancelExpiredVietQrOrders(
+    Iterable<Order> orders, {
+    required String actorUid,
+  }) async {
+    if (actorUid.trim().isEmpty) return 0;
+    var canceledCount = 0;
+    for (final order in orders) {
+      if (!order.isVietQrExpired()) continue;
+      try {
+        await cancelOrder(
+          orderId: order.id,
+          uid: actorUid,
+          reason: autoExpiredVietQrReason,
+        );
+        canceledCount++;
+      } catch (_) {
+        // Bỏ qua nếu đơn vừa được cập nhật bởi thiết bị/phiên khác.
+      }
+    }
+    return canceledCount;
   }
 
   /// Khách huỷ đơn pending — rules bắt buộc có lý do + canceled_by.
@@ -190,15 +334,21 @@ class OrderRepository {
 
   Future<List<DeliveryZone>> fetchDeliveryZones() async {
     final snap = await _db.collection('delivery_zones').get();
-    return snap.docs.map((d) {
-      final data = d.data();
-      return DeliveryZone(
-        id: d.id,
-        city: data['city'] as String? ?? '',
-        district: data['district'] as String? ?? '',
-        fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
-      );
-    }).toList()
+    return snap.docs
+        .map((d) {
+          final data = d.data();
+          final deleted = data['deleted_at'] != null;
+          final isActive = (data['is_active'] as bool? ?? true) && !deleted;
+          return DeliveryZone(
+            id: d.id,
+            city: data['city'] as String? ?? '',
+            district: data['district'] as String? ?? '',
+            fee: (data['fee'] as num?) ?? (data['delivery_fee'] as num?) ?? 0,
+            isActive: isActive,
+          );
+        })
+        .where((z) => z.isActive && z.city.trim().isNotEmpty)
+        .toList()
       ..sort((a, b) => a.label.compareTo(b.label));
   }
 }

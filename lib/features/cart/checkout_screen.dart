@@ -14,6 +14,7 @@ import '../../core/format.dart';
 import '../../core/settings_providers.dart';
 import '../../core/theme.dart';
 import '../../core/vietqr.dart';
+import '../../core/vn_locations.dart';
 import '../../core/widgets/app_product_image.dart';
 import '../../core/widgets/app_ui_components.dart';
 import '../../models/operations_settings.dart';
@@ -24,6 +25,7 @@ import '../../repositories/order_repository.dart';
 import '../account/account_screen.dart';
 import '../account/address_form.dart';
 import '../catalog/catalog_providers.dart';
+import '../catalog/trade_in_estimator.dart';
 import '../catalog/widgets/product_card.dart';
 import '../orders/order_providers.dart';
 import '../shell/customer_ui.dart';
@@ -335,13 +337,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _addressController.text =
           addr.addressLine.isNotEmpty ? addr.addressLine : addr.fullAddress;
 
-      _selectedZone = zones.cast<DeliveryZone?>().firstWhere(
-            (z) =>
-                z != null &&
-                z.city.toLowerCase() == addr.city.toLowerCase() &&
-                z.district.toLowerCase() == addr.district.toLowerCase(),
-            orElse: () => null,
-          );
+      _selectedZone = DeliveryZone.matchAddress(
+        city: addr.city,
+        district: addr.district,
+        zones: zones,
+      );
     });
   }
 
@@ -540,6 +540,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required String defaultCity,
     required String defaultDistrict,
   }) async {
+    final isBuyNowMode =
+        GoRouterState.of(context).uri.queryParameters['mode'] == 'buy_now';
     if (!_agreeTerms) {
       AppFeedback.showSnackBar(
         context,
@@ -588,13 +590,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ? _districtController.text.trim()
               : defaultDistrict);
 
+      final activeTradeIn = ref.read(activeTradeInQuoteProvider);
+      final userNote = _noteController.text.trim();
+      final combinedNote = activeTradeIn != null
+          ? (userNote.isNotEmpty
+              ? '${activeTradeIn.toOrderNoteSummary()} | $userNote'
+              : activeTradeIn.toOrderNoteSummary())
+          : userNote;
+
       final shipping = ShippingInfo(
         receiverName: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
         addressLine: _addressController.text.trim(),
         district: district,
         city: city,
-        note: _noteController.text.trim(),
+        note: combinedNote,
       );
 
       final invoiceInfo = _requireInvoice
@@ -617,6 +627,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         discountAmount: tierDiscount,
         voucherCode: voucherCode,
         invoiceInfo: invoiceInfo,
+        clearFromCart: !isBuyNowMode,
       );
 
       if (_saveNewAddressToBook && _selectedAddress == null) {
@@ -642,8 +653,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         } catch (_) {}
       }
 
-      for (final line in items) {
-        ref.read(cartProvider.notifier).remove(line.cartKey);
+      if (isBuyNowMode) {
+        ref.read(buyNowItemProvider.notifier).clear();
+      } else {
+        for (final line in items) {
+          ref.read(cartProvider.notifier).remove(line.cartKey);
+        }
       }
       if (voucherCode != null && voucherCode.isNotEmpty) {
         ref.read(selectedVoucherCodeProvider.notifier).select(null);
@@ -669,9 +684,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isBuyNowMode =
+        GoRouterState.of(context).uri.queryParameters['mode'] == 'buy_now';
+    final buyNowItem = ref.watch(buyNowItemProvider);
     final cartLinesAsync = ref.watch(cartLinesProvider);
     final selectionAsync = ref.watch(cartSelectionProvider);
-    final selectedLines = ref.watch(selectedCartLinesProvider);
+    final selectedLines = isBuyNowMode
+        ? (buyNowItem != null ? <CartLine>[buyNowItem] : const <CartLine>[])
+        : ref.watch(selectedCartLinesProvider);
     final storeSettings = ref.watch(storeSettingsProvider).value;
     final voucherSettings =
         ref.watch(voucherSettingsProvider).value ?? VoucherSettings.defaults();
@@ -681,25 +701,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     if (selectedLines.isEmpty &&
         (cartLinesAsync.isLoading || selectionAsync.isLoading)) {
-      return Scaffold(
+      return const Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(
-          title: const Text('Thanh toán'),
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.onSurface,
-        ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (selectedLines.isEmpty) {
       return Scaffold(
         backgroundColor: AppColors.canvas,
-        appBar: AppBar(
-          title: const Text('Thanh toán'),
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.onSurface,
-        ),
         body: Center(
           child: AppEmptyState(
             icon: Icons.remove_shopping_cart_outlined,
@@ -763,36 +773,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final outsideFee = (storeSettings != null && storeSettings.deliveryFeeFlat > 0)
         ? storeSettings.deliveryFeeFlat
-        : 30000;
+        : 35000;
     final zonesList = zonesAsync.value ?? const <DeliveryZone>[];
     final activeCity = _selectedAddress?.city ?? _cityController.text;
     final activeDistrict =
         _selectedAddress?.district ?? _districtController.text;
 
-    DeliveryZone? matchedAddressZone;
-    if (_selectedZone == null && activeCity.trim().isNotEmpty) {
-      final normCity = normalizeSearch(activeCity).trim();
-      final normDistrict = normalizeSearch(activeDistrict).trim();
-      for (final z in zonesList) {
-        final zCity = normalizeSearch(z.city).trim();
-        final zDist = normalizeSearch(z.district).trim();
-        final cityMatches =
-            zCity.isNotEmpty && (normCity.contains(zCity) || zCity.contains(normCity));
-        if (!cityMatches) continue;
-        if (zDist.isNotEmpty &&
-            (normDistrict.contains(zDist) || zDist.contains(normDistrict))) {
-          matchedAddressZone = z;
-          break;
-        }
-        if (zDist.isEmpty) {
-          matchedAddressZone ??= z;
-        }
-      }
-    }
+    final matchedAddressZone = _selectedZone ??
+        DeliveryZone.matchAddress(
+          city: activeCity,
+          district: activeDistrict,
+          zones: zonesList,
+        );
 
     final deliveryFee = tier.isFreeShipping(subtotal)
         ? 0
-        : (_selectedZone?.fee ?? matchedAddressZone?.fee ?? outsideFee);
+        : (matchedAddressZone?.fee ?? outsideFee);
     final netSubtotal =
         (subtotal - totalDiscount) > 0 ? (subtotal - totalDiscount) : 0;
     final total = netSubtotal + deliveryFee;
@@ -825,17 +821,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: isWide
-          ? null
-          : AppBar(
-              title: const Text(
-                'Giao hàng & Thanh toán',
-                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-              ),
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.onSurface,
-              elevation: 0,
-            ),
       bottomNavigationBar: isWide
           ? null
           : _buildMobileBottomBar(
@@ -899,30 +884,58 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required IconData icon,
     required String title,
     Widget? trailing,
+    bool wrapTrailing = false,
   }) {
+    final iconBox = Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 19, color: AppColors.navyPrimary),
+    );
+    final titleText = Text(
+      title,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w800,
+        color: AppColors.onSurface,
+      ),
+    );
+
+    if (wrapTrailing && trailing != null) {
+      return SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                iconBox,
+                const SizedBox(width: 12),
+                Flexible(child: titleText),
+              ],
+            ),
+            trailing,
+          ],
+        ),
+      );
+    }
+
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceLow,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 19, color: AppColors.navyPrimary),
-        ),
+        iconBox,
         const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.onSurface,
-            ),
-          ),
-        ),
-        ?trailing,
+        Expanded(child: titleText),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing,
+        ],
       ],
     );
   }
@@ -1007,6 +1020,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   data: (addresses) => _cardHeader(
                     icon: Icons.location_on_outlined,
                     title: '1. Thông tin giao nhận hàng',
+                    wrapTrailing: true,
                     trailing: addresses.isNotEmpty
                         ? TextButton.icon(
                             onPressed: () =>
@@ -1114,33 +1128,47 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     final activeDistrict =
                         (_selectedAddress?.district ?? _districtController.text)
                             .trim();
-                    final normCity = normalizeSearch(activeCity).trim();
-                    final normDistrict = normalizeSearch(activeDistrict).trim();
-                    DeliveryZone? matched;
-                    if (normCity.isNotEmpty) {
-                      for (final z in zones) {
-                        final zCity = normalizeSearch(z.city).trim();
-                        final zDist = normalizeSearch(z.district).trim();
-                        if (zCity.isEmpty ||
-                            !(normCity.contains(zCity) ||
-                                zCity.contains(normCity))) {
-                          continue;
-                        }
-                        if (zDist.isNotEmpty &&
-                            (normDistrict.contains(zDist) ||
-                                zDist.contains(normDistrict))) {
-                          matched = z;
-                          break;
-                        }
-                        if (zDist.isEmpty) matched ??= z;
-                      }
-                    }
+                    final matched = DeliveryZone.matchAddress(
+                      city: activeCity,
+                      district: activeDistrict,
+                      zones: zones,
+                    );
                     final outsideFee = (storeSettings != null &&
                             storeSettings.deliveryFeeFlat > 0)
                         ? storeSettings.deliveryFeeFlat
-                        : 30000;
+                        : 35000;
                     final areaFee = matched?.fee ?? outsideFee;
                     final isFreeArea = areaFee <= 0;
+                    final displayCity = activeCity.isNotEmpty
+                        ? VnLocations.canonicalProvinceName(activeCity)
+                        : (matched?.city ?? 'Tỉnh khác');
+                    final distSuffix = activeDistrict.isNotEmpty
+                        ? ' ($activeDistrict)'
+                        : '';
+                    final String bannerText;
+                    if (matched != null && isFreeArea) {
+                      final scopePrefix =
+                          normalizeSearch(matched.district) == 'noi thanh'
+                              ? 'Nội thành '
+                              : 'Giao nội thành ';
+                      bannerText =
+                          '$scopePrefix$displayCity$distSuffix — Miễn phí vận chuyển (0₫)';
+                    } else if (matched != null) {
+                      final normScope = normalizeSearch(matched.district).trim();
+                      if (normScope == 'ngoai thanh') {
+                        bannerText =
+                            'Ngoại thành $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      } else if (normScope == 'noi thanh') {
+                        bannerText =
+                            'Nội thành $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      } else {
+                        bannerText =
+                            'Khu vực $displayCity$distSuffix — Phí vận chuyển: ${formatPrice(areaFee)}';
+                      }
+                    } else {
+                      bannerText =
+                          'Giao hàng liên tỉnh ($displayCity) — Phí vận chuyển ngoại tỉnh: ${formatPrice(outsideFee)}';
+                    }
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: Container(
@@ -1173,9 +1201,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                isFreeArea
-                                    ? 'Giao nội thành (${activeCity.isNotEmpty ? activeCity : matched!.city}) — Miễn phí vận chuyển (0đ)'
-                                    : 'Ngoài thành phố (${activeCity.isNotEmpty ? activeCity : 'Tỉnh khác'}) — Phí vận chuyển: ${formatPrice(areaFee)}',
+                                bannerText,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
@@ -1183,6 +1209,72 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                       ? AppColors.emerald
                                       : AppColors.navyPrimary,
                                 ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Builder(
+                  builder: (ctx) {
+                    final tradeInQuote = ref.watch(activeTradeInQuoteProvider);
+                    if (tradeInQuote == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: AppColors.emeraldBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.emerald.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.autorenew_rounded,
+                                  size: 18,
+                                  color: AppColors.emerald,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Đính kèm Phiếu Thu Cũ ${tradeInQuote.quoteCode} (${tradeInQuote.device.name})',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.emerald,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  constraints: const BoxConstraints(),
+                                  padding: const EdgeInsets.all(2),
+                                  tooltip: 'Gỡ phiếu thu cũ',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 17,
+                                    color: AppColors.onSurfaceVariant,
+                                  ),
+                                  onPressed: () => ref
+                                      .read(activeTradeInQuoteProvider.notifier)
+                                      .clearQuote(),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Dự kiến thu cũ + trợ giá: ${formatPrice(tradeInQuote.totalCredit)} (${tradeInQuote.selectedStorage.label} · ${tradeInQuote.condition.shortLabel}). Kỹ thuật viên sẽ kiểm tra & thu máy tại nhà khi giao đơn hàng này.',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.onSurface,
+                                height: 1.4,
                               ),
                             ),
                           ],
@@ -1372,19 +1464,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: AppColors.navyPrimary,
-                  value: _agreeTerms,
-                  onChanged: (val) => setState(() => _agreeTerms = val ?? true),
-                  title: const Text(
-                    'Tôi đồng ý với Quy chế hoạt động và Chính sách bảo hành của DHHShop',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.onSurfaceVariant,
+                Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: AppColors.navyPrimary,
+                    value: _agreeTerms,
+                    onChanged: (val) => setState(() => _agreeTerms = val ?? true),
+                    title: const Text(
+                      'Tôi đồng ý với Quy chế hoạt động và Chính sách bảo hành của DHHShop',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                     ),
+                    controlAffinity: ListTileControlAffinity.leading,
                   ),
-                  controlAffinity: ListTileControlAffinity.leading,
                 ),
               ],
             ),
@@ -1517,19 +1612,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           showIcons: true,
           isDense: false,
           spacing: 14,
+          onLocationChanged: () => setState(() => _selectedZone = null),
         ),
         const SizedBox(height: 8),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          activeColor: AppColors.navyPrimary,
-          value: _saveNewAddressToBook,
-          onChanged: (val) =>
-              setState(() => _saveNewAddressToBook = val ?? false),
-          title: const Text(
-            'Lưu địa chỉ này vào Sổ địa chỉ để dùng cho các đơn hàng sau',
-            style: TextStyle(fontSize: 12.5),
+        Material(
+          type: MaterialType.transparency,
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            activeColor: AppColors.navyPrimary,
+            value: _saveNewAddressToBook,
+            onChanged: (val) =>
+                setState(() => _saveNewAddressToBook = val ?? false),
+            title: const Text(
+              'Lưu địa chỉ này vào Sổ địa chỉ để dùng cho các đơn hàng sau',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
           ),
-          controlAffinity: ListTileControlAffinity.leading,
         ),
         const SizedBox(height: 10),
       ],
@@ -1721,7 +1820,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               final infoWidget = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    runSpacing: 2,
                     children: [
                       const Text(
                         'Số tiền: ',

@@ -246,6 +246,15 @@ service cloud.firestore {
               - (request.resource.data.stock_reserved - resource.data.stock_reserved);
       }
 
+      /* Giới hạn biên độ thay đổi tồn kho mỗi lần cập nhật cho Seller (Maker-Checker):
+         Admin (Break-Glass) không bị giới hạn; Seller thường chỉ được đổi
+         |Δstock_on_hand| <= 200 trong một thao tác update. */
+      function withinSellerDeltaCap() {
+        return isAdmin()
+            || math.abs(request.resource.data.stock_on_hand
+                        - resource.data.stock_on_hand) <= 200;
+      }
+
       allow read: if true;
 
       /* Lúc tạo mới thì chưa có giá trị cũ để so delta: chỉ kiểm available
@@ -256,25 +265,40 @@ service cloud.firestore {
                        == request.resource.data.stock_on_hand
                           - request.resource.data.stock_reserved;
 
-      allow update: if isStaff() && validStock() && availableFollowsDelta();
+      allow update: if isStaff()
+                    && validStock()
+                    && availableFollowsDelta()
+                    && withinSellerDeltaCap();
       /* Cho phép Seller và Admin (isStaff()) xoá tồn kho tương ứng */
       allow delete: if isStaff();
     }
 
     /* stock_movements/{auto} — nhật ký mọi biến động tồn.
-       Bắt buộc có lý do + actor để truy vết được vì sau không sửa được. */
+       Bắt buộc có lý do (3–300 ký tự) + actor để truy vết được vì sau không sửa được. */
     match /stock_movements/{movementId} {
 
       function validMovement() {
-        return request.resource.data.type in
+        return request.resource.data.keys().hasOnly([
+                 'product_id', 'type', 'quantity', 'reason',
+                 'actor_id', 'created_at', 'requires_admin_review', 'reference_id'
+               ])
+            && request.resource.data.type in
                  ['purchase', 'reserve', 'sale_online', 'adjustment', 'return', 'release']
             && request.resource.data.quantity is int
             && request.resource.data.quantity != 0
             && request.resource.data.reason is string
-            && request.resource.data.reason.size() > 0
+            && request.resource.data.reason.size() >= 3
+            && request.resource.data.reason.size() <= 300
             && request.resource.data.product_id is string
+            && request.resource.data.product_id.size() > 0
+            && request.resource.data.product_id.size() <= 128
             && request.resource.data.actor_id == request.auth.uid
-            && request.resource.data.created_at == now();
+            && request.resource.data.created_at == now()
+            && (!('requires_admin_review' in request.resource.data)
+                || request.resource.data.requires_admin_review is bool)
+            && (!('reference_id' in request.resource.data)
+                || (request.resource.data.reference_id is string
+                    && request.resource.data.reference_id.size() <= 128));
       }
 
       allow read:   if isStaff();

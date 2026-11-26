@@ -12,6 +12,7 @@ class StockMovement {
     required this.reason,
     required this.actorId,
     this.referenceId,
+    this.requiresAdminReview = false,
     this.createdAt,
   });
 
@@ -22,6 +23,7 @@ class StockMovement {
   final String reason;
   final String actorId;
   final String? referenceId;
+  final bool requiresAdminReview;
   final DateTime? createdAt;
 
   factory StockMovement.fromFirestore(String id, Map<String, dynamic> data) {
@@ -38,6 +40,7 @@ class StockMovement {
       reason: data['reason'] as String? ?? '',
       actorId: data['actor_id'] as String? ?? '',
       referenceId: data['reference_id'] as String?,
+      requiresAdminReview: data['requires_admin_review'] as bool? ?? false,
       createdAt: dt,
     );
   }

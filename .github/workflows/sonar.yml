@@ -1,0 +1,44 @@
+name: Sonar Code Quality & Coverage
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sonar-scan:
+    name: Sonar SAST & Flutter Coverage
+    runs-on: ubuntu-latest
+    environment: env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze (SAST Dart)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: flutter test --coverage (sinh lcov.info)
+        run: flutter test --coverage
+
+      - name: Gửi kết quả lên SonarCloud / SonarQube (nếu có SONAR_TOKEN)
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Upload báo cáo Coverage (lcov.info)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-coverage-report
+          path: coverage/lcov.info
+          retention-days: 30

@@ -300,6 +300,20 @@ class OrderDetailScreen extends ConsumerStatefulWidget {
 class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   bool _isCanceling = false;
   bool _isRequestingReturn = false;
+  bool _autoCancelAttempted = false;
+
+  void _scheduleAutoCancelIfExpired(Order order) {
+    if (_autoCancelAttempted || !order.isVietQrExpired()) return;
+    final uid = ref.read(authStateProvider).value?.uid ?? '';
+    if (uid.isEmpty) return;
+    _autoCancelAttempted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref
+          .read(orderRepositoryProvider)
+          .autoCancelIfVietQrExpired(order, actorUid: uid);
+    });
+  }
 
   Future<void> _showCancelDialog(Order order) async {
     const quickReasons = [
@@ -703,33 +717,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   Widget build(BuildContext context) {
     final orderAsync = ref.watch(orderStreamProvider(widget.orderId));
     final itemsAsync = ref.watch(orderItemsProvider(widget.orderId));
-    final shortId = widget.orderId.length < 8
-        ? widget.orderId
-        : widget.orderId.substring(0, 8);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth >= 900;
     final isMobile = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.onSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'Chi tiết đơn hàng: ${shortId.toUpperCase()}',
-          style: const TextStyle(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onSurface,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.line),
-        ),
-      ),
       body: orderAsync.when(
         loading: () => const AppLoadingState(),
         error: (e, _) => AppErrorState(message: 'Lỗi tải chi tiết đơn: $e'),
@@ -737,6 +730,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           if (order == null) {
             return const Center(child: Text('Đơn hàng không tồn tại'));
           }
+          _scheduleAutoCancelIfExpired(order);
 
           final hasVat = order.invoiceInfo?.required == true;
           final logisticsAndVat = LayoutBuilder(

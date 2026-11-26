@@ -1,60 +1,106 @@
 name: CD
 
-# CD chỉ chạy khi BẤM TAY trên UI — không tự động khi push.
-# Vì vậy production không bao giờ lên một bản chưa muốn.
-#
-# Thứ tự phải làm mỗi lần release:
-#   1. Chạy CI trên branch để chắc test xanh (CI vẫn tự động theo push)
-#   2. Merge lên main
-#   3. Actions → CD → Run workflow → chọn branch `main` → Run
-#
-# CD TỰ BUILD thay vì tải artifact từ CI: bấm tay thì không có
-# `workflow_run.id` để `download-artifact` tải bản CI vừa build, nên
-# build lại ở đây cho khớp luôn commit đang deploy.
+# CD thủ công cho Production (và có thể chạy lại Staging nếu cần):
+#   1. STAGING (`stag_*`, VD: `stag_19_11_v01`):
+#      Tự động chạy ngay trong CI sau khi `rules` + `client` pass (job `deploy-staging`).
+#   2. PRODUCTION (`prod_*`, VD: `prod_19_11_v01`):
+#      Đánh tag `prod_19_11_v01` → CI kiểm thử & build sẵn `web-build`
+#      → Vào Actions → CD → Run workflow, nhập `prod_19_11_v01` (env = prod)
+#      → CD tải đúng `web-build` từ CI của tag đó để đẩy lên Production + build Android APK.
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: Branch sẽ deploy lên production
+      image_tag:
+        description: 'Tag đã pass CI (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)'
         required: true
-        default: main
+      env:
+        description: 'Môi trường triển khai (prod = Live, stg = Staging Preview)'
+        type: choice
+        required: true
+        default: prod
+        options:
+          - prod
+          - stg
 
-# Không hủy deploy đang chạy — tránh production nửa vời.
 concurrency:
-  group: cd-production
+  group: cd-manual
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build và deploy lên Firebase Hosting
+    name: Deploy Firebase (CD)
     runs-on: ubuntu-latest
-    # Mọi job trong .github/workflows/ phải khai báo environment để được
-    # đọc secrets/variables (AGENTS.md — GitHub Actions & CI/CD).
     environment: env
+    outputs:
+      deploy_env: ${{ steps.resolve.outputs.deploy_env }}
+      image_tag: ${{ steps.resolve.outputs.image_tag }}
 
     steps:
+      - name: Kiểm tra quy ước Tag theo môi trường
+        id: resolve
+        run: |
+          DEPLOY_ENV="${{ github.event.inputs.env }}"
+          TAG="${{ github.event.inputs.image_tag }}"
+
+          if [ "$DEPLOY_ENV" = "prod" ]; then
+            case "$TAG" in
+              prod_*|v*) ;;
+              *)
+                echo "ERROR: Môi trường PRODUCTION chỉ nhận tag bắt đầu bằng 'prod_' (VD: prod_19_11_v01) hoặc 'v*'."
+                exit 1
+                ;;
+            esac
+          elif [ "$DEPLOY_ENV" = "stg" ]; then
+            case "$TAG" in
+              stag_*|*-rc*) ;;
+              *)
+                echo "ERROR: Môi trường STAGING chỉ nhận tag bắt đầu bằng 'stag_' (VD: stag_19_11_v01)."
+                exit 1
+                ;;
+            esac
+          fi
+
+          echo "deploy_env=$DEPLOY_ENV" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.branch }}
+          ref: refs/tags/${{ steps.resolve.outputs.image_tag }}
+
+      - name: Tải web-build từ CI của Tag
+        id: fetch_ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list \
+            --workflow=ci.yml \
+            --branch "${{ steps.resolve.outputs.image_tag }}" \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId // ""')
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n web-build -D build/web; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "==> Đã tải artifact web-build từ CI run #$RUN_ID của tag ${{ steps.resolve.outputs.image_tag }}"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "==> Chưa có artifact CI cho tag ${{ steps.resolve.outputs.image_tag }}, sẽ kiểm thử & build tại tag này"
+          fi
 
       - uses: subosito/flutter-action@v2
+        if: steps.fetch_ci.outputs.found != 'true'
         with:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
 
-      - name: flutter pub get
-        run: flutter pub get
-
-      - name: flutter analyze
-        run: flutter analyze
-
-      - name: flutter test
-        run: flutter test
-
-      - name: flutter build web
+      - name: Fallback kiểm thử & build web tại Tag (nếu chưa có artifact CI)
+        if: steps.fetch_ci.outputs.found != 'true'
         run: |
-          flutter build web --release \
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web --release --pwa-strategy=none \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
             --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
@@ -62,37 +108,33 @@ jobs:
       - name: Cài firebase-tools
         run: npm install -g firebase-tools
 
-      # Rules và indexes KHÔNG deploy từ đây: service account deploy không có
-      # quyền Service Usage trên project hddshop-bea07 nên firebase-tools
-      # dừng ngay ở bước kiểm tra API (403), làm hỏng cả lượt deploy hosting.
-      # Khi firestore.rules hoặc firestore.indexes.json đổi, deploy tay:
-      #   firebase deploy --only firestore:rules,firestore:indexes
-      - name: Deploy hosting
+      - name: Deploy bằng scripts/deploy.sh
         env:
+          SERVICE: dhhshop
+          ENV: ${{ steps.resolve.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve.outputs.image_tag }}
+          FIREBASE_PROJECT: hddshop-bea07
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          set -euo pipefail
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          firebase deploy \
-            --only hosting \
-            --project hddshop-bea07
+          chmod +x scripts/deploy.sh
+          ./scripts/deploy.sh
 
   build-android:
-    name: Build Android APK
+    name: Build Android APK (Production)
     needs: deploy
+    if: needs.deploy.outputs.deploy_env == 'prod'
     runs-on: ubuntu-latest
     environment: env
 
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.branch }}
+          ref: refs/tags/${{ needs.deploy.outputs.image_tag }}
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: subosito/flutter-action@v2
         with:
@@ -107,11 +149,12 @@ jobs:
         run: |
           flutter build apk --release \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
-            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}"
+            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
+            --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dhhshop-android-apk
+          name: dhhshop-android-apk-${{ needs.deploy.outputs.image_tag }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30

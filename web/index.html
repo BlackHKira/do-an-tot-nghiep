@@ -37,8 +37,91 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
+  <style>
+    #dhh-initial-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #F8FAFC;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      transition: opacity 0.28s ease-out;
+    }
+    #dhh-initial-loader.dhh-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .dhh-brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 24px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #00288E 0%, #1D4ED8 100%);
+      color: #FFFFFF;
+      box-shadow: 0 12px 30px rgba(0, 40, 142, 0.18);
+    }
+    .dhh-brand-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .dhh-brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.85;
+      letter-spacing: 0.6px;
+    }
+    .dhh-progress-track {
+      width: 220px;
+      height: 4px;
+      margin-top: 22px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      overflow: hidden;
+    }
+    .dhh-progress-bar {
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00288E, #A73A00);
+      animation: dhh-slide 1.15s ease-in-out infinite;
+    }
+    .dhh-loader-note {
+      margin-top: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #475569;
+    }
+    @keyframes dhh-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+  </style>
 </head>
 <body>
+  <div id="dhh-initial-loader" aria-label="Đang tải DHHShop">
+    <div class="dhh-brand-badge">
+      <div>
+        <div class="dhh-brand-title">DHHShop</div>
+        <div class="dhh-brand-sub">SMART ELECTRONICS</div>
+      </div>
+    </div>
+    <div class="dhh-progress-track"><div class="dhh-progress-bar"></div></div>
+    <div class="dhh-loader-note">Đang tải hệ thống linh kiện &amp; thiết bị chính hãng...</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('dhh-initial-loader');
+      if (el) {
+        el.classList.add('dhh-hidden');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320);
+      }
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -47,6 +130,25 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Gỡ Service Worker cũ & xoá Cache Storage của Flutter PWA để mỗi lần deploy luôn nạp bản mới nhất.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        for (var i = 0; i < regs.length; i++) {
+          regs[i].unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then(function (names) {
+        for (var i = 0; i < names.length; i++) {
+          if (names[i].indexOf('flutter') !== -1) {
+            caches.delete(names[i]);
+          }
+        }
+      });
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

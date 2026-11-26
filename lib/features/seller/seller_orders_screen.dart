@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/widgets/app_ui_components.dart';
 import '../../models/order.dart';
 import '../catalog/catalog_providers.dart';
+import '../orders/order_providers.dart';
 import 'seller_providers.dart';
 import 'widgets/seller_order_card.dart';
 import 'widgets/seller_shared.dart';
@@ -34,6 +35,22 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
   DateTime? _appliedEnd;
   OrderStatus? _pendingStatus;
   int _currentPage = 1;
+  final Set<String> _autoCancelAttempted = <String>{};
+
+  void _scheduleAutoCancelExpired(List<Order> orders) {
+    final uid = ref.read(authStateProvider).value?.uid ?? '';
+    if (uid.isEmpty) return;
+    final expired = orders
+        .where((o) => o.isVietQrExpired() && _autoCancelAttempted.add(o.id))
+        .toList();
+    if (expired.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref
+          .read(orderRepositoryProvider)
+          .autoCancelExpiredVietQrOrders(expired, actorUid: uid);
+    });
+  }
 
   static const int _pageSize = 20;
   static const _timePresets = [
@@ -162,6 +179,7 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen> {
         loading: () => const AppLoadingState(message: 'Đang tải danh sách đơn hàng...'),
         error: (err, _) => AppErrorState(message: 'Lỗi tải đơn hàng: $err'),
         data: (orders) {
+          _scheduleAutoCancelExpired(orders);
           final customerTiers = <String, CustomerTier>{};
           final ordersByUser = <String, List<Order>>{};
           for (final o in orders) {

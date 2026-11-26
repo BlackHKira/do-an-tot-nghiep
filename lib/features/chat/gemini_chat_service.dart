@@ -14,9 +14,10 @@ import 'chat_controller.dart';
 import 'rag_knowledge_service.dart';
 
 class GeminiChatService implements ChatService {
-  const GeminiChatService(this._ref);
+  const GeminiChatService(this._ref, {this.httpClient});
 
   final Ref _ref;
+  final http.Client? httpClient;
 
   static const String _kFallbackModel = 'gemini-3.5-flash-lite';
   static const String _kDefaultHotline = '1900 6868';
@@ -205,15 +206,22 @@ $userQuery
     });
 
     // Chỉ dùng Content-Type chuẩn để tránh CORS preflight OPTIONS check bị treo trên trình duyệt
-    final response = await http
-        .post(
-          uri,
-          headers: const {
-            'Content-Type': 'application/json',
-          },
-          body: payload,
-        )
-        .timeout(const Duration(seconds: 18));
+    final postFuture = httpClient != null
+        ? httpClient!.post(
+            uri,
+            headers: const {
+              'Content-Type': 'application/json',
+            },
+            body: payload,
+          )
+        : http.post(
+            uri,
+            headers: const {
+              'Content-Type': 'application/json',
+            },
+            body: payload,
+          );
+    final response = await postFuture.timeout(const Duration(seconds: 18));
 
     if (response.statusCode == 200) {
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

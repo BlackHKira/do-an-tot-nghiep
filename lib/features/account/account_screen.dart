@@ -168,17 +168,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: isWide
-          ? null
-          : AppBar(
-              title: const Text(
-                'Tài khoản của tôi',
-                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-              ),
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.onSurface,
-              elevation: 0,
-            ),
       body: ListView(
         children: [
           Center(
@@ -1308,12 +1297,14 @@ class _ProfileEditCardState extends ConsumerState<_ProfileEditCard> {
             children: [
               Icon(Icons.badge_outlined, size: 20, color: AppColors.navyPrimary),
               SizedBox(width: 8),
-              Text(
-                'Thông Tin Cá Nhân',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.onSurface,
+              Expanded(
+                child: Text(
+                  'Thông Tin Cá Nhân',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -1496,12 +1487,14 @@ class _SavedAddressesCard extends ConsumerWidget {
                     color: AppColors.navyPrimary,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Sổ Địa Chỉ Nhận Hàng',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.onSurface,
+                  const Flexible(
+                    child: Text(
+                      'Sổ Địa Chỉ Nhận Hàng',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
                     ),
                   ),
                   if (addresses.isNotEmpty) ...[

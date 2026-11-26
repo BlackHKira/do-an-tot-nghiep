@@ -1028,6 +1028,32 @@ class AdminRepository {
     });
   }
 
+  static String _slugifyZonePart(String value) {
+    final base = normalizeSearch(value)
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return base.isEmpty ? 'toan' : base;
+  }
+
+  /// Bộ bảng phí chuẩn theo khu vực: Nội thành TP lớn Free Ship (0đ), Ngoại thành 15k, lân cận 15k-25k.
+  static const List<({String id, String city, String district, num fee})>
+      defaultDeliveryZonePresets = [
+    (id: 'ha_noi_noi_thanh', city: 'Hà Nội', district: 'Nội thành', fee: 0),
+    (id: 'ha_noi_ngoai_thanh', city: 'Hà Nội', district: 'Ngoại thành', fee: 15000),
+    (id: 'tp_hcm_noi_thanh', city: 'TP. Hồ Chí Minh', district: 'Nội thành', fee: 0),
+    (id: 'tp_hcm_ngoai_thanh', city: 'TP. Hồ Chí Minh', district: 'Ngoại thành', fee: 15000),
+    (id: 'da_nang_noi_thanh', city: 'Đà Nẵng', district: 'Nội thành', fee: 0),
+    (id: 'da_nang_ngoai_thanh', city: 'Đà Nẵng', district: 'Ngoại thành', fee: 15000),
+    (id: 'hai_phong_noi_thanh', city: 'Hải Phòng', district: 'Nội thành', fee: 15000),
+    (id: 'hai_phong_ngoai_thanh', city: 'Hải Phòng', district: 'Ngoại thành', fee: 25000),
+    (id: 'can_tho_noi_thanh', city: 'Cần Thơ', district: 'Nội thành', fee: 15000),
+    (id: 'can_tho_ngoai_thanh', city: 'Cần Thơ', district: 'Ngoại thành', fee: 25000),
+    (id: 'bac_ninh_toan', city: 'Bắc Ninh', district: '', fee: 20000),
+    (id: 'hung_yen_toan', city: 'Hưng Yên', district: '', fee: 20000),
+    (id: 'binh_duong_toan', city: 'Bình Dương', district: '', fee: 20000),
+    (id: 'dong_nai_toan', city: 'Đồng Nai', district: '', fee: 20000),
+  ];
+
   Future<void> saveDeliveryZone({
     String? zoneId,
     required String city,
@@ -1036,14 +1062,25 @@ class AdminRepository {
     required String adminUid,
     required String adminEmail,
   }) async {
+    final trimmedCity = city.trim();
+    final trimmedDistrict = district.trim();
     final isNew = zoneId == null || zoneId.trim().isEmpty;
+    final generatedId =
+        '${_slugifyZonePart(trimmedCity)}_${_slugifyZonePart(trimmedDistrict)}';
     final docRef = isNew
-        ? _db.collection('delivery_zones').doc()
+        ? _db.collection('delivery_zones').doc(generatedId)
         : _db.collection('delivery_zones').doc(zoneId.trim());
+    final displayName = trimmedDistrict.isNotEmpty
+        ? '$trimmedCity ($trimmedDistrict)'
+        : '$trimmedCity toàn TP/Tỉnh';
     final payload = <String, dynamic>{
-      'city': city.trim(),
-      'district': district.trim(),
+      'name': displayName,
+      'city': trimmedCity,
+      'district': trimmedDistrict,
       'fee': fee,
+      'delivery_fee': fee,
+      'is_active': true,
+      'deleted_at': null,
       'updated_at': FieldValue.serverTimestamp(),
     };
 
@@ -1056,7 +1093,7 @@ class AdminRepository {
         targetId: docRef.id,
         reason: isNew ? 'Thêm vùng giao hàng mới' : 'Cập nhật phí vùng giao hàng',
         details:
-            '${isNew ? "Thêm" : "Cập nhật"} vùng "$district, $city" — Phí: $fee đ',
+            '${isNew ? "Thêm" : "Cập nhật"} vùng "$displayName" — Phí: $fee đ',
         mutate: (batch) => batch.set(
           docRef,
           payload,
@@ -1066,6 +1103,46 @@ class AdminRepository {
     } catch (_) {
       await docRef.set(payload, SetOptions(merge: true));
     }
+  }
+
+  /// Nạp nhanh bộ bảng phí vận chuyển tiêu chuẩn (Nội thành TP lớn Free Ship, Ngoại thành 15k, Lân cận 15k-25k).
+  Future<void> seedDefaultDeliveryZones({
+    required String adminUid,
+    required String adminEmail,
+  }) async {
+    final batch = _db.batch();
+    for (final p in defaultDeliveryZonePresets) {
+      final docRef = _db.collection('delivery_zones').doc(p.id);
+      final displayName = p.district.isNotEmpty
+          ? '${p.city} (${p.district})'
+          : '${p.city} toàn TP/Tỉnh';
+      batch.set(
+        docRef,
+        {
+          'name': displayName,
+          'city': p.city,
+          'district': p.district,
+          'fee': p.fee,
+          'delivery_fee': p.fee,
+          'is_active': true,
+          'deleted_at': null,
+          'updated_at': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    }
+    // Xoá doc cũ ha_noi_toan (30k) để tránh chồng chéo với ha_noi_noi_thanh / ha_noi_ngoai_thanh
+    batch.delete(_db.collection('delivery_zones').doc('ha_noi_toan'));
+    // Cập nhật phí giao liên tỉnh mặc định 35.000đ
+    batch.set(
+      _db.collection('settings').doc('store'),
+      {
+        'delivery_fee_flat': 35000,
+        'updated_at': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 
   Future<void> deleteDeliveryZone({

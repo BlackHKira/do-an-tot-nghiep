@@ -109,7 +109,12 @@ class CustomerKVRow extends StatelessWidget {
           Flexible(child: Text(label, style: labelStyle)),
           const SizedBox(width: 12),
           if (valueWidget != null)
-            valueWidget!
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: valueWidget!,
+              ),
+            )
           else
             Flexible(
               child: Text(

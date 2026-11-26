@@ -32,33 +32,25 @@ class OrderSuccessScreen extends ConsumerWidget {
     final params = GoRouterState.of(context).uri.queryParameters;
     final orderId = params['orderId'] ?? '';
     final isVietQr = params['method'] == 'vietqr';
+    final paidAmountParam = num.tryParse(params['paidAmount'] ?? '') ?? 0;
+    final overpaidParam = num.tryParse(params['overpaid'] ?? '') ?? 0;
+    final isManualPendingParam = params['verify'] == 'pending';
     final order =
         orderId.isNotEmpty ? ref.watch(orderStreamProvider(orderId)).value : null;
+    final isVietQrVerifiedPaid = !isVietQr ||
+        (order != null
+            ? order.paymentStatus == PaymentStatus.paid
+            : !isManualPendingParam);
+    final isVietQrPendingVerify = isVietQr && !isVietQrVerifiedPaid;
     final shortCode = order?.shortCode ??
         (orderId.length >= 8
             ? 'DHH${orderId.substring(0, 8).toUpperCase()}'
             : orderId);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isWide = screenWidth >= 900;
     final isMobile = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: isWide
-          ? null
-          : AppBar(
-              title: Text(
-                isVietQr ? 'Xác nhận thanh toán' : 'Đặt hàng thành công',
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              automaticallyImplyLeading: false,
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.onSurface,
-              elevation: 0,
-            ),
       body: ListView(
         children: [
           Center(
@@ -91,24 +83,35 @@ class OrderSuccessScreen extends ConsumerWidget {
                               width: 82,
                               height: 82,
                               decoration: BoxDecoration(
-                                color: AppColors.emeraldBg,
+                                color: isVietQrPendingVerify
+                                    ? AppColors.amberBg
+                                    : AppColors.emeraldBg,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppColors.emerald.withValues(alpha: 0.3),
+                                  color: (isVietQrPendingVerify
+                                          ? AppColors.amberWarn
+                                          : AppColors.emerald)
+                                      .withValues(alpha: 0.35),
                                   width: 2,
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.check_rounded,
+                              child: Icon(
+                                isVietQrPendingVerify
+                                    ? Icons.hourglass_top_rounded
+                                    : Icons.check_rounded,
                                 size: 46,
-                                color: AppColors.emerald,
+                                color: isVietQrPendingVerify
+                                    ? AppColors.amberWarn
+                                    : AppColors.emerald,
                               ),
                             ),
                             const SizedBox(height: 20),
                             Text(
-                              isVietQr
-                                  ? 'Đã ghi nhận thanh toán VietQR!'
-                                  : 'Đặt hàng thành công!',
+                              isVietQrPendingVerify
+                                  ? 'Đang chờ đối soát thanh toán VietQR'
+                                  : (isVietQr
+                                      ? 'Đã thanh toán VietQR thành công!'
+                                      : 'Đặt hàng thành công!'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 22,
@@ -118,9 +121,11 @@ class OrderSuccessScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              isVietQr
-                                  ? 'Cảm ơn bạn! Thông báo chuyển khoản của bạn đã được ghi nhận. Hệ thống đang tiến hành đối soát và chuẩn bị hàng.'
-                                  : 'Cảm ơn bạn đã tin tưởng mua sắm thiết bị và linh kiện chính hãng tại DHHShop.',
+                              isVietQrPendingVerify
+                                  ? 'Hệ thống SePay chưa tự động xác nhận giao dịch của bạn. Đơn hàng vẫn đang chờ đối soát và sẽ tự động huỷ sau 15 phút kể từ lúc đặt nếu chưa nhận đủ tiền.'
+                                  : (isVietQr
+                                      ? 'Cảm ơn bạn! Thanh toán VietQR đã được xác nhận thành công. Cửa hàng đang tiến hành đóng gói và chuẩn bị giao hàng.'
+                                      : 'Cảm ơn bạn đã tin tưởng mua sắm thiết bị và linh kiện chính hãng tại DHHShop.'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 14,
@@ -128,6 +133,39 @@ class OrderSuccessScreen extends ConsumerWidget {
                                 height: 1.45,
                               ),
                             ),
+                            if (overpaidParam > 0) ...[
+                              const SizedBox(height: 16),
+                              CustomerBanner(
+                                bgColor: AppColors.amberBg,
+                                borderColor:
+                                    AppColors.amberWarn.withValues(alpha: 0.5),
+                                padding: const EdgeInsets.all(14),
+                                icon: Icons.account_balance_wallet_outlined,
+                                iconColor: AppColors.amberWarn,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Ghi nhận chuyển khoản dư +${formatPrice(overpaidParam)}',
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.warnDark,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Hệ thống SePay đã nhận ${formatPrice(paidAmountParam)} (dư ${formatPrice(overpaidParam)} so với tổng đơn). Bộ phận Kế toán DHHShop sẽ liên hệ qua SĐT nhận hàng để hoàn trả khoản tiền thừa này về tài khoản ngân hàng của bạn.',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.warnDark,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 24),
                             _SummaryBox(
                               shortCode: shortCode,
@@ -135,6 +173,30 @@ class OrderSuccessScreen extends ConsumerWidget {
                               isVietQr: isVietQr,
                               onCopy: () => _copyCode(context, shortCode),
                             ),
+                            if (isVietQrPendingVerify && orderId.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 46,
+                                child: ElevatedButton.icon(
+                                  onPressed: () =>
+                                      context.go('/qr?orderId=$orderId'),
+                                  icon: const Icon(Icons.qr_code_2_rounded),
+                                  label: const Text(
+                                    'Quay lại mã QR để thanh toán / kiểm tra lại',
+                                    style: TextStyle(fontWeight: FontWeight.w800),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.flame,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 18),
                             CustomerBanner(
                               bgColor: AppColors.surfaceLow,
@@ -279,12 +341,14 @@ class _SummaryBox extends StatelessWidget {
             valueWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SelectableText(
-                  shortCode,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navyPrimary,
+                Flexible(
+                  child: SelectableText(
+                    shortCode,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navyPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
