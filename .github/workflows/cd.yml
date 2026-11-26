@@ -1,26 +1,14 @@
 name: CD
 
-# CD thủ công cho Production (và có thể chạy lại Staging nếu cần):
-#   1. STAGING (`stag_*`, VD: `stag_19_11_v01`):
-#      Tự động chạy ngay trong CI sau khi `rules` + `client` pass (job `deploy-staging`).
-#   2. PRODUCTION (`prod_*`, VD: `prod_19_11_v01`):
-#      Đánh tag `prod_19_11_v01` → CI kiểm thử & build sẵn `web-build`
-#      → Vào Actions → CD → Run workflow, nhập `prod_19_11_v01` (env = prod)
-#      → CD tải đúng `web-build` từ CI của tag đó để đẩy lên Production + build Android APK.
+# CD thủ công (chỉ cần nhập `image_tag`, hệ thống tự nhận diện môi trường từ prefix Tag):
+#   1. Tag `stag_*` (hoặc `*-rc*`, VD: `stag_26_11_v01`): tự động đẩy lên STAGING (Firebase Preview Channel).
+#   2. Tag `prod_*` (hoặc `v*`, VD: `prod_26_11_v01`): tự động đẩy lên PRODUCTION (Live Hosting) + build Android APK.
 on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'Tag đã pass CI (VD: prod_19_11_v01 cho Prod, hoặc stag_19_11_v01 cho Staging)'
+        description: 'Tag cần deploy (stag_* -> lên Staging | prod_* hoặc v* -> lên Production)'
         required: true
-      env:
-        description: 'Môi trường triển khai (prod = Live, stg = Staging Preview)'
-        type: choice
-        required: true
-        default: prod
-        options:
-          - prod
-          - stg
 
 concurrency:
   group: cd-manual
@@ -36,30 +24,27 @@ jobs:
       image_tag: ${{ steps.resolve.outputs.image_tag }}
 
     steps:
-      - name: Kiểm tra quy ước Tag theo môi trường
+      - name: Tự nhận diện môi trường từ Tag
         id: resolve
         run: |
-          DEPLOY_ENV="${{ github.event.inputs.env }}"
           TAG="${{ github.event.inputs.image_tag }}"
 
-          if [ "$DEPLOY_ENV" = "prod" ]; then
-            case "$TAG" in
-              prod_*|v*) ;;
-              *)
-                echo "ERROR: Môi trường PRODUCTION chỉ nhận tag bắt đầu bằng 'prod_' (VD: prod_19_11_v01) hoặc 'v*'."
-                exit 1
-                ;;
-            esac
-          elif [ "$DEPLOY_ENV" = "stg" ]; then
-            case "$TAG" in
-              stag_*|*-rc*) ;;
-              *)
-                echo "ERROR: Môi trường STAGING chỉ nhận tag bắt đầu bằng 'stag_' (VD: stag_19_11_v01)."
-                exit 1
-                ;;
-            esac
-          fi
+          case "$TAG" in
+            stag_*|*-rc*)
+              DEPLOY_ENV="stg"
+              ;;
+            prod_*|v*)
+              DEPLOY_ENV="prod"
+              ;;
+            *)
+              echo "ERROR: Tag '$TAG' không đúng quy ước."
+              echo "  - Staging:    dùng prefix 'stag_' hoặc hậu tố '-rc*' (VD: stag_26_11_v01)"
+              echo "  - Production: dùng prefix 'prod_' hoặc 'v' (VD: prod_26_11_v01)"
+              exit 1
+              ;;
+          esac
 
+          echo "==> Tag '$TAG' -> Tự động triển khai vào môi trường: $DEPLOY_ENV"
           echo "deploy_env=$DEPLOY_ENV" >> "$GITHUB_OUTPUT"
           echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
 
