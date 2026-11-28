@@ -23,10 +23,24 @@ jobs:
         run: flutter pub get
 
       - name: flutter analyze (SAST Dart)
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings | tee analyze-output.txt
 
       - name: flutter test --coverage (sinh lcov.info)
-        run: flutter test --coverage
+        run: flutter test --concurrency=4 --coverage
+
+      - name: Sinh báo cáo HTML & Markdown trực quan (thay vì đọc lcov.info thô)
+        run: |
+          python3 scripts/generate_sonar_report.py \
+            coverage/lcov.info \
+            coverage/sonar-report.html \
+            coverage/sonar-report.md \
+            analyze-output.txt
+          cat coverage/sonar-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sinh trang HTML chi tiết từng dòng code (genhtml)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lcov
+          genhtml coverage/lcov.info -o coverage/lcov-html --quiet
 
       - name: Gửi kết quả lên SonarCloud / SonarQube (nếu có SONAR_TOKEN)
         if: env.SONAR_TOKEN != ''
@@ -35,10 +49,14 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
-      - name: Upload báo cáo Coverage (lcov.info)
+      - name: Upload báo cáo Sonar & Coverage trực quan
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sonar-coverage-report
-          path: coverage/lcov.info
+          path: |
+            coverage/sonar-report.html
+            coverage/sonar-report.md
+            coverage/lcov-html
+            coverage/lcov.info
           retention-days: 30
