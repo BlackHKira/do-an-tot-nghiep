@@ -2,6 +2,8 @@
 // Dịch vụ tích hợp SePAY đối soát giao dịch chuyển khoản VietQR tự động.
 
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/order.dart';
@@ -100,10 +102,7 @@ class SepayService {
   /// proxy local trên Web) để giữ `SEPAY_API_KEY` ở phía máy chủ hay chưa.
   static bool get hasProxyConfigured {
     if (_envProxyUrl.trim().isNotEmpty) return true;
-    if (kIsWeb) {
-      final host = Uri.base.host;
-      if (host == 'localhost' || host == '127.0.0.1') return true;
-    }
+    if (kIsWeb) return true;
     return false;
   }
 
@@ -148,21 +147,19 @@ class SepayService {
     }
 
     final customProxy = _envProxyUrl.trim();
-    final isLocalWeb = kIsWeb &&
-        (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1');
     final proxyQuery =
         'limit=50&orderCode=${Uri.encodeQueryComponent(order.shortCode)}&expected=$expectedTotal';
 
     final endpoints = <String>[
       if (customProxy.isNotEmpty)
         '$customProxy${customProxy.contains('?') ? '&' : '?'}$proxyQuery',
-      if (isLocalWeb) ...[
+      if (kIsWeb) ...[
         'http://localhost:8787/transactions?$proxyQuery',
         'http://127.0.0.1:8787/transactions?$proxyQuery',
       ],
       if (token.isNotEmpty) ...[
-        'https://userapi.sepay.vn/v2/transactions?limit=50',
         'https://my.sepay.vn/userapi/transactions/list?limit=50',
+        'https://userapi.sepay.vn/v2/transactions?limit=50',
       ],
     ];
 
@@ -176,7 +173,7 @@ class SepayService {
         final response = await http.get(
           Uri.parse(url),
           headers: headers,
-        ).timeout(const Duration(seconds: 10));
+        ).timeout(const Duration(seconds: 6));
 
         if (response.statusCode == 200) {
           final data =
@@ -200,7 +197,38 @@ class SepayService {
           );
         }
       } catch (_) {
-        // Thử endpoint tiếp theo nếu mạng hoặc DNS lỗi
+        // Thử endpoint tiếp theo nếu mạng hoặc CORS bị chặn
+      }
+    }
+
+    // Fallback không dính CORS cho Staging / Production / iPhone Safari:
+    // đọc danh sách giao dịch đã đồng bộ tại `settings/sepay_feed`.
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        final feedDoc = await FirebaseFirestore.instance
+            .collection('settings')
+            .doc('sepay_feed')
+            .get()
+            .timeout(const Duration(seconds: 6));
+        if (feedDoc.exists) {
+          final feedData = feedDoc.data() ?? const <String, dynamic>{};
+          final listRaw = feedData['transactions'] as List<dynamic>?;
+          if (listRaw != null) {
+            final transactions = listRaw
+                .whereType<Map<String, dynamic>>()
+                .map(SepayTransaction.fromJson)
+                .toList();
+            return evaluateTransactions(
+              transactions: transactions,
+              order: order,
+              targetAccountNumber: targetAccountNumber,
+              traceId: traceId,
+              checkedAt: now,
+            );
+          }
+        }
+      } catch (_) {
+        // Bỏ qua nếu không đọc được Firestore feed
       }
     }
 

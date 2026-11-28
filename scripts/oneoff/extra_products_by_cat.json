@@ -1,0 +1,522 @@
+{
+  "laptop": [
+    {
+      "id": "acer-aspire-lite-14",
+      "name": "Acer Aspire Lite 14",
+      "price": 9990000
+    },
+    {
+      "id": "acer-predator-helios-16",
+      "name": "Acer Predator Helios 16",
+      "price": 52990000
+    },
+    {
+      "id": "acer-swift-go-14-ai",
+      "name": "Acer Swift Go 14 AI",
+      "price": 21990000
+    }
+  ],
+  "pc-nguyen-bo": [
+    {
+      "id": "all-in-one-apple-imac-24-inch-m3",
+      "name": "All-in-One Apple iMac 24 inch M3 (8GB / 256GB)",
+      "price": 34990000
+    },
+    {
+      "id": "all-in-one-asus-zen-aio-24",
+      "name": "All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U / 16GB / 512GB)",
+      "price": 18990000
+    },
+    {
+      "id": "all-in-one-hp-pavilion-27-inch",
+      "name": "All-in-One HP Pavilion 27 inch (i7-13700T / 16GB / 1TB)",
+      "price": 27990000
+    },
+    {
+      "id": "apple-mac-mini-m2",
+      "name": "Apple Mac Mini M2 (8GB / 256GB)",
+      "price": 14990000
+    },
+    {
+      "id": "apple-mac-studio-m2-max",
+      "name": "Apple Mac Studio M2 Max (32GB / 512GB)",
+      "price": 54990000
+    },
+    {
+      "id": "mini-pc-asus-nuc-14-pro",
+      "name": "Mini PC ASUS NUC 14 Pro (Ultra 7 155H / 16GB / 512GB)",
+      "price": 18990000
+    },
+    {
+      "id": "mini-pc-minisforum-um780-xtx",
+      "name": "Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS / 32GB / 1TB)",
+      "price": 16490000
+    },
+    {
+      "id": "pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb",
+      "name": "PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti / 16GB / 512GB",
+      "price": 24990000
+    },
+    {
+      "id": "pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb",
+      "name": "PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super / 32GB / 1TB",
+      "price": 39990000
+    },
+    {
+      "id": "pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb",
+      "name": "PC Gaming Intel Core i7-13700KF / RTX 4060 Ti / 16GB / 512GB",
+      "price": 32990000
+    },
+    {
+      "id": "pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb",
+      "name": "PC Đồ họa AMD Ryzen 7 7700X / RTX 4080 / 32GB / 1TB",
+      "price": 54990000
+    },
+    {
+      "id": "pc-mini-amd-ryzen-5-5500u-16gb-512gb",
+      "name": "PC Mini AMD Ryzen 5 5500U / 16GB / 512GB",
+      "price": 9900000
+    },
+    {
+      "id": "pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb",
+      "name": "PC Văn phòng Intel Core i5-12400 / 16GB / 512GB",
+      "price": 12990000
+    }
+  ],
+  "smartwatch": [
+    {
+      "id": "amazfit-active-42mm",
+      "name": "Amazfit Active 42mm",
+      "price": 2490000
+    },
+    {
+      "id": "amazfit-bip-5-m-n-h-nh-to",
+      "name": "Amazfit Bip 5 Màn Hình To",
+      "price": 1490000
+    },
+    {
+      "id": "amazfit-gtr-4",
+      "name": "Amazfit GTR 4",
+      "price": 4290000
+    },
+    {
+      "id": "amazfit-t-rex-ultra",
+      "name": "Amazfit T-Rex Ultra",
+      "price": 9990000
+    },
+    {
+      "id": "apple-watch-se-2023-40mm-gps",
+      "name": "Apple Watch SE 2023 40mm GPS",
+      "price": 5890000
+    },
+    {
+      "id": "apple-watch-se-2023-44mm-gps",
+      "name": "Apple Watch SE 2023 44mm GPS",
+      "price": 6690000
+    },
+    {
+      "id": "apple-watch-series-9-41mm-gps-vi-n-nh-m",
+      "name": "Apple Watch Series 9 41mm GPS Viền Nhôm",
+      "price": 9490000
+    },
+    {
+      "id": "apple-watch-series-9-45mm-gps-vi-n-nh-m",
+      "name": "Apple Watch Series 9 45mm GPS Viền Nhôm",
+      "price": 10490000
+    },
+    {
+      "id": "apple-watch-ultra-2-gps-cellular-49mm-titan",
+      "name": "Apple Watch Ultra 2 GPS + Cellular 49mm Titan",
+      "price": 21490000
+    },
+    {
+      "id": "coros-apex-2-pro-kilian-jornet-edition",
+      "name": "Coros Apex 2 Pro Kilian Jornet Edition",
+      "price": 13990000
+    },
+    {
+      "id": "coros-pace-3-d-y-v-i",
+      "name": "Coros Pace 3 Dây Vải",
+      "price": 5990000
+    },
+    {
+      "id": "garmin-epix-pro-gen-2-47mm-sapphire",
+      "name": "Garmin Epix Pro Gen 2 47mm Sapphire",
+      "price": 23990000
+    },
+    {
+      "id": "garmin-fenix-7-pro-sapphire-solar",
+      "name": "Garmin Fenix 7 Pro Sapphire Solar",
+      "price": 22490000
+    },
+    {
+      "id": "ng-h-nh-v-tr-em-mykid-4g-viettel",
+      "name": "Đồng Hồ Định Vị Trẻ Em MyKID 4G Viettel",
+      "price": 1690000
+    }
+  ],
+  "dien-thoai": [
+    {
+      "id": "asus-rog-phone-7",
+      "name": "ASUS ROG Phone 7",
+      "price": 18990000
+    },
+    {
+      "id": "asus-rog-phone-8-pro",
+      "name": "ASUS ROG Phone 8 Pro",
+      "price": 27990000
+    },
+    {
+      "id": "google-pixel-8-128gb",
+      "name": "Google Pixel 8 128GB",
+      "price": 15990000
+    }
+  ],
+  "gaming-gear": [
+    {
+      "id": "b-n-di-chu-t-akko-world-tour-tokyo-deskmat",
+      "name": "Bàn di chuột Akko World Tour Tokyo Deskmat",
+      "price": 390000
+    },
+    {
+      "id": "b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl",
+      "name": "Bàn di chuột Artisan Ninja FX Zero XSOFT XL",
+      "price": 1490000
+    },
+    {
+      "id": "b-n-di-chu-t-benq-zowie-g-sr-ii",
+      "name": "Bàn di chuột BenQ ZOWIE G-SR II",
+      "price": 890000
+    },
+    {
+      "id": "b-n-di-chu-t-razer-gigantus-v2-xxl",
+      "name": "Bàn di chuột Razer Gigantus V2 XXL",
+      "price": 790000
+    },
+    {
+      "id": "b-n-di-chu-t-steelseries-qck-heavy-xxl",
+      "name": "Bàn di chuột SteelSeries QcK Heavy XXL",
+      "price": 890000
+    },
+    {
+      "id": "b-n-ph-m-c-akko-5075b-plus-dragon-ball-super",
+      "name": "Bàn phím cơ Akko 5075B Plus Dragon Ball Super",
+      "price": 2290000
+    },
+    {
+      "id": "b-n-ph-m-c-aula-f75",
+      "name": "Bàn phím cơ Aula F75",
+      "price": 1190000
+    },
+    {
+      "id": "b-n-ph-m-c-corsair-k70-max-rgb-magnetic",
+      "name": "Bàn phím cơ Corsair K70 MAX RGB Magnetic",
+      "price": 4990000
+    },
+    {
+      "id": "b-n-ph-m-c-fl-esports-og87-retro",
+      "name": "Bàn phím cơ FL-Esports OG87 Retro",
+      "price": 2190000
+    },
+    {
+      "id": "b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless",
+      "name": "Bàn phím cơ Keychron Q1 Pro QMK/VIA Wireless",
+      "price": 4590000
+    }
+  ],
+  "phu-kien": [
+    {
+      "id": "b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini",
+      "name": "Bàn Phím Không Dây Logitech MX Keys Mini",
+      "price": 2090000
+    },
+    {
+      "id": "b-t-c-m-ng-apple-pencil-pro",
+      "name": "Bút Cảm Ứng Apple Pencil Pro",
+      "price": 3290000
+    },
+    {
+      "id": "b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng",
+      "name": "Bộ Vệ Sinh Bàn Phím Tai Nghe 7 in 1 Đa Năng",
+      "price": 69000
+    },
+    {
+      "id": "balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch",
+      "name": "Balo Laptop Chống Sốc Tomtoc Navigator T66 16 inch",
+      "price": 1790000
+    },
+    {
+      "id": "c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning",
+      "name": "Cáp Sạc Anker PowerLine III Flow Type-C to Lightning",
+      "price": 320000
+    },
+    {
+      "id": "c-p-s-c-apple-thunderbolt-4-pro-1-8m",
+      "name": "Cáp Sạc Apple Thunderbolt 4 Pro 1.8m",
+      "price": 3490000
+    },
+    {
+      "id": "c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m",
+      "name": "Cáp Sạc Nhanh C to C Ugreen 100W Bọc Dù 2m",
+      "price": 140000
+    },
+    {
+      "id": "c-s-c-nhanh-anker-735-65w-ganprime-nano-ii",
+      "name": "Củ Sạc Nhanh Anker 735 65W GaNPrime Nano II",
+      "price": 1090000
+    },
+    {
+      "id": "c-s-c-nhanh-anker-prime-100w-gan-3-c-ng",
+      "name": "Củ Sạc Nhanh Anker Prime 100W GaN 3 Cổng",
+      "price": 1690000
+    },
+    {
+      "id": "chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s",
+      "name": "Chuột Không Dây Công Thái Học Logitech MX Master 3S",
+      "price": 2290000
+    }
+  ],
+  "may-tinh-bang": [
+    {
+      "id": "blackview-tab-18-256gb",
+      "name": "Blackview Tab 18 256GB",
+      "price": 4990000
+    },
+    {
+      "id": "huawei-matepad-11-5s-papermatte",
+      "name": "Huawei MatePad 11.5S PaperMatte",
+      "price": 10990000
+    },
+    {
+      "id": "huawei-matepad-pro-13-2",
+      "name": "Huawei MatePad Pro 13.2",
+      "price": 19990000
+    },
+    {
+      "id": "huawei-matepad-se-11-inch",
+      "name": "Huawei MatePad SE 11 inch",
+      "price": 4490000
+    },
+    {
+      "id": "ipad-air-11-inch-m2-128gb",
+      "name": "iPad Air 11 inch M2 128GB",
+      "price": 16990000
+    },
+    {
+      "id": "ipad-air-13-inch-m2-128gb",
+      "name": "iPad Air 13 inch M2 128GB",
+      "price": 21990000
+    },
+    {
+      "id": "ipad-gen-9-64gb-wifi",
+      "name": "iPad Gen 9 64GB WiFi",
+      "price": 6990000
+    },
+    {
+      "id": "ipad-mini-6-64gb-wifi",
+      "name": "iPad Mini 6 64GB WiFi",
+      "price": 11990000
+    },
+    {
+      "id": "ipad-pro-11-inch-m4-256gb-wifi",
+      "name": "iPad Pro 11 inch M4 256GB WiFi",
+      "price": 28990000
+    },
+    {
+      "id": "ipad-pro-13-inch-m4-256gb-wifi",
+      "name": "iPad Pro 13 inch M4 256GB WiFi",
+      "price": 37990000
+    },
+    {
+      "id": "kindle-scribe-16gb-k-m-b-t",
+      "name": "Kindle Scribe 16GB kèm Bút",
+      "price": 9990000
+    },
+    {
+      "id": "lenovo-legion-y700-gen-2",
+      "name": "Lenovo Legion Y700 Gen 2",
+      "price": 8990000
+    }
+  ],
+  "camera": [
+    {
+      "id": "camera-360-insta360-x4-8k",
+      "name": "Camera 360 Độ Insta360 X4 8K",
+      "price": 12990000
+    },
+    {
+      "id": "camera-an-ninh-ezviz-c6n-1080p",
+      "name": "Camera An Ninh Ezviz C6N 1080p",
+      "price": 450000
+    },
+    {
+      "id": "camera-an-ninh-imou-ranger-2c-3mp-2k",
+      "name": "Camera An Ninh Imou Ranger 2C 3MP 2K",
+      "price": 520000
+    },
+    {
+      "id": "camera-an-ninh-xiaomi-c300-2k",
+      "name": "Camera An Ninh Xiaomi C300 2K",
+      "price": 690000
+    },
+    {
+      "id": "camera-b-t-i-dji-osmo-pocket-3-creator-combo",
+      "name": "Camera Bỏ Túi DJI Osmo Pocket 3 Creator Combo",
+      "price": 15890000
+    },
+    {
+      "id": "camera-h-nh-ng-dji-osmo-action-4",
+      "name": "Camera Hành Động DJI Osmo Action 4",
+      "price": 7890000
+    },
+    {
+      "id": "camera-h-nh-tr-nh-gopro-hero-11-black",
+      "name": "Camera Hành Trình GoPro Hero 11 Black",
+      "price": 7990000
+    },
+    {
+      "id": "camera-h-nh-tr-nh-gopro-hero-12-black",
+      "name": "Camera Hành Trình GoPro Hero 12 Black",
+      "price": 9490000
+    },
+    {
+      "id": "camera-ngo-i-tr-i-ezviz-h8c-2k-360",
+      "name": "Camera Ngoài Trời Ezviz H8c 2K 360",
+      "price": 950000
+    },
+    {
+      "id": "camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k",
+      "name": "Camera Ngoài Trời Imou Cruiser 2 5MP 3K",
+      "price": 1190000
+    },
+    {
+      "id": "ch-n-m-y-nh-tripod-benro-t880ex",
+      "name": "Chân Máy Ảnh Tripod Benro T880EX",
+      "price": 490000
+    },
+    {
+      "id": "u-c-th-nh-kingston-mobilelite-plus-sd",
+      "name": "Đầu Đọc Thẻ Nhớ Kingston MobileLite Plus SD",
+      "price": 290000
+    }
+  ],
+  "am-thanh": [
+    {
+      "id": "d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av",
+      "name": "Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV",
+      "price": 120000
+    },
+    {
+      "id": "dac-amp-b-n-ifi-zen-dac-v2",
+      "name": "DAC/AMP Để Bàn iFi Zen DAC V2",
+      "price": 4490000
+    },
+    {
+      "id": "dac-amp-di-ng-fiio-ka13",
+      "name": "DAC/AMP Di Động FiiO KA13",
+      "price": 1790000
+    },
+    {
+      "id": "loa-bluetooth-anker-soundcore-2",
+      "name": "Loa Bluetooth Anker Soundcore 2",
+      "price": 890000
+    },
+    {
+      "id": "loa-bluetooth-anker-soundcore-motion-plus",
+      "name": "Loa Bluetooth Anker Soundcore Motion Plus",
+      "price": 1990000
+    },
+    {
+      "id": "loa-bluetooth-harman-kardon-aura-studio-4",
+      "name": "Loa Bluetooth Harman Kardon Aura Studio 4",
+      "price": 6490000
+    },
+    {
+      "id": "loa-bluetooth-harman-kardon-onyx-studio-8",
+      "name": "Loa Bluetooth Harman Kardon Onyx Studio 8",
+      "price": 4990000
+    },
+    {
+      "id": "loa-bluetooth-jbl-boombox-3",
+      "name": "Loa Bluetooth JBL Boombox 3",
+      "price": 9990000
+    },
+    {
+      "id": "loa-bluetooth-jbl-charge-5",
+      "name": "Loa Bluetooth JBL Charge 5",
+      "price": 3490000
+    },
+    {
+      "id": "loa-bluetooth-marshall-acton-iii",
+      "name": "Loa Bluetooth Marshall Acton III",
+      "price": 6490000
+    },
+    {
+      "id": "loa-bluetooth-marshall-kilburn-ii",
+      "name": "Loa Bluetooth Marshall Kilburn II",
+      "price": 6990000
+    }
+  ],
+  "man-hinh": [
+    {
+      "id": "m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz",
+      "name": "Màn hình Acer Nitro VG240Y M3 24 inch IPS 180Hz",
+      "price": 2890000
+    },
+    {
+      "id": "m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz",
+      "name": "Màn hình Acer Predator XB273U V3 27 inch 2K 180Hz",
+      "price": 5990000
+    },
+    {
+      "id": "m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz",
+      "name": "Màn hình AOC 24G4 24 inch Fast IPS 180Hz",
+      "price": 2990000
+    },
+    {
+      "id": "m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz",
+      "name": "Màn hình AOC Q27G2S/EU 27 inch 2K IPS 165Hz",
+      "price": 5490000
+    },
+    {
+      "id": "m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz",
+      "name": "Màn hình ASUS ROG Swift OLED PG27AQDM 27 inch 2K 240Hz",
+      "price": 21990000
+    },
+    {
+      "id": "m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz",
+      "name": "Màn hình ASUS TUF Gaming VG259QR 24.5 inch 165Hz",
+      "price": 3690000
+    },
+    {
+      "id": "m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz",
+      "name": "Màn hình BenQ MOBIUZ EX2710Q 27 inch 2K 165Hz",
+      "price": 8490000
+    },
+    {
+      "id": "m-n-h-nh-benq-pd2705u-27-inch-4k-designvue",
+      "name": "Màn hình BenQ PD2705U 27 inch 4K DesignVue",
+      "price": 13990000
+    },
+    {
+      "id": "m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac",
+      "name": "Màn hình BenQ ZOWIE XL2546K 24.5 inch 240Hz DyAc+",
+      "price": 10990000
+    },
+    {
+      "id": "m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz",
+      "name": "Màn hình Cong LG UltraWide 34WP65C 34 inch WQHD 160Hz",
+      "price": 8990000
+    },
+    {
+      "id": "m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips",
+      "name": "Màn hình Dell Pro P2422H 24 inch FHD IPS",
+      "price": 3990000
+    },
+    {
+      "id": "m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz",
+      "name": "Màn hình Dell UltraSharp U2724D 27 inch 2K 120Hz",
+      "price": 10990000
+    }
+  ]
+}

@@ -46,6 +46,36 @@ final careersStreamProvider = StreamProvider<List<CareerItem>>((ref) {
   return ref.watch(adminRepositoryProvider).careersStream();
 });
 
+/// Khoá bí mật tích hợp (`secrets/integrations`), chỉ truy vấn khi đã đăng nhập Admin.
+class IntegrationsSecrets {
+  final String sepayApiKey;
+  final String geminiApiKey;
+
+  const IntegrationsSecrets({
+    this.sepayApiKey = '',
+    this.geminiApiKey = '',
+  });
+
+  factory IntegrationsSecrets.fromFirestore(Map<String, dynamic> data) {
+    return IntegrationsSecrets(
+      sepayApiKey: data['sepay_api_key'] is String
+          ? (data['sepay_api_key'] as String).trim()
+          : '',
+      geminiApiKey: data['gemini_api_key'] is String
+          ? (data['gemini_api_key'] as String).trim()
+          : '',
+    );
+  }
+}
+
+final integrationsSecretsProvider = StreamProvider<IntegrationsSecrets>((ref) {
+  final profile = ref.watch(currentAdminProfileProvider).value;
+  if (profile == null || profile.role != UserRole.admin) {
+    return Stream.value(const IntegrationsSecrets());
+  }
+  return ref.watch(adminRepositoryProvider).integrationsSecretsStream();
+});
+
 class AdminRepository {
   AdminRepository(this._db);
 
@@ -703,7 +733,6 @@ class AdminRepository {
       'bank_bin': bankBin.trim(),
       'bank_account_no': bankAccountNo.trim(),
       'bank_account_name': bankAccountName.trim().toUpperCase(),
-      if (sepayApiKey != null) 'sepay_api_key': sepayApiKey.trim(),
       'updated_at': FieldValue.serverTimestamp(),
       if (aboutIntro != null) 'about_intro': aboutIntro.trim(),
       'commitments': ?commitments,
@@ -735,6 +764,55 @@ class AdminRepository {
       await _db
           .collection('settings')
           .doc('store')
+          .set(payload, SetOptions(merge: true));
+    }
+  }
+
+  /// Stream khoá bí mật tích hợp (`secrets/integrations`) — chỉ Admin được phép đọc.
+  Stream<IntegrationsSecrets> integrationsSecretsStream() {
+    return _db.collection('secrets').doc('integrations').snapshots().map(
+          (doc) => doc.exists && doc.data() != null
+              ? IntegrationsSecrets.fromFirestore(doc.data()!)
+              : const IntegrationsSecrets(),
+        );
+  }
+
+  /// Cập nhật khoá bí mật tích hợp (`secrets/integrations`) + ghi audit_logs.
+  Future<void> updateIntegrationSecrets({
+    String? sepayApiKey,
+    String? geminiApiKey,
+    required String adminUid,
+    required String adminEmail,
+    required String reason,
+  }) async {
+    final payload = <String, dynamic>{
+      if (sepayApiKey != null) 'sepay_api_key': sepayApiKey.trim(),
+      if (geminiApiKey != null) 'gemini_api_key': geminiApiKey.trim(),
+      'updated_at': FieldValue.serverTimestamp(),
+    };
+    try {
+      await _runAuditedBatch(
+        adminUid: adminUid,
+        adminEmail: adminEmail,
+        action: 'secrets.integrations.update',
+        targetType: 'secrets',
+        targetId: 'integrations',
+        reason: reason,
+        defaultReason: 'Admin cập nhật khoá tích hợp (API Keys)',
+        details: [
+          if (sepayApiKey != null) 'sepay_api_key',
+          if (geminiApiKey != null) 'gemini_api_key',
+        ].join(', '),
+        mutate: (batch) => batch.set(
+          _db.collection('secrets').doc('integrations'),
+          payload,
+          SetOptions(merge: true),
+        ),
+      );
+    } catch (_) {
+      await _db
+          .collection('secrets')
+          .doc('integrations')
           .set(payload, SetOptions(merge: true));
     }
   }

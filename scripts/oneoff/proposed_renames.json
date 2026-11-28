@@ -1,0 +1,272 @@
+[
+  {
+    "id": "all-in-one-apple-imac-24-inch-m3",
+    "cat": "pc-nguyen-bo",
+    "oldName": "All-in-One Apple iMac 24 inch M3 (8GB / 256GB)",
+    "newName": "All-in-One Apple iMac 24 inch M3"
+  },
+  {
+    "id": "all-in-one-asus-zen-aio-24",
+    "cat": "pc-nguyen-bo",
+    "oldName": "All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U / 16GB / 512GB)",
+    "newName": "All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U)"
+  },
+  {
+    "id": "all-in-one-hp-pavilion-27-inch",
+    "cat": "pc-nguyen-bo",
+    "oldName": "All-in-One HP Pavilion 27 inch (i7-13700T / 16GB / 1TB)",
+    "newName": "All-in-One HP Pavilion 27 inch (i7-13700T)"
+  },
+  {
+    "id": "apple-mac-mini-m2",
+    "cat": "pc-nguyen-bo",
+    "oldName": "Apple Mac Mini M2 (8GB / 256GB)",
+    "newName": "Apple Mac Mini M2"
+  },
+  {
+    "id": "apple-mac-studio-m2-max",
+    "cat": "pc-nguyen-bo",
+    "oldName": "Apple Mac Studio M2 Max (32GB / 512GB)",
+    "newName": "Apple Mac Studio M2 Max"
+  },
+  {
+    "id": "blackview-tab-18-256gb",
+    "cat": "may-tinh-bang",
+    "oldName": "Blackview Tab 18 256GB",
+    "newName": "Blackview Tab 18"
+  },
+  {
+    "id": "galaxy-s24-ultra",
+    "cat": "dien-thoai",
+    "oldName": "Samsung Galaxy S24 Ultra 512GB",
+    "newName": "Samsung Galaxy S24 Ultra"
+  },
+  {
+    "id": "google-pixel-8-128gb",
+    "cat": "dien-thoai",
+    "oldName": "Google Pixel 8 128GB",
+    "newName": "Google Pixel 8"
+  },
+  {
+    "id": "honor-x9b-5g",
+    "cat": "dien-thoai",
+    "oldName": "HONOR X9b 5G 256GB",
+    "newName": "HONOR X9b 5G"
+  },
+  {
+    "id": "ipad-10-64gb",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad 10.9\" 64GB",
+    "newName": "iPad 10.9\""
+  },
+  {
+    "id": "ipad-air-11-inch-m2-128gb",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Air 11 inch M2 128GB",
+    "newName": "iPad Air 11 inch M2"
+  },
+  {
+    "id": "ipad-air-13-inch-m2-128gb",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Air 13 inch M2 128GB",
+    "newName": "iPad Air 13 inch M2"
+  },
+  {
+    "id": "ipad-air-m2-128gb",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Air 11\" M2 128GB",
+    "newName": "iPad Air 11\" M2"
+  },
+  {
+    "id": "ipad-gen-9-64gb-wifi",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Gen 9 64GB WiFi",
+    "newName": "iPad Gen 9 WiFi"
+  },
+  {
+    "id": "ipad-mini-6-64gb-wifi",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Mini 6 64GB WiFi",
+    "newName": "iPad Mini 6 WiFi"
+  },
+  {
+    "id": "ipad-pro-11-inch-m4-256gb-wifi",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Pro 11 inch M4 256GB WiFi",
+    "newName": "iPad Pro 11 inch M4 WiFi"
+  },
+  {
+    "id": "ipad-pro-13-inch-m4-256gb-wifi",
+    "cat": "may-tinh-bang",
+    "oldName": "iPad Pro 13 inch M4 256GB WiFi",
+    "newName": "iPad Pro 13 inch M4 WiFi"
+  },
+  {
+    "id": "iphone-14-128gb",
+    "cat": "dien-thoai",
+    "oldName": "iPhone 14 128GB",
+    "newName": "iPhone 14"
+  },
+  {
+    "id": "iphone-15-128gb",
+    "cat": "dien-thoai",
+    "oldName": "iPhone 15 128GB",
+    "newName": "iPhone 15"
+  },
+  {
+    "id": "iphone-15-pro-max",
+    "cat": "dien-thoai",
+    "oldName": "iPhone 15 Pro Max 512GB",
+    "newName": "iPhone 15 Pro Max"
+  },
+  {
+    "id": "kindle-scribe-16gb-k-m-b-t",
+    "cat": "may-tinh-bang",
+    "oldName": "Kindle Scribe 16GB kèm Bút",
+    "newName": "Kindle Scribe kèm Bút"
+  },
+  {
+    "id": "lenovo-tab-p12",
+    "cat": "may-tinh-bang",
+    "oldName": "Lenovo Tab P12 256GB",
+    "newName": "Lenovo Tab P12"
+  },
+  {
+    "id": "macbook-air-m2",
+    "cat": "laptop",
+    "oldName": "MacBook Air 13-inch M2 256GB",
+    "newName": "MacBook Air 13-inch M2"
+  },
+  {
+    "id": "macbook-pro-14-m3",
+    "cat": "laptop",
+    "oldName": "MacBook Pro 14\" M3 512GB",
+    "newName": "MacBook Pro 14\" M3"
+  },
+  {
+    "id": "mini-pc-asus-nuc-14-pro",
+    "cat": "pc-nguyen-bo",
+    "oldName": "Mini PC ASUS NUC 14 Pro (Ultra 7 155H / 16GB / 512GB)",
+    "newName": "Mini PC ASUS NUC 14 Pro (Ultra 7 155H)"
+  },
+  {
+    "id": "mini-pc-minisforum-um780-xtx",
+    "cat": "pc-nguyen-bo",
+    "oldName": "Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS / 32GB / 1TB)",
+    "newName": "Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS)"
+  },
+  {
+    "id": "oppo-a79-5g",
+    "cat": "dien-thoai",
+    "oldName": "OPPO A79 5G 128GB",
+    "newName": "OPPO A79 5G"
+  },
+  {
+    "id": "oppo-reno12-f5g",
+    "cat": "dien-thoai",
+    "oldName": "OPPO Reno 12 F 5G 256GB",
+    "newName": "OPPO Reno 12 F 5G"
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti / 16GB / 512GB",
+    "newName": "PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti"
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super / 32GB / 1TB",
+    "newName": "PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super"
+  },
+  {
+    "id": "pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Gaming Intel Core i7-13700KF / RTX 4060 Ti / 16GB / 512GB",
+    "newName": "PC Gaming Intel Core i7-13700KF / RTX 4060 Ti"
+  },
+  {
+    "id": "pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Đồ họa AMD Ryzen 7 7700X / RTX 4080 / 32GB / 1TB",
+    "newName": "PC Đồ họa AMD Ryzen 7 7700X / RTX 4080"
+  },
+  {
+    "id": "pc-mini-amd-ryzen-5-5500u-16gb-512gb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Mini AMD Ryzen 5 5500U / 16GB / 512GB",
+    "newName": "PC Mini AMD Ryzen 5 5500U"
+  },
+  {
+    "id": "pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb",
+    "cat": "pc-nguyen-bo",
+    "oldName": "PC Văn phòng Intel Core i5-12400 / 16GB / 512GB",
+    "newName": "PC Văn phòng Intel Core i5-12400"
+  },
+  {
+    "id": "realme-12-pro-plus",
+    "cat": "dien-thoai",
+    "oldName": "realme 12 Pro+ 5G 256GB",
+    "newName": "realme 12 Pro+ 5G"
+  },
+  {
+    "id": "realme-c65-128gb",
+    "cat": "dien-thoai",
+    "oldName": "realme C65 128GB",
+    "newName": "realme C65"
+  },
+  {
+    "id": "samsung-galaxy-a55-5g",
+    "cat": "dien-thoai",
+    "oldName": "Samsung Galaxy A55 5G 128GB",
+    "newName": "Samsung Galaxy A55 5G"
+  },
+  {
+    "id": "samsung-galaxy-s24-fe",
+    "cat": "dien-thoai",
+    "oldName": "Samsung Galaxy S24 FE 128GB",
+    "newName": "Samsung Galaxy S24 FE"
+  },
+  {
+    "id": "samsung-galaxy-tab-a9-plus",
+    "cat": "may-tinh-bang",
+    "oldName": "Samsung Galaxy Tab A9+ 128GB",
+    "newName": "Samsung Galaxy Tab A9+"
+  },
+  {
+    "id": "samsung-galaxy-tab-s9-fe",
+    "cat": "may-tinh-bang",
+    "oldName": "Samsung Galaxy Tab S9 FE 128GB",
+    "newName": "Samsung Galaxy Tab S9 FE"
+  },
+  {
+    "id": "vivo-v40-lite-5g",
+    "cat": "dien-thoai",
+    "oldName": "vivo V40 Lite 5G 256GB",
+    "newName": "vivo V40 Lite 5G"
+  },
+  {
+    "id": "vivo-y36i-128gb",
+    "cat": "dien-thoai",
+    "oldName": "vivo Y36i 128GB",
+    "newName": "vivo Y36i"
+  },
+  {
+    "id": "xiaomi-14t-256gb",
+    "cat": "dien-thoai",
+    "oldName": "Xiaomi 14T 256GB",
+    "newName": "Xiaomi 14T"
+  },
+  {
+    "id": "xiaomi-pad-6",
+    "cat": "may-tinh-bang",
+    "oldName": "Xiaomi Pad 6 128GB",
+    "newName": "Xiaomi Pad 6"
+  },
+  {
+    "id": "xiaomi-redmi-note-13-pro",
+    "cat": "dien-thoai",
+    "oldName": "Xiaomi Redmi Note 13 Pro 256GB",
+    "newName": "Xiaomi Redmi Note 13 Pro"
+  }
+]

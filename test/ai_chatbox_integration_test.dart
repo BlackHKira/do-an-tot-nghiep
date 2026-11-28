@@ -163,7 +163,7 @@ void main() {
         chatbotSettings: const ChatbotSettings(
           enabled: true,
           apiKey: 'test-gemini-key',
-          model: 'gemini-3.5-flash-lite',
+          model: 'gemini-2.5-flash',
           temperature: 0.4,
           ragTopK: 5,
           welcomeMessage: kChatWelcome,
@@ -245,7 +245,7 @@ void main() {
         chatbotSettings: const ChatbotSettings(
           enabled: true,
           apiKey: 'test-gemini-key',
-          model: 'gemini-3.8-flash',
+          model: 'gemini-2.5-flash',
           temperature: 0.4,
           ragTopK: 5,
           welcomeMessage: kChatWelcome,
@@ -266,8 +266,8 @@ void main() {
 
       final chatState = container.read(chatControllerProvider);
       expect(calledModels.length, 2);
-      expect(calledModels[0], 'gemini-3.5-flash-lite');
-      expect(calledModels[1], 'gemini-3.8-flash');
+      expect(calledModels[0], 'gemini-2.5-flash');
+      expect(calledModels[1], 'gemini-2.0-flash');
       expect(chatState.messages.last.text, contains('model dự phòng'));
     });
 
@@ -286,7 +286,7 @@ void main() {
         chatbotSettings: const ChatbotSettings(
           enabled: true,
           apiKey: 'test-gemini-key',
-          model: 'gemini-3.8-flash',
+          model: 'gemini-2.5-flash',
           temperature: 0.4,
           ragTopK: 5,
           welcomeMessage: kChatWelcome,
@@ -323,7 +323,7 @@ void main() {
         chatbotSettings: const ChatbotSettings(
           enabled: false,
           apiKey: 'test-gemini-key',
-          model: 'gemini-3.5-flash-lite',
+          model: 'gemini-2.5-flash',
           temperature: 0.4,
           ragTopK: 5,
           welcomeMessage: kChatWelcome,

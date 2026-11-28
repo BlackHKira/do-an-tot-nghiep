@@ -7,17 +7,112 @@
 
 import http from 'node:http';
 import https from 'node:https';
+import fs from 'node:fs';
 import { URL } from 'node:url';
 
 const PORT = Number(process.env.PORT || 8787);
-const SEPAY_BASE = 'https://userapi.sepay.vn/v2/transactions';
+const SEPAY_BASE = 'https://my.sepay.vn/userapi/transactions/list';
 const MOCK_MODES = new Set(['unpaid', 'underpaid', 'exact', 'overpaid']);
+const SA_CANDIDATES = [
+  process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
+  'C:/code/đồ án/hddshop-bea07-firebase-adminsdk-fbsvc-8e1d7bedfb.json',
+].filter(Boolean);
 
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Max-Age', '86400');
+}
+
+function fetchJsonHttps(targetUrl, authHeader) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      targetUrl,
+      {
+        method: 'GET',
+        family: 4,
+        headers: {
+          Authorization: authHeader,
+          'Content-Type': 'application/json',
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          try {
+            const raw = Buffer.concat(chunks).toString('utf8');
+            resolve({ status: res.statusCode || 502, data: JSON.parse(raw) });
+          } catch (e) {
+            reject(e);
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function startFirestoreFeedSync() {
+  const saPath = SA_CANDIDATES.find((p) => fs.existsSync(p));
+  if (!saPath) return;
+  try {
+    const admin = (await import('firebase-admin')).default;
+    const sa = JSON.parse(fs.readFileSync(saPath, 'utf8'));
+    if (!admin.apps.length) {
+      admin.initializeApp({ credential: admin.credential.cert(sa) });
+    }
+    const db = admin.firestore();
+    let lastHash = '';
+    const syncOnce = async () => {
+      try {
+        const storeDoc = await db.doc('settings/store').get();
+        const key = (
+          process.env.SEPAY_API_KEY ||
+          (storeDoc.data() || {}).sepay_api_key ||
+          ''
+        ).trim();
+        if (!key) return;
+        const { status, data } = await fetchJsonHttps(
+          `${SEPAY_BASE}?limit=30`,
+          `Bearer ${key}`,
+        );
+        if (status !== 200) return;
+        const txList = (data.transactions || data.data || [])
+          .filter((t) => Number(t.amount_in || 0) > 0)
+          .slice(0, 30)
+          .map((t) => ({
+            id: t.id,
+            bank_brand_name: t.bank_brand_name || '',
+            account_number: t.account_number || '',
+            transaction_date: t.transaction_date || '',
+            amount_in: t.amount_in || 0,
+            transaction_content: t.transaction_content || '',
+            reference_number: t.reference_number || '',
+          }));
+        const hash = JSON.stringify(txList.map((t) => `${t.id}:${t.amount_in}`));
+        if (hash !== lastHash) {
+          lastHash = hash;
+          await db.doc('settings/sepay_feed').set({
+            transactions: txList,
+            updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          console.log(
+            `[${new Date().toISOString()}] Synced ${txList.length} incoming SePay tx(s) -> settings/sepay_feed`,
+          );
+        }
+      } catch (err) {
+        console.error(`[${new Date().toISOString()}] Sync error:`, err.message);
+      }
+    };
+    await syncOnce();
+    setInterval(syncOnce, 5000);
+  } catch (err) {
+    console.warn('Firestore feed sync disabled:', err.message);
+  }
 }
 
 function buildMockResponse(mode, orderCode, expected) {
@@ -140,4 +235,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`SePAY CORS Proxy dang chay tai http://localhost:${PORT}/transactions`);
+  startFirestoreFeedSync();
 });

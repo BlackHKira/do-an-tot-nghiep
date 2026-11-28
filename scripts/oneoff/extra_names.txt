@@ -1,0 +1,100 @@
+acer-aspire-lite-14	laptop	Acer Aspire Lite 14
+acer-predator-helios-16	laptop	Acer Predator Helios 16
+acer-swift-go-14-ai	laptop	Acer Swift Go 14 AI
+all-in-one-apple-imac-24-inch-m3	pc-nguyen-bo	All-in-One Apple iMac 24 inch M3 (8GB / 256GB)
+all-in-one-asus-zen-aio-24	pc-nguyen-bo	All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U / 16GB / 512GB)
+all-in-one-hp-pavilion-27-inch	pc-nguyen-bo	All-in-One HP Pavilion 27 inch (i7-13700T / 16GB / 1TB)
+amazfit-active-42mm	smartwatch	Amazfit Active 42mm
+amazfit-bip-5-m-n-h-nh-to	smartwatch	Amazfit Bip 5 Màn Hình To
+amazfit-gtr-4	smartwatch	Amazfit GTR 4
+amazfit-t-rex-ultra	smartwatch	Amazfit T-Rex Ultra
+apple-mac-mini-m2	pc-nguyen-bo	Apple Mac Mini M2 (8GB / 256GB)
+apple-mac-studio-m2-max	pc-nguyen-bo	Apple Mac Studio M2 Max (32GB / 512GB)
+apple-watch-se-2023-40mm-gps	smartwatch	Apple Watch SE 2023 40mm GPS
+apple-watch-se-2023-44mm-gps	smartwatch	Apple Watch SE 2023 44mm GPS
+apple-watch-series-9-41mm-gps-vi-n-nh-m	smartwatch	Apple Watch Series 9 41mm GPS Viền Nhôm
+apple-watch-series-9-45mm-gps-vi-n-nh-m	smartwatch	Apple Watch Series 9 45mm GPS Viền Nhôm
+apple-watch-ultra-2-gps-cellular-49mm-titan	smartwatch	Apple Watch Ultra 2 GPS + Cellular 49mm Titan
+asus-rog-phone-7	dien-thoai	ASUS ROG Phone 7
+asus-rog-phone-8-pro	dien-thoai	ASUS ROG Phone 8 Pro
+b-n-di-chu-t-akko-world-tour-tokyo-deskmat	gaming-gear	Bàn di chuột Akko World Tour Tokyo Deskmat
+b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl	gaming-gear	Bàn di chuột Artisan Ninja FX Zero XSOFT XL
+b-n-di-chu-t-benq-zowie-g-sr-ii	gaming-gear	Bàn di chuột BenQ ZOWIE G-SR II
+b-n-di-chu-t-razer-gigantus-v2-xxl	gaming-gear	Bàn di chuột Razer Gigantus V2 XXL
+b-n-di-chu-t-steelseries-qck-heavy-xxl	gaming-gear	Bàn di chuột SteelSeries QcK Heavy XXL
+b-n-ph-m-c-akko-5075b-plus-dragon-ball-super	gaming-gear	Bàn phím cơ Akko 5075B Plus Dragon Ball Super
+b-n-ph-m-c-aula-f75	gaming-gear	Bàn phím cơ Aula F75
+b-n-ph-m-c-corsair-k70-max-rgb-magnetic	gaming-gear	Bàn phím cơ Corsair K70 MAX RGB Magnetic
+b-n-ph-m-c-fl-esports-og87-retro	gaming-gear	Bàn phím cơ FL-Esports OG87 Retro
+b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless	gaming-gear	Bàn phím cơ Keychron Q1 Pro QMK/VIA Wireless
+b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini	phu-kien	Bàn Phím Không Dây Logitech MX Keys Mini
+b-t-c-m-ng-apple-pencil-pro	phu-kien	Bút Cảm Ứng Apple Pencil Pro
+b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng	phu-kien	Bộ Vệ Sinh Bàn Phím Tai Nghe 7 in 1 Đa Năng
+balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch	phu-kien	Balo Laptop Chống Sốc Tomtoc Navigator T66 16 inch
+blackview-tab-18-256gb	may-tinh-bang	Blackview Tab 18 256GB
+c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning	phu-kien	Cáp Sạc Anker PowerLine III Flow Type-C to Lightning
+c-p-s-c-apple-thunderbolt-4-pro-1-8m	phu-kien	Cáp Sạc Apple Thunderbolt 4 Pro 1.8m
+c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m	phu-kien	Cáp Sạc Nhanh C to C Ugreen 100W Bọc Dù 2m
+c-s-c-nhanh-anker-735-65w-ganprime-nano-ii	phu-kien	Củ Sạc Nhanh Anker 735 65W GaNPrime Nano II
+c-s-c-nhanh-anker-prime-100w-gan-3-c-ng	phu-kien	Củ Sạc Nhanh Anker Prime 100W GaN 3 Cổng
+camera-360-insta360-x4-8k	camera	Camera 360 Độ Insta360 X4 8K
+camera-an-ninh-ezviz-c6n-1080p	camera	Camera An Ninh Ezviz C6N 1080p
+camera-an-ninh-imou-ranger-2c-3mp-2k	camera	Camera An Ninh Imou Ranger 2C 3MP 2K
+camera-an-ninh-xiaomi-c300-2k	camera	Camera An Ninh Xiaomi C300 2K
+camera-b-t-i-dji-osmo-pocket-3-creator-combo	camera	Camera Bỏ Túi DJI Osmo Pocket 3 Creator Combo
+camera-h-nh-ng-dji-osmo-action-4	camera	Camera Hành Động DJI Osmo Action 4
+camera-h-nh-tr-nh-gopro-hero-11-black	camera	Camera Hành Trình GoPro Hero 11 Black
+camera-h-nh-tr-nh-gopro-hero-12-black	camera	Camera Hành Trình GoPro Hero 12 Black
+camera-ngo-i-tr-i-ezviz-h8c-2k-360	camera	Camera Ngoài Trời Ezviz H8c 2K 360
+camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k	camera	Camera Ngoài Trời Imou Cruiser 2 5MP 3K
+ch-n-m-y-nh-tripod-benro-t880ex	camera	Chân Máy Ảnh Tripod Benro T880EX
+chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s	phu-kien	Chuột Không Dây Công Thái Học Logitech MX Master 3S
+coros-apex-2-pro-kilian-jornet-edition	smartwatch	Coros Apex 2 Pro Kilian Jornet Edition
+coros-pace-3-d-y-v-i	smartwatch	Coros Pace 3 Dây Vải
+d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av	am-thanh	Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV
+dac-amp-b-n-ifi-zen-dac-v2	am-thanh	DAC/AMP Để Bàn iFi Zen DAC V2
+dac-amp-di-ng-fiio-ka13	am-thanh	DAC/AMP Di Động FiiO KA13
+garmin-epix-pro-gen-2-47mm-sapphire	smartwatch	Garmin Epix Pro Gen 2 47mm Sapphire
+garmin-fenix-7-pro-sapphire-solar	smartwatch	Garmin Fenix 7 Pro Sapphire Solar
+google-pixel-8-128gb	dien-thoai	Google Pixel 8 128GB
+huawei-matepad-11-5s-papermatte	may-tinh-bang	Huawei MatePad 11.5S PaperMatte
+huawei-matepad-pro-13-2	may-tinh-bang	Huawei MatePad Pro 13.2
+huawei-matepad-se-11-inch	may-tinh-bang	Huawei MatePad SE 11 inch
+ipad-air-11-inch-m2-128gb	may-tinh-bang	iPad Air 11 inch M2 128GB
+ipad-air-13-inch-m2-128gb	may-tinh-bang	iPad Air 13 inch M2 128GB
+ipad-gen-9-64gb-wifi	may-tinh-bang	iPad Gen 9 64GB WiFi
+ipad-mini-6-64gb-wifi	may-tinh-bang	iPad Mini 6 64GB WiFi
+ipad-pro-11-inch-m4-256gb-wifi	may-tinh-bang	iPad Pro 11 inch M4 256GB WiFi
+ipad-pro-13-inch-m4-256gb-wifi	may-tinh-bang	iPad Pro 13 inch M4 256GB WiFi
+kindle-scribe-16gb-k-m-b-t	may-tinh-bang	Kindle Scribe 16GB kèm Bút
+lenovo-legion-y700-gen-2	may-tinh-bang	Lenovo Legion Y700 Gen 2
+loa-bluetooth-anker-soundcore-2	am-thanh	Loa Bluetooth Anker Soundcore 2
+loa-bluetooth-anker-soundcore-motion-plus	am-thanh	Loa Bluetooth Anker Soundcore Motion Plus
+loa-bluetooth-harman-kardon-aura-studio-4	am-thanh	Loa Bluetooth Harman Kardon Aura Studio 4
+loa-bluetooth-harman-kardon-onyx-studio-8	am-thanh	Loa Bluetooth Harman Kardon Onyx Studio 8
+loa-bluetooth-jbl-boombox-3	am-thanh	Loa Bluetooth JBL Boombox 3
+loa-bluetooth-jbl-charge-5	am-thanh	Loa Bluetooth JBL Charge 5
+loa-bluetooth-marshall-acton-iii	am-thanh	Loa Bluetooth Marshall Acton III
+loa-bluetooth-marshall-kilburn-ii	am-thanh	Loa Bluetooth Marshall Kilburn II
+m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz	man-hinh	Màn hình Acer Nitro VG240Y M3 24 inch IPS 180Hz
+m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz	man-hinh	Màn hình Acer Predator XB273U V3 27 inch 2K 180Hz
+m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz	man-hinh	Màn hình AOC 24G4 24 inch Fast IPS 180Hz
+m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz	man-hinh	Màn hình AOC Q27G2S/EU 27 inch 2K IPS 165Hz
+m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz	man-hinh	Màn hình ASUS ROG Swift OLED PG27AQDM 27 inch 2K 240Hz
+m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz	man-hinh	Màn hình ASUS TUF Gaming VG259QR 24.5 inch 165Hz
+m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz	man-hinh	Màn hình BenQ MOBIUZ EX2710Q 27 inch 2K 165Hz
+m-n-h-nh-benq-pd2705u-27-inch-4k-designvue	man-hinh	Màn hình BenQ PD2705U 27 inch 4K DesignVue
+m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac	man-hinh	Màn hình BenQ ZOWIE XL2546K 24.5 inch 240Hz DyAc+
+m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz	man-hinh	Màn hình Cong LG UltraWide 34WP65C 34 inch WQHD 160Hz
+m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips	man-hinh	Màn hình Dell Pro P2422H 24 inch FHD IPS
+m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz	man-hinh	Màn hình Dell UltraSharp U2724D 27 inch 2K 120Hz
+mini-pc-asus-nuc-14-pro	pc-nguyen-bo	Mini PC ASUS NUC 14 Pro (Ultra 7 155H / 16GB / 512GB)
+mini-pc-minisforum-um780-xtx	pc-nguyen-bo	Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS / 32GB / 1TB)
+ng-h-nh-v-tr-em-mykid-4g-viettel	smartwatch	Đồng Hồ Định Vị Trẻ Em MyKID 4G Viettel
+pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb	pc-nguyen-bo	PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti / 16GB / 512GB
+pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb	pc-nguyen-bo	PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super / 32GB / 1TB
+pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb	pc-nguyen-bo	PC Gaming Intel Core i7-13700KF / RTX 4060 Ti / 16GB / 512GB
+pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb	pc-nguyen-bo	PC Đồ họa AMD Ryzen 7 7700X / RTX 4080 / 32GB / 1TB
+pc-mini-amd-ryzen-5-5500u-16gb-512gb	pc-nguyen-bo	PC Mini AMD Ryzen 5 5500U / 16GB / 512GB
+pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb	pc-nguyen-bo	PC Văn phòng Intel Core i5-12400 / 16GB / 512GB
+u-c-th-nh-kingston-mobilelite-plus-sd	camera	Đầu Đọc Thẻ Nhớ Kingston MobileLite Plus SD
