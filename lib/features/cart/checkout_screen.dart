@@ -31,6 +31,7 @@ import '../orders/order_providers.dart';
 import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
 import 'cart_controller.dart';
+import 'voucher_picker_card.dart';
 import 'cart_screen.dart';
 
 part 'checkout_screen_sections.dart';
@@ -607,6 +608,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       total: total,
       storeSettings: storeSettings,
     );
+    final voucherCard = voucherSettings.enabled
+        ? ShopVoucherPickerCard(
+            selectedSubtotal: subtotal,
+            voucherSettings: voucherSettings,
+            keyPrefix: 'checkout',
+          )
+        : null;
     final summaryCard = _buildSummaryCard(
       items: selectedLines,
       subtotal: subtotal,
@@ -659,7 +667,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         children: [
                           Expanded(flex: 7, child: leftForms),
                           const SizedBox(width: 24),
-                          Expanded(flex: 5, child: summaryCard),
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (voucherCard != null) ...[
+                                  voucherCard,
+                                  const SizedBox(height: 18),
+                                ],
+                                summaryCard,
+                              ],
+                            ),
+                          ),
                         ],
                       )
                     else
@@ -668,6 +688,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         children: [
                           leftForms,
                           const SizedBox(height: 18),
+                          if (voucherCard != null) ...[
+                            voucherCard,
+                            const SizedBox(height: 18),
+                          ],
                           summaryCard,
                         ],
                       ),
