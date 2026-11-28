@@ -174,3 +174,41 @@ jobs:
           echo "==> Tag '${IMAGE_TAG}' -> Auto CD vào môi trường: ${ENV}"
           chmod +x scripts/deploy.sh
           ./scripts/deploy.sh
+
+  # ─── Stage 2B: Build Android APK Release (chỉ chạy trên Production tag) ───
+  build-apk:
+    name: Flutter — Build Android APK (Release)
+    needs: [rules, test]
+    if: startsWith(github.ref, 'refs/tags/prod_') || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: env
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter build apk --release
+        run: |
+          flutter build apk --release \
+            --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
+            --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhhshop-android-apk-${{ github.ref_name }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

@@ -364,6 +364,49 @@ describe('settings/store', () => {
     await C('admin').firestore().doc('settings/store').set({ store_name: 'DHHShop' });
     await expectSucceeds(C('anon').firestore().doc('settings/store').get());
   });
+  it('admin không được ghi sepay_api_key vào settings/store', async () => {
+    await expectFails(C('admin').firestore().doc('settings/store').set({
+      store_name: 'DHHShop',
+      sepay_api_key: 'secret-sepay-key',
+    }));
+  });
+  it('admin không được ghi api_key hoặc gemini_api_key vào settings/chatbot', async () => {
+    await expectFails(C('admin').firestore().doc('settings/chatbot').set({
+      enabled: true,
+      api_key: 'secret-api-key',
+    }));
+    await expectFails(C('admin').firestore().doc('settings/chatbot').set({
+      enabled: true,
+      gemini_api_key: 'secret-gemini-key',
+    }));
+  });
+});
+
+// ─── secrets/integrations ─────────────────────────────────────
+
+describe('secrets/integrations', () => {
+  it('admin đọc và ghi được secrets/integrations', async () => {
+    await expectSucceeds(C('admin').firestore().doc('secrets/integrations').set({
+      sepay_api_key: 'sepay-secret-123',
+      gemini_api_key: 'gemini-secret-456',
+    }));
+    await expectSucceeds(C('admin').firestore().doc('secrets/integrations').get());
+  });
+  it('customer không đọc hoặc ghi được secrets/integrations', async () => {
+    await C('admin').firestore().doc('secrets/integrations').set({ sepay_api_key: 'secret' });
+    await expectFails(C('customer').firestore().doc('secrets/integrations').get());
+    await expectFails(C('customer').firestore().doc('secrets/integrations').set({ sepay_api_key: 'hack' }));
+  });
+  it('seller không đọc hoặc ghi được secrets/integrations', async () => {
+    await C('admin').firestore().doc('secrets/integrations').set({ sepay_api_key: 'secret' });
+    await expectFails(C('seller').firestore().doc('secrets/integrations').get());
+    await expectFails(C('seller').firestore().doc('secrets/integrations').set({ sepay_api_key: 'hack' }));
+  });
+  it('guest (anon) không đọc hoặc ghi được secrets/integrations', async () => {
+    await C('admin').firestore().doc('secrets/integrations').set({ sepay_api_key: 'secret' });
+    await expectFails(C('anon').firestore().doc('secrets/integrations').get());
+    await expectFails(C('anon').firestore().doc('secrets/integrations').set({ sepay_api_key: 'hack' }));
+  });
 });
 
 // ─── chat_conversations ───────────────────────────────────────

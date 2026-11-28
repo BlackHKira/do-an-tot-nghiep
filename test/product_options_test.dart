@@ -131,11 +131,13 @@ void main() {
       expect(find.text('24.000.000₫'), findsWidgets);
 
       // Tap on '256GB' variant chip (+2.000.000 đ)
+      await tester.ensureVisible(find.text('256GB'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('256GB'));
       await tester.pumpAndSettle();
 
       // Price should update dynamically to 26.000.000 đ
       expect(find.text('26.000.000₫'), findsWidgets);
-    }, skip: true);
+    });
   });
 }

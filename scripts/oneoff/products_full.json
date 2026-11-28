@@ -1,0 +1,1402 @@
+[
+  {
+    "id": "acer-aspire-7",
+    "name": "Acer Aspire 7 (Core i5-12450H / RTX 2050)",
+    "cat": "laptop",
+    "sku": "A7-I5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/50/Acer_Aspire_Switch_12_S_%2824109486459%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "acer-aspire-lite-14",
+    "name": "Acer Aspire Lite 14",
+    "cat": "laptop",
+    "sku": "ASPIRE-LITE-14",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Acer_Aspire_Lite_16_laptop.jpg/1280px-Acer_Aspire_Lite_16_laptop.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "acer-nitro-v15-rtx4060",
+    "name": "Acer Nitro V15 (Core i7-13650HX / RTX 4060)",
+    "cat": "laptop",
+    "sku": "NITROV15",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/One_laptop_per_child_computer_shares_an_Afghan_computer_lab.jpg/1280px-One_laptop_per_child_computer_shares_an_Afghan_computer_lab.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "acer-predator-helios-16",
+    "name": "Acer Predator Helios 16",
+    "cat": "laptop",
+    "sku": "PREDATOR-H16",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Acer_Predator_Helios_300_back_panel_open.jpg/1280px-Acer_Predator_Helios_300_back_panel_open.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "acer-swift-go-14",
+    "name": "Acer Swift Go 14 (Core Ultra 5 125H)",
+    "cat": "laptop",
+    "sku": "SG14-U5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Community_Noun_project_39956.svg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "acer-swift-go-14-ai",
+    "name": "Acer Swift Go 14 AI",
+    "cat": "laptop",
+    "sku": "SWIFT-GO14-AI",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Swift_AI_system_for_fast_racing_drones.webp/1280px-The_Swift_AI_system_for_fast_racing_drones.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "airpods-pro-2",
+    "name": "Apple AirPods Pro 2 (USB-C)",
+    "cat": "phu-kien",
+    "sku": "AP2-USB-C",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Apple_airpods_max_1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "all-in-one-apple-imac-24-inch-m3",
+    "name": "All-in-One Apple iMac 24 inch M3 (8GB / 256GB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "IMAC-24-M3",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Computer.tower.750pix.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "all-in-one-asus-zen-aio-24",
+    "name": "All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U / 16GB / 512GB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "AIO-ASUS-ZEN24",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/05/ComputerTower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "all-in-one-hp-pavilion-27-inch",
+    "name": "All-in-One HP Pavilion 27 inch (i7-13700T / 16GB / 1TB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "AIO-HP-PAV27",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8a/HP_Pavillion_5030.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "amazfit-active-42mm",
+    "name": "Amazfit Active 42mm",
+    "cat": "smartwatch",
+    "sku": "AMAZFIT-ACTIVE",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Arrow_Active.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "amazfit-bip-5-m-n-h-nh-to",
+    "name": "Amazfit Bip 5 Màn Hình To",
+    "cat": "smartwatch",
+    "sku": "AMAZFIT-BIP5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/SmartWatch_MN2_auf_der_Internationalen_Funkausstellung_2012_in_Berlin_4_PD.JPG/1280px-SmartWatch_MN2_auf_der_Internationalen_Funkausstellung_2012_in_Berlin_4_PD.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "amazfit-gtr-4",
+    "name": "Amazfit GTR 4",
+    "cat": "smartwatch",
+    "sku": "AMAZFIT-GTR4",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Mercedes-Benz_CLK_GTR_at_Goodwood_2014_001.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "amazfit-t-rex-ultra",
+    "name": "Amazfit T-Rex Ultra",
+    "cat": "smartwatch",
+    "sku": "AMAZFIT-TREX-ULTRA",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Palais_de_la_Decouverte_Tyrannosaurus_rex_p1050042.jpg/1280px-Palais_de_la_Decouverte_Tyrannosaurus_rex_p1050042.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-mac-mini-m2",
+    "name": "Apple Mac Mini M2 (8GB / 256GB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "MAC-MINI-M2",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Amiga500_tower_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "apple-mac-studio-m2-max",
+    "name": "Apple Mac Studio M2 Max (32GB / 512GB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "MAC-STUDIO-M2MAX",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Tower_PC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "apple-watch-s9-45mm",
+    "name": "Apple Watch Series 9 45mm",
+    "cat": "smartwatch",
+    "sku": "AWS9-45",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Apple_Watch_Series_4_40mm_space_gray_Aluminum.jpg/1280px-Apple_Watch_Series_4_40mm_space_gray_Aluminum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-watch-se-2023-40mm-gps",
+    "name": "Apple Watch SE 2023 40mm GPS",
+    "cat": "smartwatch",
+    "sku": "AW-SE23-40MM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Apple_Watch_Series_8_45mm_GPS%2BLTE.jpg/1280px-Apple_Watch_Series_8_45mm_GPS%2BLTE.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-watch-se-2023-44mm-gps",
+    "name": "Apple Watch SE 2023 44mm GPS",
+    "cat": "smartwatch",
+    "sku": "AW-SE23-44MM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Apple_Watch_SE_2_%28GPS_%2B_Cellular%2C_40mm%2C_Midnight%29_-_Backside.jpg/1280px-Apple_Watch_SE_2_%28GPS_%2B_Cellular%2C_40mm%2C_Midnight%29_-_Backside.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-watch-series-9-41mm-gps-vi-n-nh-m",
+    "name": "Apple Watch Series 9 41mm GPS Viền Nhôm",
+    "cat": "smartwatch",
+    "sku": "AW-S9-41MM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Sony_SmartWatch_Xperia_Z1_SBH52_1.JPG/1280px-Sony_SmartWatch_Xperia_Z1_SBH52_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-watch-series-9-45mm-gps-vi-n-nh-m",
+    "name": "Apple Watch Series 9 45mm GPS Viền Nhôm",
+    "cat": "smartwatch",
+    "sku": "AW-S9-45MM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Sony_SmartWatch_Xperia_Z1_SBH52_2.JPG/1280px-Sony_SmartWatch_Xperia_Z1_SBH52_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "apple-watch-ultra-2-gps-cellular-49mm-titan",
+    "name": "Apple Watch Ultra 2 GPS + Cellular 49mm Titan",
+    "cat": "smartwatch",
+    "sku": "AW-ULTRA2-49",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Sony_SmartWatch_Xperia_Z1_SBH52_3.JPG/1280px-Sony_SmartWatch_Xperia_Z1_SBH52_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "asus-rog-phone-7",
+    "name": "ASUS ROG Phone 7",
+    "cat": "dien-thoai",
+    "sku": "ROG-P7-256",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/4e/ROG_Phone_6_display_model.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "asus-rog-phone-8-pro",
+    "name": "ASUS ROG Phone 8 Pro",
+    "cat": "dien-thoai",
+    "sku": "ROG-P8P-512",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/The_back_of_the_Tencent_ROG_Phone_5.png/1280px-The_back_of_the_Tencent_ROG_Phone_5.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "asus-vivobook-15-x1504",
+    "name": "ASUS Vivobook 15 X1504 (Core i5-1335U)",
+    "cat": "laptop",
+    "sku": "X1504-I5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Laptop-hard-drive-exposed.jpg/1280px-Laptop-hard-drive-exposed.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "asus-zenbook-14-oled",
+    "name": "ASUS Zenbook 14 OLED (Core Ultra 5 125H)",
+    "cat": "laptop",
+    "sku": "Z14-U5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Laptop_Maintenance_Work_Area.jpg/1280px-Laptop_Maintenance_Work_Area.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-di-chu-t-akko-world-tour-tokyo-deskmat",
+    "name": "Bàn di chuột Akko World Tour Tokyo Deskmat",
+    "cat": "gaming-gear",
+    "sku": "PAD-AKKO-TOKYO",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/01/BTS_Arirang_Tour_logo.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl",
+    "name": "Bàn di chuột Artisan Ninja FX Zero XSOFT XL",
+    "cat": "gaming-gear",
+    "sku": "PAD-ARTISAN-ZERO",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/df/Mechanical_keyboard_example.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "b-n-di-chu-t-benq-zowie-g-sr-ii",
+    "name": "Bàn di chuột BenQ ZOWIE G-SR II",
+    "cat": "gaming-gear",
+    "sku": "PAD-ZOWIE-GSR2",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/29/SR-II_Ro-Go.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "b-n-di-chu-t-razer-gigantus-v2-xxl",
+    "name": "Bàn di chuột Razer Gigantus V2 XXL",
+    "cat": "gaming-gear",
+    "sku": "PAD-RAZER-GIGANTUS",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg/1280px-Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-di-chu-t-steelseries-qck-heavy-xxl",
+    "name": "Bàn di chuột SteelSeries QcK Heavy XXL",
+    "cat": "gaming-gear",
+    "sku": "PAD-QCK-HEAVY-XXL",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Mechanical_Keyboard.jpg/1280px-Mechanical_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-c-akko-5075b-plus-dragon-ball-super",
+    "name": "Bàn phím cơ Akko 5075B Plus Dragon Ball Super",
+    "cat": "gaming-gear",
+    "sku": "KB-AKKO-5075B",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Beautiful_Mechanical_Keyboard.jpg/1280px-Beautiful_Mechanical_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-c-aula-f75",
+    "name": "Bàn phím cơ Aula F75",
+    "cat": "gaming-gear",
+    "sku": "KB-AULA-F75",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Mechanical_keyboard_cables_collection.jpg/1280px-Mechanical_keyboard_cables_collection.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-c-corsair-k70-max-rgb-magnetic",
+    "name": "Bàn phím cơ Corsair K70 MAX RGB Magnetic",
+    "cat": "gaming-gear",
+    "sku": "KB-CORSAIR-K70MAX",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Mechanical_keyboard_caps_at_Comic_Fiesta_2024.jpg/1280px-Mechanical_keyboard_caps_at_Comic_Fiesta_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-c-fl-esports-og87-retro",
+    "name": "Bàn phím cơ FL-Esports OG87 Retro",
+    "cat": "gaming-gear",
+    "sku": "KB-FL-OG87",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Sound_BlasterX_H5_Gaming_Headset.jpg/1280px-Sound_BlasterX_H5_Gaming_Headset.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless",
+    "name": "Bàn phím cơ Keychron Q1 Pro QMK/VIA Wireless",
+    "cat": "gaming-gear",
+    "sku": "KB-KEYCHRON-Q1P",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Oculus-Rift-CV1-Headset-Back.jpg/1280px-Oculus-Rift-CV1-Headset-Back.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini",
+    "name": "Bàn Phím Không Dây Logitech MX Keys Mini",
+    "cat": "phu-kien",
+    "sku": "KB-LOGI-MX-MINI",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Logitech_MX_Keys_YR0073_Wireless_Keyboard.jpg/1280px-Logitech_MX_Keys_YR0073_Wireless_Keyboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "b-t-c-m-ng-apple-pencil-pro",
+    "name": "Bút Cảm Ứng Apple Pencil Pro",
+    "cat": "phu-kien",
+    "sku": "BUT-APPLE-PENCIL-PRO",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Fotothek_df_roe-neg_0006721_011_Eine_Frau_pr%C3%A4sentiert_Damenbekleidung.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng",
+    "name": "Bộ Vệ Sinh Bàn Phím Tai Nghe 7 in 1 Đa Năng",
+    "cat": "phu-kien",
+    "sku": "BO-VE-SINH-7IN1",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/12/Da_Nang_Air_Base_during_the_Vietnam_War.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch",
+    "name": "Balo Laptop Chống Sốc Tomtoc Navigator T66 16 inch",
+    "cat": "phu-kien",
+    "sku": "BALO-TOMTOC-T66",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Mobile_phone_charger_plugs.jpg/1280px-Mobile_phone_charger_plugs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "balo-laptop-chong-soc",
+    "name": "Balo laptop chống sốc 15.6 inch",
+    "cat": "phu-kien",
+    "sku": "BALO-15",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Universalladeger%C3%A4t_USB_IMG_0520.JPG/1280px-Universalladeger%C3%A4t_USB_IMG_0520.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ban-phim-co-a87",
+    "name": "Bàn phím cơ A87 (switch Red)",
+    "cat": "phu-kien",
+    "sku": "KB-A87",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Carte_Autoroute_A87.svg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "ban-phim-co-akko-3068b",
+    "name": "Bàn phím cơ Akko 3068B Plus",
+    "cat": "gaming-gear",
+    "sku": "AKKO-3068B",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/CAC_CC_001_18_31_0000_3068b.jpg/1280px-CAC_CC_001_18_31_0000_3068b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ban-phim-co-keychron-k8-pro",
+    "name": "Bàn phím cơ Keychron K8 Pro",
+    "cat": "gaming-gear",
+    "sku": "KC-K8PRO",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Miss_K8_at_Summerburst_2016.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "blackview-tab-18-256gb",
+    "name": "Blackview Tab 18 256GB",
+    "cat": "may-tinh-bang",
+    "sku": "BLACKVIEW-T18",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/74/Tab_logo_pink_text.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning",
+    "name": "Cáp Sạc Anker PowerLine III Flow Type-C to Lightning",
+    "cat": "phu-kien",
+    "sku": "CAP-ANKER-FLOW-CL",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1048.jpg/1280px-USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1048.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "c-p-s-c-apple-thunderbolt-4-pro-1-8m",
+    "name": "Cáp Sạc Apple Thunderbolt 4 Pro 1.8m",
+    "cat": "phu-kien",
+    "sku": "CAP-APPLE-TB4-18M",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1050.jpg/1280px-USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1050.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m",
+    "name": "Cáp Sạc Nhanh C to C Ugreen 100W Bọc Dù 2m",
+    "cat": "phu-kien",
+    "sku": "CAP-UGREEN-CC-100W",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1051.jpg/1280px-USB_power_adapter_for_Apple_iPod%2C_Model_A1205%2C_by_Foxlink_Technology_Ltd-1051.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "c-s-c-nhanh-anker-735-65w-ganprime-nano-ii",
+    "name": "Củ Sạc Nhanh Anker 735 65W GaNPrime Nano II",
+    "cat": "phu-kien",
+    "sku": "SAC-ANKER-65W-NANO",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Ugreen_car_charger_USB-C_USB-A_30W_25845.jpg/1280px-Ugreen_car_charger_USB-C_USB-A_30W_25845.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "c-s-c-nhanh-anker-prime-100w-gan-3-c-ng",
+    "name": "Củ Sạc Nhanh Anker Prime 100W GaN 3 Cổng",
+    "cat": "phu-kien",
+    "sku": "SAC-ANKER-100W-PRIME",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/USB_charger_socket_on_L1-1034_%2820241215142359%29.jpg/1280px-USB_charger_socket_on_L1-1034_%2820241215142359%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "camera-360-insta360-x4-8k",
+    "name": "Camera 360 Độ Insta360 X4 8K",
+    "cat": "camera",
+    "sku": "CAM-INSTA-X4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Digital_camera_image_sensor.jpg/1280px-Digital_camera_image_sensor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "camera-an-ninh-ezviz-c6n-1080p",
+    "name": "Camera An Ninh Ezviz C6N 1080p",
+    "cat": "camera",
+    "sku": "CAM-EZVIZ-C6N",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/11/C6N-1S_Saiun.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-an-ninh-imou-ranger-2c-3mp-2k",
+    "name": "Camera An Ninh Imou Ranger 2C 3MP 2K",
+    "cat": "camera",
+    "sku": "CAM-IMOU-A32EP",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Benro_Ranger_Pro_400N_2c.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-an-ninh-xiaomi-c300-2k",
+    "name": "Camera An Ninh Xiaomi C300 2K",
+    "cat": "camera",
+    "sku": "CAM-MI-C300",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e2/CanonC300_Jan2013.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "camera-b-t-i-dji-osmo-pocket-3-creator-combo",
+    "name": "Camera Bỏ Túi DJI Osmo Pocket 3 Creator Combo",
+    "cat": "camera",
+    "sku": "CAM-DJI-POCKET3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Panasonic_digital_camera_guts_mainboard_removed.jpg/1280px-Panasonic_digital_camera_guts_mainboard_removed.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "camera-giam-sat-imou-2mp",
+    "name": "Camera giám sát Imou 2MP trong nhà",
+    "cat": "camera",
+    "sku": "IMOU-2MP",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/23/B%E1%BA%A3n_ph%E1%BB%A5ng_Th%C6%B0%E1%BB%A3ng_D%E1%BB%A5_c%E1%BB%A7a_N%E1%BB%99i_c%C3%A1c_n%C4%83m_Thi%E1%BB%87u_Tr%E1%BB%8B_th%E1%BB%A9_nh%E1%BA%A5t_%281841%29_v%E1%BB%81_vi%E1%BB%87c_ph%C3%A1i_quan_ch%E1%BB%A9c_ki%E1%BB%83m_tra%2C_gi%C3%A1m_s%C3%A1t_x%C3%A2y_d%E1%BB%B1ng_h%C3%A0nh_cung_v%C3%A0_c%C3%A1c_s%E1%BB%A9_qu%C3%A1n_t%E1%BB%AB_B%E1%BA%AFc_Ninh_cho_t%E1%BB%9Bi_L%E1%BA%A1ng_S%C6%A1n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-giam-sat-xiaomi-c400",
+    "name": "Camera giám sát Xiaomi C400",
+    "cat": "camera",
+    "sku": "XIA-C400",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Panasonic_digital_camera_mainboard.jpg/1280px-Panasonic_digital_camera_mainboard.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "camera-h-nh-ng-dji-osmo-action-4",
+    "name": "Camera Hành Động DJI Osmo Action 4",
+    "cat": "camera",
+    "sku": "CAM-DJI-ACTION4",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/56/DJI_Osmo_Action_-_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-h-nh-tr-nh-gopro-hero-11-black",
+    "name": "Camera Hành Trình GoPro Hero 11 Black",
+    "cat": "camera",
+    "sku": "CAM-GOPRO-HERO11",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Hoagie_Hero_Sub_Sandwich.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-h-nh-tr-nh-gopro-hero-12-black",
+    "name": "Camera Hành Trình GoPro Hero 12 Black",
+    "cat": "camera",
+    "sku": "CAM-GOPRO-HERO12",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Hero_of_Alexandria.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "camera-ngo-i-tr-i-ezviz-h8c-2k-360",
+    "name": "Camera Ngoài Trời Ezviz H8c 2K 360",
+    "cat": "camera",
+    "sku": "CAM-EZVIZ-H8C",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/H8C.jpg/1280px-H8C.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k",
+    "name": "Camera Ngoài Trời Imou Cruiser 2 5MP 3K",
+    "cat": "camera",
+    "sku": "CAM-IMOU-CRUISER2",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/02/HMS_Belfast_bombarding_Korea.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "case-nzxt-h5-flow",
+    "name": "Vỏ case NZXT H5 Flow",
+    "cat": "linh-kien-pc",
+    "sku": "H5FLOW",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7b/Acorn_32016_2nd_processor_label.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "ch-n-m-y-nh-tripod-benro-t880ex",
+    "name": "Chân Máy Ảnh Tripod Benro T880EX",
+    "cat": "camera",
+    "sku": "TRIPOD-BENRO-T880",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Tabletop_with_camera_and_laptop.jpg/1280px-Tabletop_with_camera_and_laptop.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s",
+    "name": "Chuột Không Dây Công Thái Học Logitech MX Master 3S",
+    "cat": "phu-kien",
+    "sku": "CHUOT-LOGI-MX3S",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Logitech_MX_Master_3S_HS03.jpg/1280px-Logitech_MX_Master_3S_HS03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "chuot-logitech-g502-hero",
+    "name": "Chuột Logitech G502 HERO",
+    "cat": "gaming-gear",
+    "sku": "LOGI-G502",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Logitech_G502_Hero.jpg/1280px-Logitech_G502_Hero.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "chuot-razer-deathadder-v3",
+    "name": "Chuột Razer DeathAdder V3",
+    "cat": "gaming-gear",
+    "sku": "RZ-DAV3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Oculus-Rift-CV1-Headset-Front.jpg/1280px-Oculus-Rift-CV1-Headset-Front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "coros-apex-2-pro-kilian-jornet-edition",
+    "name": "Coros Apex 2 Pro Kilian Jornet Edition",
+    "cat": "smartwatch",
+    "sku": "COROS-APEX2-PRO",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Apple_Watch_Sport_-_38mm_Space_Gray_%283768%29.jpg/1280px-Apple_Watch_Sport_-_38mm_Space_Gray_%283768%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "coros-pace-3-d-y-v-i",
+    "name": "Coros Pace 3 Dây Vải",
+    "cat": "smartwatch",
+    "sku": "COROS-PACE3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Apple_Watch_Sport_-_38mm_Space_Gray_%283769%29.jpg/1280px-Apple_Watch_Sport_-_38mm_Space_Gray_%283769%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "cpu-amd-ryzen-5-7600x",
+    "name": "CPU AMD Ryzen 5 7600X",
+    "cat": "linh-kien-pc",
+    "sku": "R5-7600X",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Acorn_32016_2nd_processor_%28back%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "cpu-amd-ryzen-7-7800x3d",
+    "name": "CPU AMD Ryzen 7 7800X3D",
+    "cat": "linh-kien-pc",
+    "sku": "R7-7800X3D",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx07_IOD%40SWIR.jpg/1280px-AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx07_IOD%40SWIR.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "cpu-intel-core-i5-14600kf",
+    "name": "CPU Intel Core i5-14600KF",
+    "cat": "linh-kien-pc",
+    "sku": "I5-14600KF",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/CPU-cooler-02_hg.jpg/1280px-CPU-cooler-02_hg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "cpu-intel-core-i7-14700k",
+    "name": "CPU Intel Core i7-14700K",
+    "cat": "linh-kien-pc",
+    "sku": "I7-14700K",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Intel_Core_i7-14700K_%28INVADERPC%29.png/1280px-Intel_Core_i7-14700K_%28INVADERPC%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av",
+    "name": "Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV",
+    "cat": "am-thanh",
+    "sku": "CAP-UGREEN-35-RCA",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/JBL_Xtreme_Bluetooth_speaker%2C_28_cm_long%2C_battery_10.000_mAh.jpg/1280px-JBL_Xtreme_Bluetooth_speaker%2C_28_cm_long%2C_battery_10.000_mAh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "dac-amp-b-n-ifi-zen-dac-v2",
+    "name": "DAC/AMP Để Bàn iFi Zen DAC V2",
+    "cat": "am-thanh",
+    "sku": "DAC-IFI-ZEN-V2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Wikifile-transfer_v2_%288%29.png/1280px-Wikifile-transfer_v2_%288%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "dac-amp-di-ng-fiio-ka13",
+    "name": "DAC/AMP Di Động FiiO KA13",
+    "cat": "am-thanh",
+    "sku": "DAC-FIIO-KA13",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Type_label_of_JBL_Xtreme_Bluetooth_speaker.jpg/1280px-Type_label_of_JBL_Xtreme_Bluetooth_speaker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "dell-inspiron-15-3530",
+    "name": "Dell Inspiron 15 3530 (Core i5-1335U)",
+    "cat": "laptop",
+    "sku": "I15-I5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/15/Dell_Inspiron_530_desktop.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "dell-xps-13",
+    "name": "Dell XPS 13 9340 (Core Ultra 5)",
+    "cat": "laptop",
+    "sku": "XPS13-9340",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/DELL_XPS_13_and_15_%2837080596413%29.jpg/1280px-DELL_XPS_13_and_15_%2837080596413%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "dell-xps-14-9440",
+    "name": "Dell XPS 14 9440 (Core Ultra 7 155H)",
+    "cat": "laptop",
+    "sku": "XPS14-U7",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/d9/Dell_XPS_replacement_keyboard_with_broken_%22C%22_key.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "galaxy-s24-ultra",
+    "name": "Samsung Galaxy S24 Ultra 512GB",
+    "cat": "dien-thoai",
+    "sku": "S24U-512",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Samsung_Galaxy_S24_%28webtekno%29_008.png/1280px-Samsung_Galaxy_S24_%28webtekno%29_008.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "garmin-epix-pro-gen-2-47mm-sapphire",
+    "name": "Garmin Epix Pro Gen 2 47mm Sapphire",
+    "cat": "smartwatch",
+    "sku": "GARMIN-EPIX-PRO",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Apple_Watch_Sport_-_38mm_Space_Gray_%283773%29.jpg/1280px-Apple_Watch_Sport_-_38mm_Space_Gray_%283773%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "garmin-fenix-7-pro-sapphire-solar",
+    "name": "Garmin Fenix 7 Pro Sapphire Solar",
+    "cat": "smartwatch",
+    "sku": "GARMIN-FENIX7P",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Close_Up_of_Apple_Watch_8.jpg/1280px-Close_Up_of_Apple_Watch_8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ghe-gaming-corsair-t3-rush",
+    "name": "Ghế gaming Corsair T3 Rush",
+    "cat": "gaming-gear",
+    "sku": "T3RUSH",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Headset_Sem_Fio_Avell_Fusion.png/1280px-Headset_Sem_Fio_Avell_Fusion.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "gia-do-laptop-nhom",
+    "name": "Giá đỡ laptop nhôm",
+    "cat": "phu-kien",
+    "sku": "GD-NHOM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Pisen_MF-08EU_12W_USB_charger-4.jpg/1280px-Pisen_MF-08EU_12W_USB_charger-4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "google-pixel-8-128gb",
+    "name": "Google Pixel 8 128GB",
+    "cat": "dien-thoai",
+    "sku": "PIXEL-8-128",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Android_Assistant_on_the_Google_Pixel_XL_smartphone_%2829526761674%29.jpg/1280px-Android_Assistant_on_the_Google_Pixel_XL_smartphone_%2829526761674%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "hdd-seagate-barracuda-2tb",
+    "name": "HDD Seagate Barracuda 2TB 7200rpm",
+    "cat": "linh-kien-pc",
+    "sku": "ST2000-2TB",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Seagate_500gb_Barracuda_7200rpm_3.5_SATA_Hard_Disk.jpg/1280px-Seagate_500gb_Barracuda_7200rpm_3.5_SATA_Hard_Disk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "honor-x9b-5g",
+    "name": "HONOR X9b 5G 256GB",
+    "cat": "dien-thoai",
+    "sku": "X9B-256",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Smartphone_share_2011.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "hp-pavilion-15",
+    "name": "HP Pavilion 15 (Core i5-1335U)",
+    "cat": "laptop",
+    "sku": "P15-I5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/42/Chinese_-_The_Twenty-Four_Ministers_of_the_Tang_-T%27ang-_Dynasty_Emperor_Taizong_-T%27ai-Tsung-_-_Walters_3557_-_View_A.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "hp-victus-16",
+    "name": "HP Victus 16 (Core i7-13620H / RTX 4050)",
+    "cat": "laptop",
+    "sku": "V16-I7",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/HP_Victus_laptop_2.jpg/1280px-HP_Victus_laptop_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "huawei-matepad-11-5s-papermatte",
+    "name": "Huawei MatePad 11.5S PaperMatte",
+    "cat": "may-tinh-bang",
+    "sku": "HUAWEI-MP115S",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Pen_Tablet.jpg/1280px-Pen_Tablet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "huawei-matepad-pro-13-2",
+    "name": "Huawei MatePad Pro 13.2",
+    "cat": "may-tinh-bang",
+    "sku": "HUAWEI-MP132",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/An_11-inch_HUAWEI_MatePad_Pro.jpg/1280px-An_11-inch_HUAWEI_MatePad_Pro.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "huawei-matepad-se-11-inch",
+    "name": "Huawei MatePad SE 11 inch",
+    "cat": "may-tinh-bang",
+    "sku": "HUAWEI-SE11",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Huawei_MatePad_Pro.jpg/1280px-Huawei_MatePad_Pro.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "hub-usb-c-7in1",
+    "name": "Hub USB-C 7 in 1",
+    "cat": "phu-kien",
+    "sku": "HUB7IN1",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/46/USB_hub.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "ipad-10-64gb",
+    "name": "iPad 10.9\" 64GB",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD10-64",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Wikipedia_on_iPad_Pro.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "ipad-air-11-inch-m2-128gb",
+    "name": "iPad Air 11 inch M2 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-AIR11-M2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/M2_iPad_Air_13inti.jpg/1280px-M2_iPad_Air_13inti.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ipad-air-13-inch-m2-128gb",
+    "name": "iPad Air 13 inch M2 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-AIR13-M2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/M2_iPad_Air_front_Camera_and_Apple_Pencil.jpg/1280px-M2_iPad_Air_front_Camera_and_Apple_Pencil.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ipad-air-m2-128gb",
+    "name": "iPad Air 11\" M2 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "IPADA-M2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/M2_iPad_Air_series_-_1.jpg/1280px-M2_iPad_Air_series_-_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ipad-gen-9-64gb-wifi",
+    "name": "iPad Gen 9 64GB WiFi",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-GEN9-64",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7a/IPad_Air_2020_%2851012790753%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "ipad-mini-6-64gb-wifi",
+    "name": "iPad Mini 6 64GB WiFi",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-MINI6-64",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/IPad_mini_Air_Pro.png/1280px-IPad_mini_Air_Pro.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "ipad-pro-11-inch-m4-256gb-wifi",
+    "name": "iPad Pro 11 inch M4 256GB WiFi",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-PRO11-M4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/M4_iPad_Pro_back_camera.jpg/1280px-M4_iPad_Pro_back_camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ipad-pro-13-inch-m4-256gb-wifi",
+    "name": "iPad Pro 13 inch M4 256GB WiFi",
+    "cat": "may-tinh-bang",
+    "sku": "IPAD-PRO13-M4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/M4_iPad_Pro_series_-_1.jpg/1280px-M4_iPad_Pro_series_-_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "iphone-14-128gb",
+    "name": "iPhone 14 128GB",
+    "cat": "dien-thoai",
+    "sku": "IP14-128",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/3/34/IPhone_12_Blue.svg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "iphone-15-128gb",
+    "name": "iPhone 15 128GB",
+    "cat": "dien-thoai",
+    "sku": "IP15-128",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/IPhone_6_Space_Gray.svg/1280px-IPhone_6_Space_Gray.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "iphone-15-pro-max",
+    "name": "iPhone 15 Pro Max 512GB",
+    "cat": "dien-thoai",
+    "sku": "IP15PM-512",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/IPhone_13_vector.svg/1280px-IPhone_13_vector.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "kindle-scribe-16gb-k-m-b-t",
+    "name": "Kindle Scribe 16GB kèm Bút",
+    "cat": "may-tinh-bang",
+    "sku": "KINDLE-SCRIBE",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Toshiba_Portege_3500_Tablet_PC.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "lenovo-ideapad-3-15iah7",
+    "name": "Lenovo IdeaPad 3 15IAH7 (Core i5-12320U)",
+    "cat": "laptop",
+    "sku": "IP3-I5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Lenovo_G500s_laptop-2903.jpg/1280px-Lenovo_G500s_laptop-2903.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "lenovo-legion-y700-gen-2",
+    "name": "Lenovo Legion Y700 Gen 2",
+    "cat": "may-tinh-bang",
+    "sku": "LEGION-Y700-G2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Wacom_Bamboo_Capture_tablet_and_pen.jpg/1280px-Wacom_Bamboo_Capture_tablet_and_pen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "lenovo-tab-p12",
+    "name": "Lenovo Tab P12 256GB",
+    "cat": "may-tinh-bang",
+    "sku": "LTP12",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Kids_with_Education_Tablet_Computers.jpg/1280px-Kids_with_Education_Tablet_Computers.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "lenovo-thinkbook-14-g6",
+    "name": "Lenovo ThinkBook 14 G6 (Core i5-13500H)",
+    "cat": "laptop",
+    "sku": "TB14-I5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_03.jpg/1280px-Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-anker-soundcore-2",
+    "name": "Loa Bluetooth Anker Soundcore 2",
+    "cat": "am-thanh",
+    "sku": "LOA-ANKER-SC2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Top_view_of_JBL_Xtreme_Bluetooth_speaker.jpg/1280px-Top_view_of_JBL_Xtreme_Bluetooth_speaker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-anker-soundcore-motion-plus",
+    "name": "Loa Bluetooth Anker Soundcore Motion Plus",
+    "cat": "am-thanh",
+    "sku": "LOA-ANKER-MOTION-P",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/6/65/Porsche_race_car_Verschuur_amk.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "loa-bluetooth-harman-kardon-aura-studio-4",
+    "name": "Loa Bluetooth Harman Kardon Aura Studio 4",
+    "cat": "am-thanh",
+    "sku": "LOA-HK-AURA4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Control_elements_with_pictograms_on_top_of_JBL_Xtreme_Bluetooth_speaker.jpg/1280px-Control_elements_with_pictograms_on_top_of_JBL_Xtreme_Bluetooth_speaker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-harman-kardon-onyx-studio-8",
+    "name": "Loa Bluetooth Harman Kardon Onyx Studio 8",
+    "cat": "am-thanh",
+    "sku": "LOA-HK-ONYX8",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/JBL_GO2_Bluetooth_speaker%2C_waterproof%2C_underside_with_type_label_and_rubber_feet.jpg/1280px-JBL_GO2_Bluetooth_speaker%2C_waterproof%2C_underside_with_type_label_and_rubber_feet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-jbl-boombox-3",
+    "name": "Loa Bluetooth JBL Boombox 3",
+    "cat": "am-thanh",
+    "sku": "LOA-JBL-BOOMBOX3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/JBL_GO2_Bluetooth_speaker%2C_waterproof%2C_side_with_operating_knobs.jpg/1280px-JBL_GO2_Bluetooth_speaker%2C_waterproof%2C_side_with_operating_knobs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-jbl-charge-5",
+    "name": "Loa Bluetooth JBL Charge 5",
+    "cat": "am-thanh",
+    "sku": "LOA-JBL-CHARGE5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Depth_charge_bd.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "loa-bluetooth-jbl-flip6",
+    "name": "Loa Bluetooth JBL Flip 6",
+    "cat": "am-thanh",
+    "sku": "JBL-FLIP6",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Transistor_Bistable_interactive_animated-en.svg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "loa-bluetooth-marshall-acton-iii",
+    "name": "Loa Bluetooth Marshall Acton III",
+    "cat": "am-thanh",
+    "sku": "LOA-MARSHALL-ACT3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Theatre_III%2C_West_Acton_MA.jpg/1280px-Theatre_III%2C_West_Acton_MA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-marshall-emberton-ii",
+    "name": "Loa Bluetooth Marshall Emberton II",
+    "cat": "am-thanh",
+    "sku": "MARSH-E2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Earfun_wireless_black_headphones%2C_September_2024_03.jpg/1280px-Earfun_wireless_black_headphones%2C_September_2024_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "loa-bluetooth-marshall-kilburn-ii",
+    "name": "Loa Bluetooth Marshall Kilburn II",
+    "cat": "am-thanh",
+    "sku": "LOA-MARSHALL-KIL2",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Kilburn_High_Road_mural_II%2C_NW6_-_geograph.org.uk_-_2114530.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "loa-soundbar-samsung-b550",
+    "name": "Loa Soundbar Samsung B550",
+    "cat": "am-thanh",
+    "sku": "SAM-B550",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Earfun_wireless_black_headphones%2C_September_2024_01.jpg/1280px-Earfun_wireless_black_headphones%2C_September_2024_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz",
+    "name": "Màn hình Acer Nitro VG240Y M3 24 inch IPS 180Hz",
+    "cat": "man-hinh",
+    "sku": "MH-ACER-VG240Y",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Belinea-monitor19crt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz",
+    "name": "Màn hình Acer Predator XB273U V3 27 inch 2K 180Hz",
+    "cat": "man-hinh",
+    "sku": "MH-ACER-XB273U",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Computer_monitor_screen_image_simulated.jpg/1280px-Computer_monitor_screen_image_simulated.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz",
+    "name": "Màn hình AOC 24G4 24 inch Fast IPS 180Hz",
+    "cat": "man-hinh",
+    "sku": "MH-AOC-24G4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/F-16_Solo_Display_Team_Radom_2009_b.JPG/1280px-F-16_Solo_Display_Team_Radom_2009_b.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz",
+    "name": "Màn hình AOC Q27G2S/EU 27 inch 2K IPS 165Hz",
+    "cat": "man-hinh",
+    "sku": "MH-AOC-Q27G2S",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/External_display_connected_by_usb.jpg/1280px-External_display_connected_by_usb.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz",
+    "name": "Màn hình ASUS ROG Swift OLED PG27AQDM 27 inch 2K 240Hz",
+    "cat": "man-hinh",
+    "sku": "MH-ASUS-PG27AQDM",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Walk-Through_Computer_-_World_Traveler_software_running_on_giant_monitor.jpg/1280px-Walk-Through_Computer_-_World_Traveler_software_running_on_giant_monitor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz",
+    "name": "Màn hình ASUS TUF Gaming VG259QR 24.5 inch 165Hz",
+    "cat": "man-hinh",
+    "sku": "MH-ASUS-VG259QR",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Ripon_Cathedral_Rood_Screen%2C_Nth_Yorkshire%2C_UK_-_Diliff.jpg/1280px-Ripon_Cathedral_Rood_Screen%2C_Nth_Yorkshire%2C_UK_-_Diliff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz",
+    "name": "Màn hình BenQ MOBIUZ EX2710Q 27 inch 2K 165Hz",
+    "cat": "man-hinh",
+    "sku": "MH-BENQ-EX2710Q",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Trinitron_computer-monitor.jpg/1280px-Trinitron_computer-monitor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-benq-pd2705u-27-inch-4k-designvue",
+    "name": "Màn hình BenQ PD2705U 27 inch 4K DesignVue",
+    "cat": "man-hinh",
+    "sku": "MH-BENQ-PD2705U",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Tvm-md-3-prevga-monitor-front.jpg/1280px-Tvm-md-3-prevga-monitor-front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac",
+    "name": "Màn hình BenQ ZOWIE XL2546K 24.5 inch 240Hz DyAc+",
+    "cat": "man-hinh",
+    "sku": "MH-ZOWIE-XL2546K",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/CSS_code_on_a_screen_%28Unsplash%29.jpg/1280px-CSS_code_on_a_screen_%28Unsplash%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz",
+    "name": "Màn hình Cong LG UltraWide 34WP65C 34 inch WQHD 160Hz",
+    "cat": "man-hinh",
+    "sku": "MH-LG-34WP65C",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Abstract_monitor_with_IDE.png/1280px-Abstract_monitor_with_IDE.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips",
+    "name": "Màn hình Dell Pro P2422H 24 inch FHD IPS",
+    "cat": "man-hinh",
+    "sku": "MH-DELL-P2422H",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Old_computer_monitor_illegally_disposed_of_on_Bluegrade_Road_East_Wenatchee_Washington_2.jpg/1280px-Old_computer_monitor_illegally_disposed_of_on_Bluegrade_Road_East_Wenatchee_Washington_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz",
+    "name": "Màn hình Dell UltraSharp U2724D 27 inch 2K 120Hz",
+    "cat": "man-hinh",
+    "sku": "MH-DELL-U2724D",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/EIZO_Foris_FG2421_VGA_computer_monitor_displaying_test_pattern.png/1280px-EIZO_Foris_FG2421_VGA_computer_monitor_displaying_test_pattern.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "macbook-air-m2",
+    "name": "MacBook Air 13-inch M2 256GB",
+    "cat": "laptop",
+    "sku": "MBA-M2-256",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_01.jpg/1280px-Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "macbook-pro-14-m3",
+    "name": "MacBook Pro 14\" M3 512GB",
+    "cat": "laptop",
+    "sku": "MBP14-M3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_04.jpg/1280px-Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "mainboard-asus-tuf-b760-plus",
+    "name": "Mainboard ASUS TUF Gaming B760-PLUS WIFI D4",
+    "cat": "linh-kien-pc",
+    "sku": "TUF-B760P",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/SPACE_AGE_2_%E2%80%94_CPU.jpg/1280px-SPACE_AGE_2_%E2%80%94_CPU.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "mainboard-msi-b760m-a",
+    "name": "Mainboard MSI PRO B760M-A WIFI DDR4",
+    "cat": "linh-kien-pc",
+    "sku": "B760M-A",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/HP-HCRX24-GFX-Card_01.jpg/1280px-HP-HCRX24-GFX-Card_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "man-hinh-asus-tuf-vg279q",
+    "name": "Màn hình Gaming ASUS TUF VG279Q1A 165Hz",
+    "cat": "man-hinh",
+    "sku": "ASUS-VG279Q",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Tube-monitor_hg.jpg/1280px-Tube-monitor_hg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "man-hinh-dell-24-s2421hn",
+    "name": "Màn hình Dell 24\" S2421HN IPS 75Hz",
+    "cat": "man-hinh",
+    "sku": "DELL-S2421",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Computer_display%2C_Rostov-on-Don%2C_Russia.jpg/1280px-Computer_display%2C_Rostov-on-Don%2C_Russia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "man-hinh-gaming-aoc-24g2",
+    "name": "Màn hình Gaming AOC 24G2 144Hz",
+    "cat": "man-hinh",
+    "sku": "AOC-24G2",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/NEC_MONITOR_E2206XG.jpg/1280px-NEC_MONITOR_E2206XG.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "man-hinh-lg-27up550-4k",
+    "name": "Màn hình LG 27\" 27UP550 4K IPS",
+    "cat": "man-hinh",
+    "sku": "LG-27UP550",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Canterbury_Cathedral_Rood_Screen%2C_Kent%2C_UK_-_Diliff.jpg/1280px-Canterbury_Cathedral_Rood_Screen%2C_Kent%2C_UK_-_Diliff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "man-hinh-samsung-27-m5",
+    "name": "Màn hình Samsung 27\" M5 Smart",
+    "cat": "man-hinh",
+    "sku": "SAM-M5-27",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Abandoned_monitor_-_geograph.org.uk_-_550248.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "man-hinh-viewsonic-24",
+    "name": "Màn hình ViewSonic 24\" VA2432-H",
+    "cat": "man-hinh",
+    "sku": "VS-VA2432",
+    "image": "https://placehold.co/600x450?text=M%C3%A0n%20h%C3%ACnh%20ViewSonic%2024%22%20VA2432-H&bg=fef3c7"
+  },
+  {
+    "id": "may-anh-canon-eos-r50",
+    "name": "Máy ảnh Canon EOS R50 Kit 18-45mm",
+    "cat": "camera",
+    "sku": "EOSR50",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Canon_EOS_R50_%2852694437103%29.jpg/1280px-Canon_EOS_R50_%2852694437103%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "may-anh-fujifilm-x-t30-ii",
+    "name": "Máy ảnh Fujifilm X-T30 II Kit 15-45mm",
+    "cat": "camera",
+    "sku": "XT30II",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Fujifilm_X-T30_II.jpg/1280px-Fujifilm_X-T30_II.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "may-anh-sony-alpha-a6400",
+    "name": "Máy ảnh Sony Alpha A6400 Kit 16-50mm",
+    "cat": "camera",
+    "sku": "A6400",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Sony_Alpha_7R_IV_elevated_front_view_of_camera_body_with_exposed_sensor.jpg/1280px-Sony_Alpha_7R_IV_elevated_front_view_of_camera_body_with_exposed_sensor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "mieng-lot-chuot-gaming",
+    "name": "Miếng lót chuột gaming 900x400mm",
+    "cat": "phu-kien",
+    "sku": "MLC-GAMING",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Pisen_MF-08EU_12W_USB_charger-3.jpg/1280px-Pisen_MF-08EU_12W_USB_charger-3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "mini-pc-asus-nuc-14-pro",
+    "name": "Mini PC ASUS NUC 14 Pro (Ultra 7 155H / 16GB / 512GB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "MINI-ASUS-NUC14",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Intel_NUC_Haswell_%28case_rear_panel%29.jpg/1280px-Intel_NUC_Haswell_%28case_rear_panel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "mini-pc-minisforum-um780-xtx",
+    "name": "Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS / 32GB / 1TB)",
+    "cat": "pc-nguyen-bo",
+    "sku": "MINI-UM780-XTX",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Black_mid_tower_case.jpg/1280px-Black_mid_tower_case.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "msi-modern-14",
+    "name": "MSI Modern 14 C12M (Core i5-12450H)",
+    "cat": "laptop",
+    "sku": "M14-I5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_06.jpg/1280px-Computer_%28%26_Laptop%29_Service_Veendam%2C_Veendam_%282020%29_06.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ng-h-nh-v-tr-em-mykid-4g-viettel",
+    "name": "Đồng Hồ Định Vị Trẻ Em MyKID 4G Viettel",
+    "cat": "smartwatch",
+    "sku": "MYKID-4G-VIETTEL",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Motorola_Photon_4G_%28250%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "nguon-corsair-cx650",
+    "name": "Nguồn Corsair CX650 650W 80 Plus Bronze",
+    "cat": "linh-kien-pc",
+    "sku": "CX650",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/HP-HCRX24-GFX-Card_04.jpg/1280px-HP-HCRX24-GFX-Card_04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "nguon-msi-mag-a750bn",
+    "name": "Nguồn MSI MAG A750BN 750W 80 Plus Bronze",
+    "cat": "linh-kien-pc",
+    "sku": "A750BN",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/HP-HCRX24-GFX-Card_05.jpg/1280px-HP-HCRX24-GFX-Card_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "oppo-a79-5g",
+    "name": "OPPO A79 5G 128GB",
+    "cat": "dien-thoai",
+    "sku": "A79-128",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/94/OPPO_A2%EF%BC%882024%E5%B9%B42%E6%9C%8820%E6%97%A5%EF%BC%89.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "oppo-reno12-f5g",
+    "name": "OPPO Reno 12 F 5G 256GB",
+    "cat": "dien-thoai",
+    "sku": "R12F-256",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/ac/World_Wide_Smartphone_Startup_Share.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "pc-do-hoa-ryzen7-rtx4070",
+    "name": "PC Đồ họa AMD Ryzen 7 5700X / RTX 4070",
+    "cat": "pc-nguyen-bo",
+    "sku": "PCDH-R7-4070",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/AMD_Ryzen_7_5700X_1.jpg/1280px-AMD_Ryzen_7_5700X_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb",
+    "name": "PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti / 16GB / 512GB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-R5-7600",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Beige_mini_tower_case.jpg/1280px-Beige_mini_tower_case.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb",
+    "name": "PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super / 32GB / 1TB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-R7-7800X3D",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx08_CCD%40SWIR.jpg/1280px-AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx08_CCD%40SWIR.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-gaming-amd-ryzen5-rtx4060",
+    "name": "PC Gaming AMD Ryzen 5 5600 / RTX 4060",
+    "cat": "pc-nguyen-bo",
+    "sku": "PCG-R5-4060",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Copies_of_PC_Gamer_at_Future_US_HQ.JPG/1280px-Copies_of_PC_Gamer_at_Future_US_HQ.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb",
+    "name": "PC Gaming Intel Core i7-13700KF / RTX 4060 Ti / 16GB / 512GB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-I7-13700KF",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/PC-Engine-Duo-Console-Set.jpg/1280px-PC-Engine-Duo-Console-Set.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-gaming-intel-i5-rtx4060",
+    "name": "PC Gaming Intel i5-12400F / RTX 4060",
+    "cat": "pc-nguyen-bo",
+    "sku": "PCG-I5-4060",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Intel%40intel7%2810nmESF%29%40AlderLake%40ADL-S%286P%2B0E%29%40i5-12400F%40SRL5Z_DSCx10_poly%405xExt.jpg/1280px-Intel%40intel7%2810nmESF%29%40AlderLake%40ADL-S%286P%2B0E%29%40i5-12400F%40SRL5Z_DSCx10_poly%405xExt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb",
+    "name": "PC Đồ họa AMD Ryzen 7 7700X / RTX 4080 / 32GB / 1TB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-R7-7700X",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Ryzen_update_to_gaming_PC_%28Ryzen_7_7700X%29.jpg/1280px-Ryzen_update_to_gaming_PC_%28Ryzen_7_7700X%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-mini-amd-ryzen-5-5500u-16gb-512gb",
+    "name": "PC Mini AMD Ryzen 5 5500U / 16GB / 512GB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-M-5500U",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/PC-Engine-Duo-R.jpg/1280px-PC-Engine-Duo-R.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "pc-mini-office-i5",
+    "name": "PC Mini Intel i5-1240P",
+    "cat": "pc-nguyen-bo",
+    "sku": "PCMINI-I5",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/de/Intel_Core_i5_750_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb",
+    "name": "PC Văn phòng Intel Core i5-12400 / 16GB / 512GB",
+    "cat": "pc-nguyen-bo",
+    "sku": "PC-I5-12400",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Intel_Core_i5_4670K.PNG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "pc-van-phong-intel-i3",
+    "name": "PC Văn phòng Intel i3-12100",
+    "cat": "pc-nguyen-bo",
+    "sku": "PCVP-I3",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8f/BMW_i3_50_xDrive_First_Edition_%28NA0%29_%E2%80%93_f2_20082026.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "pin-du-phong-10000",
+    "name": "Sạc dự phòng 10000mAh 22.5W",
+    "cat": "phu-kien",
+    "sku": "PB10K-22",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Pisen_MF-08EU_12W_USB_charger-2.jpg/1280px-Pisen_MF-08EU_12W_USB_charger-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ram-corsair-vengeance-16gb-ddr5",
+    "name": "RAM Corsair Vengeance 16GB DDR5 5600MHz",
+    "cat": "linh-kien-pc",
+    "sku": "CV16-DDR5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/HP-HCRX24-GFX-Card_06.jpg/1280px-HP-HCRX24-GFX-Card_06.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ram-kingston-fury-32gb-ddr4",
+    "name": "RAM Kingston Fury Beast 32GB DDR4 3200MHz",
+    "cat": "linh-kien-pc",
+    "sku": "KF32-DDR4",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/HP-HP9000-FX5-GraphicsCard-A1262-66501_03.jpg/1280px-HP-HP9000-FX5-GraphicsCard-A1262-66501_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "realme-12-pro-plus",
+    "name": "realme 12 Pro+ 5G 256GB",
+    "cat": "dien-thoai",
+    "sku": "R12PP-256",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/A_comparison_between_a_smartphone_and_a_tablet-PC.jpg/1280px-A_comparison_between_a_smartphone_and_a_tablet-PC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "realme-c65-128gb",
+    "name": "realme C65 128GB",
+    "cat": "dien-thoai",
+    "sku": "C65-128",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Courage_C65_Judd_-_Jan-Dirk_Lueders-Jens_Petersen-Christopher_Br%C3%BCck.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "sac-gan-65w",
+    "name": "Sạc nhanh GaN 65W PD 2 cổng",
+    "cat": "phu-kien",
+    "sku": "CHG65-PD",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Pisen_MF-08EU_12W_USB_charger-1.jpg/1280px-Pisen_MF-08EU_12W_USB_charger-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "samsung-galaxy-a55-5g",
+    "name": "Samsung Galaxy A55 5G 128GB",
+    "cat": "dien-thoai",
+    "sku": "A55-128",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Samsung_Galaxy_A55_5G_2024.jpg/1280px-Samsung_Galaxy_A55_5G_2024.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  {
+    "id": "samsung-galaxy-s24-fe",
+    "name": "Samsung Galaxy S24 FE 128GB",
+    "cat": "dien-thoai",
+    "sku": "S24FE-128",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Samsung_Galaxy_S24_FE_2024.jpg/1280px-Samsung_Galaxy_S24_FE_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "samsung-galaxy-tab-a9-plus",
+    "name": "Samsung Galaxy Tab A9+ 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "TABA9P",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Samsung_Galaxy_Tab_A9%2B_tablet.jpg/1280px-Samsung_Galaxy_Tab_A9%2B_tablet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "samsung-galaxy-tab-s9-fe",
+    "name": "Samsung Galaxy Tab S9 FE 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "TABS9FE",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/10/Samsung_Galaxy_S9_and_S9_Plus.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "samsung-galaxy-watch6-44mm",
+    "name": "Samsung Galaxy Watch6 44mm",
+    "cat": "smartwatch",
+    "sku": "GW6-44",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Samsung_Galaxy_Watch6_Classic_43mm.jpg/1280px-Samsung_Galaxy_Watch6_Classic_43mm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "smartband-xiaomi-band-8-pro",
+    "name": "Vòng tay Xiaomi Band 8 Pro",
+    "cat": "smartwatch",
+    "sku": "XMB8PRO",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Apple_Watch_Series_8.jpg/1280px-Apple_Watch_Series_8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ssd-samsung-980-pro-1tb",
+    "name": "SSD Samsung 980 PRO 1TB NVMe PCIe 4.0",
+    "cat": "linh-kien-pc",
+    "sku": "980PRO-1TB",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Samsung_980_PRO_PCIe_4.0_NVMe_SSD_1TB-top_PNr%C2%B00915.jpg/1280px-Samsung_980_PRO_PCIe_4.0_NVMe_SSD_1TB-top_PNr%C2%B00915.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "ssd-wd-black-sn850x-1tb",
+    "name": "SSD WD Black SN850X 1TB NVMe PCIe 4.0",
+    "cat": "linh-kien-pc",
+    "sku": "SN850X-1TB",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/HP-HP9000-FX5-GraphicsCard-A1262-66501_01.jpg/1280px-HP-HP9000-FX5-GraphicsCard-A1262-66501_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-apple-airpods-4",
+    "name": "Tai nghe Apple AirPods 4",
+    "cat": "am-thanh",
+    "sku": "AP4-ANC",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Apple_airpods_max_1.jpg/1280px-Apple_airpods_max_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-jbl-tune-510bt",
+    "name": "Tai nghe JBL Tune 510BT",
+    "cat": "am-thanh",
+    "sku": "JBL-510BT",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Earfun_wireless_black_headphones%2C_September_2024_02.jpg/1280px-Earfun_wireless_black_headphones%2C_September_2024_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-razer-blackshark-v2",
+    "name": "Tai nghe Razer BlackShark V2 X",
+    "cat": "gaming-gear",
+    "sku": "RZ-BSV2X",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Headset_computer.webp/1280px-Headset_computer.webp?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-sony-wf1000xm5",
+    "name": "Tai nghe Sony WF-1000XM5",
+    "cat": "am-thanh",
+    "sku": "SONY-WFXM5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Earfun_wireless_black_headphones%2C_September_2024_04.jpg/1280px-Earfun_wireless_black_headphones%2C_September_2024_04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-sony-wh1000xm5",
+    "name": "Tai nghe Sony WH-1000XM5",
+    "cat": "am-thanh",
+    "sku": "SONY-XM5",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Earfun_wireless_black_headphones%2C_September_2024_05.jpg/1280px-Earfun_wireless_black_headphones%2C_September_2024_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tai-nghe-steelseries-arctis-nova7",
+    "name": "Tai nghe SteelSeries Arctis Nova 7",
+    "cat": "gaming-gear",
+    "sku": "ARCTIS-N7",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/RGB_gaming_headset_on_desk_with_ambient_lighting.jpg/1280px-RGB_gaming_headset_on_desk_with_ambient_lighting.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tan-nhiet-deepcool-ak620",
+    "name": "Tản nhiệt khí DeepCool AK620",
+    "cat": "linh-kien-pc",
+    "sku": "AK620",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/HP-HP9000-FX5-GraphicsCard-A1262-66501_02.jpg/1280px-HP-HP9000-FX5-GraphicsCard-A1262-66501_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tan-nhiet-nzxt-kraken-240",
+    "name": "Tản nhiệt nước NZXT Kraken 240",
+    "cat": "linh-kien-pc",
+    "sku": "KRAKEN240",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/HP-HP9000-FX10-Graphics-Board-A1299-66503_02.jpg/1280px-HP-HP9000-FX10-Graphics-Board-A1299-66503_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "tay-choi-8bitdo-pro2",
+    "name": "Tay cầm 8BitDo Pro 2",
+    "cat": "gaming-gear",
+    "sku": "8BPRO2",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Microcenter_keyboard_isle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+  },
+  {
+    "id": "u-c-th-nh-kingston-mobilelite-plus-sd",
+    "name": "Đầu Đọc Thẻ Nhớ Kingston MobileLite Plus SD",
+    "cat": "camera",
+    "sku": "READER-KINGSTON-SD",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/DJI_Osmo_Action_camera.jpg/1280px-DJI_Osmo_Action_camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "vga-asus-dual-rtx-4060",
+    "name": "VGA ASUS Dual GeForce RTX 4060 8GB",
+    "cat": "linh-kien-pc",
+    "sku": "RTX4060-DUAL",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Nvidia_GeForce_RTX_5060_Ti_16GB%2C_PNY_Overclocked_Dual_Fan%2C_front.jpg/1280px-Nvidia_GeForce_RTX_5060_Ti_16GB%2C_PNY_Overclocked_Dual_Fan%2C_front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "vga-asus-tuf-rx-7800-xt",
+    "name": "VGA ASUS TUF Gaming Radeon RX 7800 XT 16GB",
+    "cat": "linh-kien-pc",
+    "sku": "RX7800XT-TUF",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/MoreThanTech_ASUS_TUF_Gaming_Radeon_RX_7900_XTX_OC_Edition_24GB_GDDR6.png/1280px-MoreThanTech_ASUS_TUF_Gaming_Radeon_RX_7900_XTX_OC_Edition_24GB_GDDR6.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "vga-gigabyte-rtx-4060-ti",
+    "name": "VGA Gigabyte GeForce RTX 4060 Ti 8GB",
+    "cat": "linh-kien-pc",
+    "sku": "RTX4060TI-GB",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/15/RTX_5090_-_du%C5%BCa_wydajno%C5%9B%C4%87_du%C5%BCym_kosztem_%282160p_30fps_VP9_LQ-96kbit_AAC%29-00.00.04.100.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "vga-msi-rtx-4070-super",
+    "name": "VGA MSI GeForce RTX 4070 Super 12GB",
+    "cat": "linh-kien-pc",
+    "sku": "RTX4070S-MS",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/GeForce_RTX_2080_Super_Gigabyte_Variant_Back.jpg/1280px-GeForce_RTX_2080_Super_Gigabyte_Variant_Back.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "vivo-v40-lite-5g",
+    "name": "vivo V40 Lite 5G 256GB",
+    "cat": "dien-thoai",
+    "sku": "V40L-256",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Back_of_Galaxy_Note_10%2C_Galaxy_Note_10%2B_and_Galaxy_Note_10_Lite_20200220b.jpg/1280px-Back_of_Galaxy_Note_10%2C_Galaxy_Note_10%2B_and_Galaxy_Note_10_Lite_20200220b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "vivo-y36i-128gb",
+    "name": "vivo Y36i 128GB",
+    "cat": "dien-thoai",
+    "sku": "Y36I-128",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Foldable_Smartphones.jpg/1280px-Foldable_Smartphones.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "webcam-logitech-c920",
+    "name": "Webcam Logitech C920 Pro HD",
+    "cat": "camera",
+    "sku": "LOGI-C920",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/GoPro_Session_4_Camera.jpg/1280px-GoPro_Session_4_Camera.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "xiaomi-14t-256gb",
+    "name": "Xiaomi 14T 256GB",
+    "cat": "dien-thoai",
+    "sku": "XM14T-256",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Xiaomi_14T_Pro_and_Xiaomi_14T_at_the_Ayala_Malls_Central_Bloc_%282025-01-09%29.jpg/1280px-Xiaomi_14T_Pro_and_Xiaomi_14T_at_the_Ayala_Malls_Central_Bloc_%282025-01-09%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  {
+    "id": "xiaomi-pad-6",
+    "name": "Xiaomi Pad 6 128GB",
+    "cat": "may-tinh-bang",
+    "sku": "XMPAD6",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/3/39/Phat_Thai_kung_Chang_Khien_street_stall.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "xiaomi-redmi-note-13-pro",
+    "name": "Xiaomi Redmi Note 13 Pro 256GB",
+    "cat": "dien-thoai",
+    "sku": "RN13P-256",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/be/Redmi_Note_12_front.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=original"
+  },
+  {
+    "id": "xiaomi-watch-s3-47mm",
+    "name": "Xiaomi Watch S3 47mm",
+    "cat": "smartwatch",
+    "sku": "XMW-S3",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Microabrasions_on_Nike_GPS_Watch_%288868815536%29.jpg/1280px-Microabrasions_on_Nike_GPS_Watch_%288868815536%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  }
+]

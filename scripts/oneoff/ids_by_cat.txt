@@ -1,0 +1,222 @@
+## am-thanh
+ 1 d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av
+ 2 dac-amp-b-n-ifi-zen-dac-v2
+ 3 dac-amp-di-ng-fiio-ka13
+ 4 loa-bluetooth-anker-soundcore-2
+ 5 loa-bluetooth-anker-soundcore-motion-plus
+ 6 loa-bluetooth-harman-kardon-aura-studio-4
+ 7 loa-bluetooth-harman-kardon-onyx-studio-8
+ 8 loa-bluetooth-jbl-boombox-3
+ 9 loa-bluetooth-jbl-charge-5
+10 loa-bluetooth-jbl-flip6
+11 loa-bluetooth-marshall-acton-iii
+12 loa-bluetooth-marshall-emberton-ii
+13 loa-bluetooth-marshall-kilburn-ii
+14 loa-soundbar-samsung-b550
+15 tai-nghe-apple-airpods-4
+16 tai-nghe-jbl-tune-510bt
+17 tai-nghe-sony-wf1000xm5
+18 tai-nghe-sony-wh1000xm5
+
+## camera
+ 1 camera-360-insta360-x4-8k
+ 2 camera-an-ninh-ezviz-c6n-1080p
+ 3 camera-an-ninh-imou-ranger-2c-3mp-2k
+ 4 camera-an-ninh-xiaomi-c300-2k
+ 5 camera-b-t-i-dji-osmo-pocket-3-creator-combo
+ 6 camera-giam-sat-imou-2mp
+ 7 camera-giam-sat-xiaomi-c400
+ 8 camera-h-nh-ng-dji-osmo-action-4
+ 9 camera-h-nh-tr-nh-gopro-hero-11-black
+10 camera-h-nh-tr-nh-gopro-hero-12-black
+11 camera-ngo-i-tr-i-ezviz-h8c-2k-360
+12 camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k
+13 ch-n-m-y-nh-tripod-benro-t880ex
+14 may-anh-canon-eos-r50
+15 may-anh-fujifilm-x-t30-ii
+16 may-anh-sony-alpha-a6400
+17 u-c-th-nh-kingston-mobilelite-plus-sd
+18 webcam-logitech-c920
+
+## dien-thoai
+ 1 asus-rog-phone-7
+ 2 asus-rog-phone-8-pro
+ 3 galaxy-s24-ultra
+ 4 google-pixel-8-128gb
+ 5 honor-x9b-5g
+ 6 iphone-14-128gb
+ 7 iphone-15-128gb
+ 8 iphone-15-pro-max
+ 9 oppo-a79-5g
+10 oppo-reno12-f5g
+11 realme-12-pro-plus
+12 realme-c65-128gb
+13 samsung-galaxy-a55-5g
+14 samsung-galaxy-s24-fe
+15 vivo-v40-lite-5g
+16 vivo-y36i-128gb
+17 xiaomi-14t-256gb
+18 xiaomi-redmi-note-13-pro
+
+## gaming-gear
+ 1 b-n-di-chu-t-akko-world-tour-tokyo-deskmat
+ 2 b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl
+ 3 b-n-di-chu-t-benq-zowie-g-sr-ii
+ 4 b-n-di-chu-t-razer-gigantus-v2-xxl
+ 5 b-n-di-chu-t-steelseries-qck-heavy-xxl
+ 6 b-n-ph-m-c-akko-5075b-plus-dragon-ball-super
+ 7 b-n-ph-m-c-aula-f75
+ 8 b-n-ph-m-c-corsair-k70-max-rgb-magnetic
+ 9 b-n-ph-m-c-fl-esports-og87-retro
+10 b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless
+11 ban-phim-co-akko-3068b
+12 ban-phim-co-keychron-k8-pro
+13 chuot-logitech-g502-hero
+14 chuot-razer-deathadder-v3
+15 ghe-gaming-corsair-t3-rush
+16 tai-nghe-razer-blackshark-v2
+17 tai-nghe-steelseries-arctis-nova7
+18 tay-choi-8bitdo-pro2
+
+## laptop
+ 1 acer-aspire-7
+ 2 acer-aspire-lite-14
+ 3 acer-nitro-v15-rtx4060
+ 4 acer-predator-helios-16
+ 5 acer-swift-go-14
+ 6 acer-swift-go-14-ai
+ 7 asus-vivobook-15-x1504
+ 8 asus-zenbook-14-oled
+ 9 dell-inspiron-15-3530
+10 dell-xps-13
+11 dell-xps-14-9440
+12 hp-pavilion-15
+13 hp-victus-16
+14 lenovo-ideapad-3-15iah7
+15 lenovo-thinkbook-14-g6
+16 macbook-air-m2
+17 macbook-pro-14-m3
+18 msi-modern-14
+
+## linh-kien-pc
+ 1 case-nzxt-h5-flow
+ 2 cpu-amd-ryzen-5-7600x
+ 3 cpu-amd-ryzen-7-7800x3d
+ 4 cpu-intel-core-i5-14600kf
+ 5 cpu-intel-core-i7-14700k
+ 6 hdd-seagate-barracuda-2tb
+ 7 mainboard-asus-tuf-b760-plus
+ 8 mainboard-msi-b760m-a
+ 9 nguon-corsair-cx650
+10 nguon-msi-mag-a750bn
+11 ram-corsair-vengeance-16gb-ddr5
+12 ram-kingston-fury-32gb-ddr4
+13 ssd-samsung-980-pro-1tb
+14 ssd-wd-black-sn850x-1tb
+15 tan-nhiet-deepcool-ak620
+16 tan-nhiet-nzxt-kraken-240
+17 vga-asus-dual-rtx-4060
+18 vga-asus-tuf-rx-7800-xt
+19 vga-gigabyte-rtx-4060-ti
+20 vga-msi-rtx-4070-super
+
+## man-hinh
+ 1 m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz
+ 2 m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz
+ 3 m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz
+ 4 m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz
+ 5 m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz
+ 6 m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz
+ 7 m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz
+ 8 m-n-h-nh-benq-pd2705u-27-inch-4k-designvue
+ 9 m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac
+10 m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz
+11 m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips
+12 m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz
+13 man-hinh-asus-tuf-vg279q
+14 man-hinh-dell-24-s2421hn
+15 man-hinh-gaming-aoc-24g2
+16 man-hinh-lg-27up550-4k
+17 man-hinh-samsung-27-m5
+18 man-hinh-viewsonic-24
+
+## may-tinh-bang
+ 1 blackview-tab-18-256gb
+ 2 huawei-matepad-11-5s-papermatte
+ 3 huawei-matepad-pro-13-2
+ 4 huawei-matepad-se-11-inch
+ 5 ipad-10-64gb
+ 6 ipad-air-11-inch-m2-128gb
+ 7 ipad-air-13-inch-m2-128gb
+ 8 ipad-air-m2-128gb
+ 9 ipad-gen-9-64gb-wifi
+10 ipad-mini-6-64gb-wifi
+11 ipad-pro-11-inch-m4-256gb-wifi
+12 ipad-pro-13-inch-m4-256gb-wifi
+13 kindle-scribe-16gb-k-m-b-t
+14 lenovo-legion-y700-gen-2
+15 lenovo-tab-p12
+16 samsung-galaxy-tab-a9-plus
+17 samsung-galaxy-tab-s9-fe
+18 xiaomi-pad-6
+
+## pc-nguyen-bo
+ 1 all-in-one-apple-imac-24-inch-m3
+ 2 all-in-one-asus-zen-aio-24
+ 3 all-in-one-hp-pavilion-27-inch
+ 4 apple-mac-mini-m2
+ 5 apple-mac-studio-m2-max
+ 6 mini-pc-asus-nuc-14-pro
+ 7 mini-pc-minisforum-um780-xtx
+ 8 pc-do-hoa-ryzen7-rtx4070
+ 9 pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb
+10 pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb
+11 pc-gaming-amd-ryzen5-rtx4060
+12 pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb
+13 pc-gaming-intel-i5-rtx4060
+14 pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb
+15 pc-mini-amd-ryzen-5-5500u-16gb-512gb
+16 pc-mini-office-i5
+17 pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb
+18 pc-van-phong-intel-i3
+
+## phu-kien
+ 1 airpods-pro-2
+ 2 b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini
+ 3 b-t-c-m-ng-apple-pencil-pro
+ 4 b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng
+ 5 balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch
+ 6 balo-laptop-chong-soc
+ 7 ban-phim-co-a87
+ 8 c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning
+ 9 c-p-s-c-apple-thunderbolt-4-pro-1-8m
+10 c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m
+11 c-s-c-nhanh-anker-735-65w-ganprime-nano-ii
+12 c-s-c-nhanh-anker-prime-100w-gan-3-c-ng
+13 chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s
+14 gia-do-laptop-nhom
+15 hub-usb-c-7in1
+16 mieng-lot-chuot-gaming
+17 pin-du-phong-10000
+18 sac-gan-65w
+
+## smartwatch
+ 1 amazfit-active-42mm
+ 2 amazfit-bip-5-m-n-h-nh-to
+ 3 amazfit-gtr-4
+ 4 amazfit-t-rex-ultra
+ 5 apple-watch-s9-45mm
+ 6 apple-watch-se-2023-40mm-gps
+ 7 apple-watch-se-2023-44mm-gps
+ 8 apple-watch-series-9-41mm-gps-vi-n-nh-m
+ 9 apple-watch-series-9-45mm-gps-vi-n-nh-m
+10 apple-watch-ultra-2-gps-cellular-49mm-titan
+11 coros-apex-2-pro-kilian-jornet-edition
+12 coros-pace-3-d-y-v-i
+13 garmin-epix-pro-gen-2-47mm-sapphire
+14 garmin-fenix-7-pro-sapphire-solar
+15 ng-h-nh-v-tr-em-mykid-4g-viettel
+16 samsung-galaxy-watch6-44mm
+17 smartband-xiaomi-band-8-pro
+18 xiaomi-watch-s3-47mm
+

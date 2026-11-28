@@ -1,0 +1,1402 @@
+[
+  {
+    "id": "acer-aspire-7",
+    "name": "Acer Aspire 7 (Core i5-12450H / RTX 2050)",
+    "cat": "laptop",
+    "img": "assets/products/acer-aspire-7_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "acer-aspire-lite-14",
+    "name": "Acer Aspire Lite 14",
+    "cat": "laptop",
+    "img": "assets/products/acer-aspire-lite-14_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "acer-nitro-v15-rtx4060",
+    "name": "Acer Nitro V15 (Core i7-13650HX / RTX 4060)",
+    "cat": "laptop",
+    "img": "assets/products/acer-nitro-v15-rtx4060_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "acer-predator-helios-16",
+    "name": "Acer Predator Helios 16",
+    "cat": "laptop",
+    "img": "assets/products/acer-predator-helios-16_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "acer-swift-go-14",
+    "name": "Acer Swift Go 14 (Core Ultra 5 125H)",
+    "cat": "laptop",
+    "img": "assets/products/acer-swift-go-14_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "acer-swift-go-14-ai",
+    "name": "Acer Swift Go 14 AI",
+    "cat": "laptop",
+    "img": "assets/products/acer-swift-go-14-ai_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "airpods-pro-2",
+    "name": "Apple AirPods Pro 2 (USB-C)",
+    "cat": "phu-kien",
+    "img": "assets/products/airpods-pro-2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "all-in-one-apple-imac-24-inch-m3",
+    "name": "All-in-One Apple iMac 24 inch M3",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/all-in-one-apple-imac-24-inch-m3_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "all-in-one-asus-zen-aio-24",
+    "name": "All-in-One ASUS Zen AIO 24 (Ryzen 5 7530U)",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/all-in-one-asus-zen-aio-24_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "all-in-one-hp-pavilion-27-inch",
+    "name": "All-in-One HP Pavilion 27 inch (i7-13700T)",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/all-in-one-hp-pavilion-27-inch_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "amazfit-active-42mm",
+    "name": "Amazfit Active 42mm",
+    "cat": "smartwatch",
+    "img": "assets/products/amazfit-active-42mm_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "amazfit-bip-5-m-n-h-nh-to",
+    "name": "Amazfit Bip 5 Màn Hình To",
+    "cat": "smartwatch",
+    "img": "assets/products/amazfit-bip-5-m-n-h-nh-to_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "amazfit-gtr-4",
+    "name": "Amazfit GTR 4",
+    "cat": "smartwatch",
+    "img": "assets/products/amazfit-gtr-4_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "amazfit-t-rex-ultra",
+    "name": "Amazfit T-Rex Ultra",
+    "cat": "smartwatch",
+    "img": "assets/products/amazfit-t-rex-ultra_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-mac-mini-m2",
+    "name": "Apple Mac Mini M2",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/apple-mac-mini-m2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-mac-studio-m2-max",
+    "name": "Apple Mac Studio M2 Max",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/apple-mac-studio-m2-max_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-s9-45mm",
+    "name": "Apple Watch Series 9 45mm",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-s9-45mm_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-se-2023-40mm-gps",
+    "name": "Apple Watch SE 2023 40mm GPS",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-se-2023-40mm-gps_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-se-2023-44mm-gps",
+    "name": "Apple Watch SE 2023 44mm GPS",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-se-2023-44mm-gps_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-series-9-41mm-gps-vi-n-nh-m",
+    "name": "Apple Watch Series 9 41mm GPS Viền Nhôm",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-series-9-41mm-gps-vi-n-nh-m_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-series-9-45mm-gps-vi-n-nh-m",
+    "name": "Apple Watch Series 9 45mm GPS Viền Nhôm",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-series-9-45mm-gps-vi-n-nh-m_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "apple-watch-ultra-2-gps-cellular-49mm-titan",
+    "name": "Apple Watch Ultra 2 GPS + Cellular 49mm Titan",
+    "cat": "smartwatch",
+    "img": "assets/products/apple-watch-ultra-2-gps-cellular-49mm-titan_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "asus-rog-phone-7",
+    "name": "ASUS ROG Phone 7",
+    "cat": "dien-thoai",
+    "img": "assets/products/asus-rog-phone-7_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "asus-rog-phone-8-pro",
+    "name": "ASUS ROG Phone 8 Pro",
+    "cat": "dien-thoai",
+    "img": "assets/products/asus-rog-phone-8-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "asus-vivobook-15-x1504",
+    "name": "ASUS Vivobook 15 X1504 (Core i5-1335U)",
+    "cat": "laptop",
+    "img": "assets/products/asus-vivobook-15-x1504_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "asus-zenbook-14-oled",
+    "name": "ASUS Zenbook 14 OLED (Core Ultra 5 125H)",
+    "cat": "laptop",
+    "img": "assets/products/asus-zenbook-14-oled_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-di-chu-t-akko-world-tour-tokyo-deskmat",
+    "name": "Bàn di chuột Akko World Tour Tokyo Deskmat",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-di-chu-t-akko-world-tour-tokyo-deskmat_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl",
+    "name": "Bàn di chuột Artisan Ninja FX Zero XSOFT XL",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-di-chu-t-artisan-ninja-fx-zero-xsoft-xl_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-di-chu-t-benq-zowie-g-sr-ii",
+    "name": "Bàn di chuột BenQ ZOWIE G-SR II",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-di-chu-t-benq-zowie-g-sr-ii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-di-chu-t-razer-gigantus-v2-xxl",
+    "name": "Bàn di chuột Razer Gigantus V2 XXL",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-di-chu-t-razer-gigantus-v2-xxl_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-di-chu-t-steelseries-qck-heavy-xxl",
+    "name": "Bàn di chuột SteelSeries QcK Heavy XXL",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-di-chu-t-steelseries-qck-heavy-xxl_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-c-akko-5075b-plus-dragon-ball-super",
+    "name": "Bàn phím cơ Akko 5075B Plus Dragon Ball Super",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-ph-m-c-akko-5075b-plus-dragon-ball-super_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-c-aula-f75",
+    "name": "Bàn phím cơ Aula F75",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-ph-m-c-aula-f75_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-c-corsair-k70-max-rgb-magnetic",
+    "name": "Bàn phím cơ Corsair K70 MAX RGB Magnetic",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-ph-m-c-corsair-k70-max-rgb-magnetic_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-c-fl-esports-og87-retro",
+    "name": "Bàn phím cơ FL-Esports OG87 Retro",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-ph-m-c-fl-esports-og87-retro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless",
+    "name": "Bàn phím cơ Keychron Q1 Pro QMK/VIA Wireless",
+    "cat": "gaming-gear",
+    "img": "assets/products/b-n-ph-m-c-keychron-q1-pro-qmk-via-wireless_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini",
+    "name": "Bàn Phím Không Dây Logitech MX Keys Mini",
+    "cat": "phu-kien",
+    "img": "assets/products/b-n-ph-m-kh-ng-d-y-logitech-mx-keys-mini_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-t-c-m-ng-apple-pencil-pro",
+    "name": "Bút Cảm Ứng Apple Pencil Pro",
+    "cat": "phu-kien",
+    "img": "assets/products/b-t-c-m-ng-apple-pencil-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng",
+    "name": "Bộ Vệ Sinh Bàn Phím Tai Nghe 7 in 1 Đa Năng",
+    "cat": "phu-kien",
+    "img": "assets/products/b-v-sinh-b-n-ph-m-tai-nghe-7-in-1-a-n-ng_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch",
+    "name": "Balo Laptop Chống Sốc Tomtoc Navigator T66 16 inch",
+    "cat": "phu-kien",
+    "img": "assets/products/balo-laptop-ch-ng-s-c-tomtoc-navigator-t66-16-inch_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "balo-laptop-chong-soc",
+    "name": "Balo laptop chống sốc 15.6 inch",
+    "cat": "phu-kien",
+    "img": "assets/products/balo-laptop-chong-soc_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ban-phim-co-a87",
+    "name": "Bàn phím cơ A87 (switch Red)",
+    "cat": "phu-kien",
+    "img": "assets/products/ban-phim-co-a87_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ban-phim-co-akko-3068b",
+    "name": "Bàn phím cơ Akko 3068B Plus",
+    "cat": "gaming-gear",
+    "img": "assets/products/ban-phim-co-akko-3068b_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ban-phim-co-keychron-k8-pro",
+    "name": "Bàn phím cơ Keychron K8 Pro",
+    "cat": "gaming-gear",
+    "img": "assets/products/ban-phim-co-keychron-k8-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "blackview-tab-18-256gb",
+    "name": "Blackview Tab 18",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/blackview-tab-18-256gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning",
+    "name": "Cáp Sạc Anker PowerLine III Flow Type-C to Lightning",
+    "cat": "phu-kien",
+    "img": "assets/products/c-p-s-c-anker-powerline-iii-flow-type-c-to-lightning_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "c-p-s-c-apple-thunderbolt-4-pro-1-8m",
+    "name": "Cáp Sạc Apple Thunderbolt 4 Pro 1.8m",
+    "cat": "phu-kien",
+    "img": "assets/products/c-p-s-c-apple-thunderbolt-4-pro-1-8m_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m",
+    "name": "Cáp Sạc Nhanh C to C Ugreen 100W Bọc Dù 2m",
+    "cat": "phu-kien",
+    "img": "assets/products/c-p-s-c-nhanh-c-to-c-ugreen-100w-b-c-d-2m_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "c-s-c-nhanh-anker-735-65w-ganprime-nano-ii",
+    "name": "Củ Sạc Nhanh Anker 735 65W GaNPrime Nano II",
+    "cat": "phu-kien",
+    "img": "assets/products/c-s-c-nhanh-anker-735-65w-ganprime-nano-ii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "c-s-c-nhanh-anker-prime-100w-gan-3-c-ng",
+    "name": "Củ Sạc Nhanh Anker Prime 100W GaN 3 Cổng",
+    "cat": "phu-kien",
+    "img": "assets/products/c-s-c-nhanh-anker-prime-100w-gan-3-c-ng_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-360-insta360-x4-8k",
+    "name": "Camera 360 Độ Insta360 X4 8K",
+    "cat": "camera",
+    "img": "assets/products/camera-360-insta360-x4-8k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-an-ninh-ezviz-c6n-1080p",
+    "name": "Camera An Ninh Ezviz C6N 1080p",
+    "cat": "camera",
+    "img": "assets/products/camera-an-ninh-ezviz-c6n-1080p_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-an-ninh-imou-ranger-2c-3mp-2k",
+    "name": "Camera An Ninh Imou Ranger 2C 3MP 2K",
+    "cat": "camera",
+    "img": "assets/products/camera-an-ninh-imou-ranger-2c-3mp-2k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-an-ninh-xiaomi-c300-2k",
+    "name": "Camera An Ninh Xiaomi C300 2K",
+    "cat": "camera",
+    "img": "assets/products/camera-an-ninh-xiaomi-c300-2k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-b-t-i-dji-osmo-pocket-3-creator-combo",
+    "name": "Camera Bỏ Túi DJI Osmo Pocket 3 Creator Combo",
+    "cat": "camera",
+    "img": "assets/products/camera-b-t-i-dji-osmo-pocket-3-creator-combo_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-giam-sat-imou-2mp",
+    "name": "Camera giám sát Imou 2MP trong nhà",
+    "cat": "camera",
+    "img": "assets/products/camera-giam-sat-imou-2mp_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-giam-sat-xiaomi-c400",
+    "name": "Camera giám sát Xiaomi C400",
+    "cat": "camera",
+    "img": "assets/products/camera-giam-sat-xiaomi-c400_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-h-nh-ng-dji-osmo-action-4",
+    "name": "Camera Hành Động DJI Osmo Action 4",
+    "cat": "camera",
+    "img": "assets/products/camera-h-nh-ng-dji-osmo-action-4_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-h-nh-tr-nh-gopro-hero-11-black",
+    "name": "Camera Hành Trình GoPro Hero 11 Black",
+    "cat": "camera",
+    "img": "assets/products/camera-h-nh-tr-nh-gopro-hero-11-black_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-h-nh-tr-nh-gopro-hero-12-black",
+    "name": "Camera Hành Trình GoPro Hero 12 Black",
+    "cat": "camera",
+    "img": "assets/products/camera-h-nh-tr-nh-gopro-hero-12-black_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-ngo-i-tr-i-ezviz-h8c-2k-360",
+    "name": "Camera Ngoài Trời Ezviz H8c 2K 360",
+    "cat": "camera",
+    "img": "assets/products/camera-ngo-i-tr-i-ezviz-h8c-2k-360_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k",
+    "name": "Camera Ngoài Trời Imou Cruiser 2 5MP 3K",
+    "cat": "camera",
+    "img": "assets/products/camera-ngo-i-tr-i-imou-cruiser-2-5mp-3k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "case-nzxt-h5-flow",
+    "name": "Vỏ case NZXT H5 Flow",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/case-nzxt-h5-flow_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ch-n-m-y-nh-tripod-benro-t880ex",
+    "name": "Chân Máy Ảnh Tripod Benro T880EX",
+    "cat": "camera",
+    "img": "assets/products/ch-n-m-y-nh-tripod-benro-t880ex_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s",
+    "name": "Chuột Không Dây Công Thái Học Logitech MX Master 3S",
+    "cat": "phu-kien",
+    "img": "assets/products/chu-t-kh-ng-d-y-c-ng-th-i-h-c-logitech-mx-master-3s_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "chuot-logitech-g502-hero",
+    "name": "Chuột Logitech G502 HERO",
+    "cat": "gaming-gear",
+    "img": "assets/products/chuot-logitech-g502-hero_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "chuot-razer-deathadder-v3",
+    "name": "Chuột Razer DeathAdder V3",
+    "cat": "gaming-gear",
+    "img": "assets/products/chuot-razer-deathadder-v3_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "coros-apex-2-pro-kilian-jornet-edition",
+    "name": "Coros Apex 2 Pro Kilian Jornet Edition",
+    "cat": "smartwatch",
+    "img": "assets/products/coros-apex-2-pro-kilian-jornet-edition_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "coros-pace-3-d-y-v-i",
+    "name": "Coros Pace 3 Dây Vải",
+    "cat": "smartwatch",
+    "img": "assets/products/coros-pace-3-d-y-v-i_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "cpu-amd-ryzen-5-7600x",
+    "name": "CPU AMD Ryzen 5 7600X",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/cpu-amd-ryzen-5-7600x_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "cpu-amd-ryzen-7-7800x3d",
+    "name": "CPU AMD Ryzen 7 7800X3D",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/cpu-amd-ryzen-7-7800x3d_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "cpu-intel-core-i5-14600kf",
+    "name": "CPU Intel Core i5-14600KF",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/cpu-intel-core-i5-14600kf_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "cpu-intel-core-i7-14700k",
+    "name": "CPU Intel Core i7-14700K",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/cpu-intel-core-i7-14700k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av",
+    "name": "Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV",
+    "cat": "am-thanh",
+    "img": "assets/products/d-y-c-p-m-thanh-ugreen-3-5mm-sang-rca-av_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "dac-amp-b-n-ifi-zen-dac-v2",
+    "name": "DAC/AMP Để Bàn iFi Zen DAC V2",
+    "cat": "am-thanh",
+    "img": "assets/products/dac-amp-b-n-ifi-zen-dac-v2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "dac-amp-di-ng-fiio-ka13",
+    "name": "DAC/AMP Di Động FiiO KA13",
+    "cat": "am-thanh",
+    "img": "assets/products/dac-amp-di-ng-fiio-ka13_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "dell-inspiron-15-3530",
+    "name": "Dell Inspiron 15 3530 (Core i5-1335U)",
+    "cat": "laptop",
+    "img": "assets/products/dell-inspiron-15-3530_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "dell-xps-13",
+    "name": "Dell XPS 13 9340 (Core Ultra 5)",
+    "cat": "laptop",
+    "img": "assets/products/dell-xps-13_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "dell-xps-14-9440",
+    "name": "Dell XPS 14 9440 (Core Ultra 7 155H)",
+    "cat": "laptop",
+    "img": "assets/products/dell-xps-14-9440_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "galaxy-s24-ultra",
+    "name": "Samsung Galaxy S24 Ultra",
+    "cat": "dien-thoai",
+    "img": "assets/products/galaxy-s24-ultra_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "garmin-epix-pro-gen-2-47mm-sapphire",
+    "name": "Garmin Epix Pro Gen 2 47mm Sapphire",
+    "cat": "smartwatch",
+    "img": "assets/products/garmin-epix-pro-gen-2-47mm-sapphire_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "garmin-fenix-7-pro-sapphire-solar",
+    "name": "Garmin Fenix 7 Pro Sapphire Solar",
+    "cat": "smartwatch",
+    "img": "assets/products/garmin-fenix-7-pro-sapphire-solar_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ghe-gaming-corsair-t3-rush",
+    "name": "Ghế gaming Corsair T3 Rush",
+    "cat": "gaming-gear",
+    "img": "assets/products/ghe-gaming-corsair-t3-rush_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "gia-do-laptop-nhom",
+    "name": "Giá đỡ laptop nhôm",
+    "cat": "phu-kien",
+    "img": "assets/products/gia-do-laptop-nhom_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "google-pixel-8-128gb",
+    "name": "Google Pixel 8",
+    "cat": "dien-thoai",
+    "img": "assets/products/google-pixel-8-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "hdd-seagate-barracuda-2tb",
+    "name": "HDD Seagate Barracuda 2TB 7200rpm",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/hdd-seagate-barracuda-2tb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "honor-x9b-5g",
+    "name": "HONOR X9b 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/honor-x9b-5g_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "hp-pavilion-15",
+    "name": "HP Pavilion 15 (Core i5-1335U)",
+    "cat": "laptop",
+    "img": "assets/products/hp-pavilion-15_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "hp-victus-16",
+    "name": "HP Victus 16 (Core i7-13620H / RTX 4050)",
+    "cat": "laptop",
+    "img": "assets/products/hp-victus-16_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "huawei-matepad-11-5s-papermatte",
+    "name": "Huawei MatePad 11.5S PaperMatte",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/huawei-matepad-11-5s-papermatte_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "huawei-matepad-pro-13-2",
+    "name": "Huawei MatePad Pro 13.2",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/huawei-matepad-pro-13-2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "huawei-matepad-se-11-inch",
+    "name": "Huawei MatePad SE 11 inch",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/huawei-matepad-se-11-inch_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "hub-usb-c-7in1",
+    "name": "Hub USB-C 7 in 1",
+    "cat": "phu-kien",
+    "img": "assets/products/hub-usb-c-7in1_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-10-64gb",
+    "name": "iPad 10.9\"",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-10-64gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-air-11-inch-m2-128gb",
+    "name": "iPad Air 11 inch M2",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-air-11-inch-m2-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-air-13-inch-m2-128gb",
+    "name": "iPad Air 13 inch M2",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-air-13-inch-m2-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-air-m2-128gb",
+    "name": "iPad Air 11\" M2",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-air-m2-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-gen-9-64gb-wifi",
+    "name": "iPad Gen 9 WiFi",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-gen-9-64gb-wifi_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-mini-6-64gb-wifi",
+    "name": "iPad Mini 6 WiFi",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-mini-6-64gb-wifi_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-pro-11-inch-m4-256gb-wifi",
+    "name": "iPad Pro 11 inch M4 WiFi",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-pro-11-inch-m4-256gb-wifi_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ipad-pro-13-inch-m4-256gb-wifi",
+    "name": "iPad Pro 13 inch M4 WiFi",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/ipad-pro-13-inch-m4-256gb-wifi_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "iphone-14-128gb",
+    "name": "iPhone 14",
+    "cat": "dien-thoai",
+    "img": "assets/products/iphone-14-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "iphone-15-128gb",
+    "name": "iPhone 15",
+    "cat": "dien-thoai",
+    "img": "assets/products/iphone-15-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "iphone-15-pro-max",
+    "name": "iPhone 15 Pro Max",
+    "cat": "dien-thoai",
+    "img": "assets/products/iphone-15-pro-max_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "kindle-scribe-16gb-k-m-b-t",
+    "name": "Kindle Scribe kèm Bút",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/kindle-scribe-16gb-k-m-b-t_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "lenovo-ideapad-3-15iah7",
+    "name": "Lenovo IdeaPad 3 15IAH7 (Core i5-12320U)",
+    "cat": "laptop",
+    "img": "assets/products/lenovo-ideapad-3-15iah7_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "lenovo-legion-y700-gen-2",
+    "name": "Lenovo Legion Y700 Gen 2",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/lenovo-legion-y700-gen-2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "lenovo-tab-p12",
+    "name": "Lenovo Tab P12",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/lenovo-tab-p12_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "lenovo-thinkbook-14-g6",
+    "name": "Lenovo ThinkBook 14 G6 (Core i5-13500H)",
+    "cat": "laptop",
+    "img": "assets/products/lenovo-thinkbook-14-g6_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-anker-soundcore-2",
+    "name": "Loa Bluetooth Anker Soundcore 2",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-anker-soundcore-2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-anker-soundcore-motion-plus",
+    "name": "Loa Bluetooth Anker Soundcore Motion Plus",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-anker-soundcore-motion-plus_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-harman-kardon-aura-studio-4",
+    "name": "Loa Bluetooth Harman Kardon Aura Studio 4",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-harman-kardon-aura-studio-4_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-harman-kardon-onyx-studio-8",
+    "name": "Loa Bluetooth Harman Kardon Onyx Studio 8",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-harman-kardon-onyx-studio-8_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-jbl-boombox-3",
+    "name": "Loa Bluetooth JBL Boombox 3",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-jbl-boombox-3_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-jbl-charge-5",
+    "name": "Loa Bluetooth JBL Charge 5",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-jbl-charge-5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-jbl-flip6",
+    "name": "Loa Bluetooth JBL Flip 6",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-jbl-flip6_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-marshall-acton-iii",
+    "name": "Loa Bluetooth Marshall Acton III",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-marshall-acton-iii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-marshall-emberton-ii",
+    "name": "Loa Bluetooth Marshall Emberton II",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-marshall-emberton-ii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-bluetooth-marshall-kilburn-ii",
+    "name": "Loa Bluetooth Marshall Kilburn II",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-bluetooth-marshall-kilburn-ii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "loa-soundbar-samsung-b550",
+    "name": "Loa Soundbar Samsung B550",
+    "cat": "am-thanh",
+    "img": "assets/products/loa-soundbar-samsung-b550_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz",
+    "name": "Màn hình Acer Nitro VG240Y M3 24 inch IPS 180Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-acer-nitro-vg240y-m3-24-inch-ips-180hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz",
+    "name": "Màn hình Acer Predator XB273U V3 27 inch 2K 180Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-acer-predator-xb273u-v3-27-inch-2k-180hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz",
+    "name": "Màn hình AOC 24G4 24 inch Fast IPS 180Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-aoc-24g4-24-inch-fast-ips-180hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz",
+    "name": "Màn hình AOC Q27G2S/EU 27 inch 2K IPS 165Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-aoc-q27g2s-eu-27-inch-2k-ips-165hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz",
+    "name": "Màn hình ASUS ROG Swift OLED PG27AQDM 27 inch 2K 240Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-asus-rog-swift-oled-pg27aqdm-27-inch-2k-240hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz",
+    "name": "Màn hình ASUS TUF Gaming VG259QR 24.5 inch 165Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-asus-tuf-gaming-vg259qr-24-5-inch-165hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz",
+    "name": "Màn hình BenQ MOBIUZ EX2710Q 27 inch 2K 165Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-benq-mobiuz-ex2710q-27-inch-2k-165hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-benq-pd2705u-27-inch-4k-designvue",
+    "name": "Màn hình BenQ PD2705U 27 inch 4K DesignVue",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-benq-pd2705u-27-inch-4k-designvue_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac",
+    "name": "Màn hình BenQ ZOWIE XL2546K 24.5 inch 240Hz DyAc+",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-benq-zowie-xl2546k-24-5-inch-240hz-dyac_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz",
+    "name": "Màn hình Cong LG UltraWide 34WP65C 34 inch WQHD 160Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-cong-lg-ultrawide-34wp65c-34-inch-wqhd-160hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips",
+    "name": "Màn hình Dell Pro P2422H 24 inch FHD IPS",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-dell-pro-p2422h-24-inch-fhd-ips_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz",
+    "name": "Màn hình Dell UltraSharp U2724D 27 inch 2K 120Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/m-n-h-nh-dell-ultrasharp-u2724d-27-inch-2k-120hz_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "macbook-air-m2",
+    "name": "MacBook Air 13-inch M2",
+    "cat": "laptop",
+    "img": "assets/products/macbook-air-m2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "macbook-pro-14-m3",
+    "name": "MacBook Pro 14\" M3",
+    "cat": "laptop",
+    "img": "assets/products/macbook-pro-14-m3_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "mainboard-asus-tuf-b760-plus",
+    "name": "Mainboard ASUS TUF Gaming B760-PLUS WIFI D4",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/mainboard-asus-tuf-b760-plus_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "mainboard-msi-b760m-a",
+    "name": "Mainboard MSI PRO B760M-A WIFI DDR4",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/mainboard-msi-b760m-a_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-asus-tuf-vg279q",
+    "name": "Màn hình Gaming ASUS TUF VG279Q1A 165Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-asus-tuf-vg279q_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-dell-24-s2421hn",
+    "name": "Màn hình Dell 24\" S2421HN IPS 75Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-dell-24-s2421hn_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-gaming-aoc-24g2",
+    "name": "Màn hình Gaming AOC 24G2 144Hz",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-gaming-aoc-24g2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-lg-27up550-4k",
+    "name": "Màn hình LG 27\" 27UP550 4K IPS",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-lg-27up550-4k_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-samsung-27-m5",
+    "name": "Màn hình Samsung 27\" M5 Smart",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-samsung-27-m5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "man-hinh-viewsonic-24",
+    "name": "Màn hình ViewSonic 24\" VA2432-H",
+    "cat": "man-hinh",
+    "img": "assets/products/man-hinh-viewsonic-24_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "may-anh-canon-eos-r50",
+    "name": "Máy ảnh Canon EOS R50 Kit 18-45mm",
+    "cat": "camera",
+    "img": "assets/products/may-anh-canon-eos-r50_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "may-anh-fujifilm-x-t30-ii",
+    "name": "Máy ảnh Fujifilm X-T30 II Kit 15-45mm",
+    "cat": "camera",
+    "img": "assets/products/may-anh-fujifilm-x-t30-ii_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "may-anh-sony-alpha-a6400",
+    "name": "Máy ảnh Sony Alpha A6400 Kit 16-50mm",
+    "cat": "camera",
+    "img": "assets/products/may-anh-sony-alpha-a6400_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "mieng-lot-chuot-gaming",
+    "name": "Miếng lót chuột gaming 900x400mm",
+    "cat": "phu-kien",
+    "img": "assets/products/mieng-lot-chuot-gaming_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "mini-pc-asus-nuc-14-pro",
+    "name": "Mini PC ASUS NUC 14 Pro (Ultra 7 155H)",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/mini-pc-asus-nuc-14-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "mini-pc-minisforum-um780-xtx",
+    "name": "Mini PC Minisforum UM780 XTX (Ryzen 7 7840HS)",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/mini-pc-minisforum-um780-xtx_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "msi-modern-14",
+    "name": "MSI Modern 14 C12M (Core i5-12450H)",
+    "cat": "laptop",
+    "img": "assets/products/msi-modern-14_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ng-h-nh-v-tr-em-mykid-4g-viettel",
+    "name": "Đồng Hồ Định Vị Trẻ Em MyKID 4G Viettel",
+    "cat": "smartwatch",
+    "img": "assets/products/ng-h-nh-v-tr-em-mykid-4g-viettel_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "nguon-corsair-cx650",
+    "name": "Nguồn Corsair CX650 650W 80 Plus Bronze",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/nguon-corsair-cx650_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "nguon-msi-mag-a750bn",
+    "name": "Nguồn MSI MAG A750BN 750W 80 Plus Bronze",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/nguon-msi-mag-a750bn_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "oppo-a79-5g",
+    "name": "OPPO A79 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/oppo-a79-5g_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "oppo-reno12-f5g",
+    "name": "OPPO Reno 12 F 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/oppo-reno12-f5g_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-do-hoa-ryzen7-rtx4070",
+    "name": "PC Đồ họa AMD Ryzen 7 5700X / RTX 4070",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-do-hoa-ryzen7-rtx4070_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb",
+    "name": "PC Gaming AMD Ryzen 5 7600 / RTX 4060 Ti",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-gaming-amd-ryzen-5-7600-rtx-4060-ti-16gb-512gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb",
+    "name": "PC Gaming AMD Ryzen 7 7800X3D / RTX 4070 Super",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-gaming-amd-ryzen-7-7800x3d-rtx-4070-super-32gb-1tb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-gaming-amd-ryzen5-rtx4060",
+    "name": "PC Gaming AMD Ryzen 5 5600 / RTX 4060",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-gaming-amd-ryzen5-rtx4060_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb",
+    "name": "PC Gaming Intel Core i7-13700KF / RTX 4060 Ti",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-gaming-intel-core-i7-13700kf-rtx-4060-ti-16gb-512gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-gaming-intel-i5-rtx4060",
+    "name": "PC Gaming Intel i5-12400F / RTX 4060",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-gaming-intel-i5-rtx4060_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb",
+    "name": "PC Đồ họa AMD Ryzen 7 7700X / RTX 4080",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-h-a-amd-ryzen-7-7700x-rtx-4080-32gb-1tb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-mini-amd-ryzen-5-5500u-16gb-512gb",
+    "name": "PC Mini AMD Ryzen 5 5500U",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-mini-amd-ryzen-5-5500u-16gb-512gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-mini-office-i5",
+    "name": "PC Mini Intel i5-1240P",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-mini-office-i5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb",
+    "name": "PC Văn phòng Intel Core i5-12400",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-v-n-ph-ng-intel-core-i5-12400-16gb-512gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pc-van-phong-intel-i3",
+    "name": "PC Văn phòng Intel i3-12100",
+    "cat": "pc-nguyen-bo",
+    "img": "assets/products/pc-van-phong-intel-i3_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "pin-du-phong-10000",
+    "name": "Sạc dự phòng 10000mAh 22.5W",
+    "cat": "phu-kien",
+    "img": "assets/products/pin-du-phong-10000_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ram-corsair-vengeance-16gb-ddr5",
+    "name": "RAM Corsair Vengeance 16GB DDR5 5600MHz",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/ram-corsair-vengeance-16gb-ddr5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ram-kingston-fury-32gb-ddr4",
+    "name": "RAM Kingston Fury Beast 32GB DDR4 3200MHz",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/ram-kingston-fury-32gb-ddr4_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "realme-12-pro-plus",
+    "name": "realme 12 Pro+ 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/realme-12-pro-plus_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "realme-c65-128gb",
+    "name": "realme C65",
+    "cat": "dien-thoai",
+    "img": "assets/products/realme-c65-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "sac-gan-65w",
+    "name": "Sạc nhanh GaN 65W PD 2 cổng",
+    "cat": "phu-kien",
+    "img": "assets/products/sac-gan-65w_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "samsung-galaxy-a55-5g",
+    "name": "Samsung Galaxy A55 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/samsung-galaxy-a55-5g_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "samsung-galaxy-s24-fe",
+    "name": "Samsung Galaxy S24 FE",
+    "cat": "dien-thoai",
+    "img": "assets/products/samsung-galaxy-s24-fe_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "samsung-galaxy-tab-a9-plus",
+    "name": "Samsung Galaxy Tab A9+",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/samsung-galaxy-tab-a9-plus_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "samsung-galaxy-tab-s9-fe",
+    "name": "Samsung Galaxy Tab S9 FE",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/samsung-galaxy-tab-s9-fe_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "samsung-galaxy-watch6-44mm",
+    "name": "Samsung Galaxy Watch6 44mm",
+    "cat": "smartwatch",
+    "img": "assets/products/samsung-galaxy-watch6-44mm_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "smartband-xiaomi-band-8-pro",
+    "name": "Vòng tay Xiaomi Band 8 Pro",
+    "cat": "smartwatch",
+    "img": "assets/products/smartband-xiaomi-band-8-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ssd-samsung-980-pro-1tb",
+    "name": "SSD Samsung 980 PRO 1TB NVMe PCIe 4.0",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/ssd-samsung-980-pro-1tb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "ssd-wd-black-sn850x-1tb",
+    "name": "SSD WD Black SN850X 1TB NVMe PCIe 4.0",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/ssd-wd-black-sn850x-1tb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-apple-airpods-4",
+    "name": "Tai nghe Apple AirPods 4",
+    "cat": "am-thanh",
+    "img": "assets/products/tai-nghe-apple-airpods-4_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-jbl-tune-510bt",
+    "name": "Tai nghe JBL Tune 510BT",
+    "cat": "am-thanh",
+    "img": "assets/products/tai-nghe-jbl-tune-510bt_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-razer-blackshark-v2",
+    "name": "Tai nghe Razer BlackShark V2 X",
+    "cat": "gaming-gear",
+    "img": "assets/products/tai-nghe-razer-blackshark-v2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-sony-wf1000xm5",
+    "name": "Tai nghe Sony WF-1000XM5",
+    "cat": "am-thanh",
+    "img": "assets/products/tai-nghe-sony-wf1000xm5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-sony-wh1000xm5",
+    "name": "Tai nghe Sony WH-1000XM5",
+    "cat": "am-thanh",
+    "img": "assets/products/tai-nghe-sony-wh1000xm5_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tai-nghe-steelseries-arctis-nova7",
+    "name": "Tai nghe SteelSeries Arctis Nova 7",
+    "cat": "gaming-gear",
+    "img": "assets/products/tai-nghe-steelseries-arctis-nova7_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tan-nhiet-deepcool-ak620",
+    "name": "Tản nhiệt khí DeepCool AK620",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/tan-nhiet-deepcool-ak620_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tan-nhiet-nzxt-kraken-240",
+    "name": "Tản nhiệt nước NZXT Kraken 240",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/tan-nhiet-nzxt-kraken-240_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "tay-choi-8bitdo-pro2",
+    "name": "Tay cầm 8BitDo Pro 2",
+    "cat": "gaming-gear",
+    "img": "assets/products/tay-choi-8bitdo-pro2_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "u-c-th-nh-kingston-mobilelite-plus-sd",
+    "name": "Đầu Đọc Thẻ Nhớ Kingston MobileLite Plus SD",
+    "cat": "camera",
+    "img": "assets/products/u-c-th-nh-kingston-mobilelite-plus-sd_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vga-asus-dual-rtx-4060",
+    "name": "VGA ASUS Dual GeForce RTX 4060 8GB",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/vga-asus-dual-rtx-4060_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vga-asus-tuf-rx-7800-xt",
+    "name": "VGA ASUS TUF Gaming Radeon RX 7800 XT 16GB",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/vga-asus-tuf-rx-7800-xt_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vga-gigabyte-rtx-4060-ti",
+    "name": "VGA Gigabyte GeForce RTX 4060 Ti 8GB",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/vga-gigabyte-rtx-4060-ti_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vga-msi-rtx-4070-super",
+    "name": "VGA MSI GeForce RTX 4070 Super 12GB",
+    "cat": "linh-kien-pc",
+    "img": "assets/products/vga-msi-rtx-4070-super_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vivo-v40-lite-5g",
+    "name": "vivo V40 Lite 5G",
+    "cat": "dien-thoai",
+    "img": "assets/products/vivo-v40-lite-5g_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "vivo-y36i-128gb",
+    "name": "vivo Y36i",
+    "cat": "dien-thoai",
+    "img": "assets/products/vivo-y36i-128gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "webcam-logitech-c920",
+    "name": "Webcam Logitech C920 Pro HD",
+    "cat": "camera",
+    "img": "assets/products/webcam-logitech-c920_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "xiaomi-14t-256gb",
+    "name": "Xiaomi 14T",
+    "cat": "dien-thoai",
+    "img": "assets/products/xiaomi-14t-256gb_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "xiaomi-pad-6",
+    "name": "Xiaomi Pad 6",
+    "cat": "may-tinh-bang",
+    "img": "assets/products/xiaomi-pad-6_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "xiaomi-redmi-note-13-pro",
+    "name": "Xiaomi Redmi Note 13 Pro",
+    "cat": "dien-thoai",
+    "img": "assets/products/xiaomi-redmi-note-13-pro_1_v2.jpg",
+    "img2": ""
+  },
+  {
+    "id": "xiaomi-watch-s3-47mm",
+    "name": "Xiaomi Watch S3 47mm",
+    "cat": "smartwatch",
+    "img": "assets/products/xiaomi-watch-s3-47mm_1_v2.jpg",
+    "img2": ""
+  }
+]

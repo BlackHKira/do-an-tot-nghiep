@@ -74,11 +74,11 @@
 ## GIAI ĐOẠN 3 — Chatbot AI & CI/CD (Tuần 10–12) [-] ĐANG THỰC HIỆN
 
 ### 3.1 Chatbot Gemini + RAG
-- [ ] Kết nối Gemini API an toàn (API key qua `--dart-define`)
-- [ ] Trích xuất dữ liệu sản phẩm từ Firestore, tạo vector embedding
-- [ ] RAG client-side: embedding câu hỏi → Cosine Similarity → top sản phẩm → Prompt
-- [ ] System Prompt: vai trò tư vấn, không bịa giá/thông số, gợi ý thay thế phù hợp
-- [ ] Chat UI: văn bản, Quick Prompts, Product Card kèm nút Xem / Thêm giỏ
+- [x] Kết nối Gemini API an toàn (API key qua `--dart-define`)
+- [x] Trích xuất dữ liệu sản phẩm + tồn kho realtime từ cache 0ms (`RagKnowledgeService`)
+- [x] RAG client-side: Lọc ngân sách Regex + Chấm điểm từ khóa tiếng Việt không dấu + Tồn kho từ cache 0ms → Top sản phẩm → Prompt
+- [x] System Prompt: vai trò tư vấn, không bịa giá/thông số, gợi ý thay thế phù hợp
+- [x] Chat UI: văn bản, Quick Prompts, Product Card kèm nút Xem / Thêm giỏ
 
 ### 3.2 CI/CD GitHub Actions
 - [x] Workflow CI: `flutter analyze` → `flutter test` → Security Rules test (Emulator) (`.github/workflows/ci.yml`)

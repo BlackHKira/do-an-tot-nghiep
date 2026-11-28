@@ -83,10 +83,27 @@ service cloud.firestore {
 
     /* settings/{docId} — Các thiết lập cấu hình & nội dung cửa hàng.
        bank_bin / bank_account_no / bank_account_name là dữ liệu CÔNG KHAI
-       (khách cần đọc để dựng VietQR), không phải secret → read cho tất cả. */
+       (khách cần đọc để dựng VietQR), không phải secret → read cho tất cả.
+       Chặn tuyệt đối việc ghi các trường secret (sepay_api_key, api_key,
+       gemini_api_key) vào collection công khai này. */
     match /settings/{docId} {
-      allow read:  if true;
-      allow write: if isAdmin();
+      function validSettingsDoc() {
+        return !request.resource.data.keys().hasAny([
+          'sepay_api_key',
+          'api_key',
+          'gemini_api_key'
+        ]);
+      }
+
+      allow read:           if true;
+      allow create, update: if isAdmin() && validSettingsDoc();
+      allow delete:         if isAdmin();
+    }
+
+    /* secrets/{docId} — Khoá bí mật tích hợp (Sepay API Key, Gemini API Key).
+       CHỈ Admin được đọc và ghi; khách, seller và người chưa đăng nhập bị chặn. */
+    match /secrets/{docId} {
+      allow read, write: if isAdmin();
     }
 
     /* careers/{careerId} — Tin tuyển dụng DHHShop do Admin biên tập & đăng bài */

@@ -206,6 +206,7 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
   final _reasonCtrl = TextEditingController();
   bool _obscureSepay = true;
   bool _isLoaded = false;
+  bool _sepaySecretLoaded = false;
 
   @override
   void dispose() {
@@ -248,6 +249,7 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(adminSettingsStreamProvider);
+    final secretsAsync = ref.watch(integrationsSecretsProvider);
 
     return settingsAsync.when(
       loading: () => const Center(
@@ -258,6 +260,7 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
       ),
       error: (e, _) => Center(child: Text('Lỗi tải cấu hình: $e')),
       data: (s) {
+        final secretSepay = secretsAsync.value?.sepayApiKey ?? '';
         if (!_isLoaded) {
           _nameCtrl.text =
               s.name.isNotEmpty ? s.name : 'DHHShop - Điện tử chính hãng';
@@ -273,8 +276,12 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
               s.bankAccountNo.isNotEmpty ? s.bankAccountNo : '0987654321';
           _bankNameCtrl.text =
               s.bankAccountName.isNotEmpty ? s.bankAccountName : 'DHH SHOP CO LTD';
-          _sepayTokenCtrl.text = s.sepayApiKey;
+          _sepayTokenCtrl.text = secretSepay.isNotEmpty ? secretSepay : s.sepayApiKey;
+          if (secretSepay.isNotEmpty) _sepaySecretLoaded = true;
           _isLoaded = true;
+        } else if (!_sepaySecretLoaded && secretSepay.isNotEmpty) {
+          _sepayTokenCtrl.text = secretSepay;
+          _sepaySecretLoaded = true;
         }
 
         final isMobile = MediaQuery.sizeOf(context).width < 640;
@@ -500,6 +507,11 @@ class _StoreSettingsSectionState extends ConsumerState<_StoreSettingsSection> {
             bankBin: _bankBinCtrl.text,
             bankAccountNo: _bankNoCtrl.text,
             bankAccountName: _bankNameCtrl.text,
+            adminUid: adminUid,
+            adminEmail: adminEmail,
+            reason: _reasonCtrl.text.trim(),
+          );
+      await ref.read(adminRepositoryProvider).updateIntegrationSecrets(
             sepayApiKey: _sepayTokenCtrl.text.trim(),
             adminUid: adminUid,
             adminEmail: adminEmail,
@@ -1228,6 +1240,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
   bool _obscureApiKey = true;
   double _temperature = 0.7;
   bool _loaded = false;
+  bool _geminiSecretLoaded = false;
   bool _saving = false;
 
   @override
@@ -1241,17 +1254,22 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
     super.dispose();
   }
 
-  void _populate(ChatbotSettings s) {
-    if (_loaded) return;
-    _enabled = s.enabled;
-    _apiKeyCtrl.text = s.apiKey;
-    _modelCtrl.text = s.model;
-    _temperature = s.temperature;
-    _ragTopKCtrl.text = '${s.ragTopK}';
-    _welcomeCtrl.text = s.welcomeMessage;
-    _suggestionsCtrl.text = s.suggestions.join('\n');
-    _promptCtrl.text = s.systemPrompt;
-    _loaded = true;
+  void _populate(ChatbotSettings s, {String secretGeminiKey = ''}) {
+    if (!_loaded) {
+      _enabled = s.enabled;
+      _apiKeyCtrl.text = secretGeminiKey.isNotEmpty ? secretGeminiKey : s.apiKey;
+      if (secretGeminiKey.isNotEmpty) _geminiSecretLoaded = true;
+      _modelCtrl.text = s.model;
+      _temperature = s.temperature;
+      _ragTopKCtrl.text = '${s.ragTopK}';
+      _welcomeCtrl.text = s.welcomeMessage;
+      _suggestionsCtrl.text = s.suggestions.join('\n');
+      _promptCtrl.text = s.systemPrompt;
+      _loaded = true;
+    } else if (!_geminiSecretLoaded && secretGeminiKey.isNotEmpty) {
+      _apiKeyCtrl.text = secretGeminiKey;
+      _geminiSecretLoaded = true;
+    }
   }
 
   Future<void> _save() async {
@@ -1267,7 +1285,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
         apiKey: _apiKeyCtrl.text.trim(),
         model: _modelCtrl.text.trim().isNotEmpty
             ? _modelCtrl.text.trim()
-            : 'gemini-3.8-flash',
+            : 'gemini-2.5-flash',
         temperature: _temperature,
         ragTopK: (int.tryParse(_ragTopKCtrl.text.trim()) ?? 5).clamp(1, 20),
         welcomeMessage: _welcomeCtrl.text.trim(),
@@ -1278,13 +1296,21 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
         ref: ref,
         context: context,
         successMessage: 'Đã lưu cấu hình Trợ lý Mua sắm AI (Chatbot).',
-        action: (uid, email) =>
-            ref.read(adminRepositoryProvider).updateChatbotSettings(
-                  settings: updated,
-                  adminUid: uid,
-                  adminEmail: email,
-                  reason: 'Admin cập nhật cấu hình Chatbot AI',
-                ),
+        action: (uid, email) async {
+          final repo = ref.read(adminRepositoryProvider);
+          await repo.updateChatbotSettings(
+            settings: updated,
+            adminUid: uid,
+            adminEmail: email,
+            reason: 'Admin cập nhật cấu hình Chatbot AI',
+          );
+          await repo.updateIntegrationSecrets(
+            geminiApiKey: _apiKeyCtrl.text.trim(),
+            adminUid: uid,
+            adminEmail: email,
+            reason: 'Admin cập nhật Gemini API Key',
+          );
+        },
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1294,6 +1320,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
   @override
   Widget build(BuildContext context) {
     final chatAsync = ref.watch(chatbotSettingsProvider);
+    final secretsAsync = ref.watch(integrationsSecretsProvider);
     final isMobile = MediaQuery.sizeOf(context).width < 640;
 
     return Container(
@@ -1308,7 +1335,10 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
         ),
         error: (e, _) => Text('Lỗi tải cấu hình Chatbot: $e'),
         data: (chat) {
-          _populate(chat);
+          _populate(
+            chat,
+            secretGeminiKey: secretsAsync.value?.geminiApiKey ?? '',
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1354,7 +1384,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
                     controller: _modelCtrl,
                     decoration: adminInputDecoration(
                       label: 'Model LLM',
-                      hint: 'VD: gemini-3.8-flash',
+                      hint: 'VD: gemini-2.5-flash',
                       isDense: true,
                     ),
                   ),

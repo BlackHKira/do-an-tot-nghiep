@@ -89,6 +89,8 @@ class StoreSettings {
       bankAccountName: data['bank_account_name'] is String
           ? data['bank_account_name'] as String
           : '',
+      // `sepay_api_key` đã được tách khỏi `settings/store` sang `secrets/integrations`.
+      // Vẫn giữ fallback `--dart-define=SEPAY_API_KEY` cho client / local dev.
       sepayApiKey: data['sepay_api_key'] is String && (data['sepay_api_key'] as String).isNotEmpty
           ? data['sepay_api_key'] as String
           : const String.fromEnvironment('SEPAY_API_KEY', defaultValue: ''),

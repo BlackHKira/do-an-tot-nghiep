@@ -437,10 +437,12 @@ export const DELIVERY_ZONES = [
   { id: 'hn_badinh', city: 'Hà Nội', district: 'Ba Đình', fee: 50000 },
 ];
 
-/// Tài khoản demo — mật khẩu `Demo@123456`, Admin SDK `createUser`
-/// bypass Security Rules nên tạo thoải mái.
+/// Tài khoản demo — mật khẩu đọc từ `SEED_DEFAULT_PASSWORD` (mặc định `Demo@123456`),
+/// Admin SDK `createUser` bypass Security Rules nên tạo thoải mái.
+const DEFAULT_DEMO_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || 'Demo@123456';
+
 export const DEMO_USERS = [
-  { uid: 'demo-customer-001', email: 'customer@dhhshop.demo', password: 'Demo@123456', display_name: 'Nguyễn Văn Khách', phone: '0901234567', gender: 'Nam', role: 'customer' },
-  { uid: 'demo-seller-001', email: 'seller@dhhshop.demo', password: 'Demo@123456', display_name: 'Trần Thị Bán', phone: '0909876543', gender: 'Nữ', role: 'seller' },
-  { uid: 'demo-admin-001', email: 'admin@dhhshop.demo', password: 'Demo@123456', display_name: 'Đặng Huy Hoàng', phone: '0905551234', gender: 'Nam', role: 'admin' },
+  { uid: 'demo-customer-001', email: 'customer@dhhshop.demo', password: DEFAULT_DEMO_PASSWORD, display_name: 'Nguyễn Văn Khách', phone: '0901234567', gender: 'Nam', role: 'customer' },
+  { uid: 'demo-seller-001', email: 'seller@dhhshop.demo', password: DEFAULT_DEMO_PASSWORD, display_name: 'Trần Thị Bán', phone: '0909876543', gender: 'Nữ', role: 'seller' },
+  { uid: 'demo-admin-001', email: 'admin@dhhshop.demo', password: DEFAULT_DEMO_PASSWORD, display_name: 'Đặng Huy Hoàng', phone: '0905551234', gender: 'Nam', role: 'admin' },
 ];
