@@ -80,3 +80,18 @@ app.*.map.json
 **/android/.gradle/
 **/android/local.properties
 **/GeneratedPluginRegistrant.java
+
+# LibreOffice / Word lock files
+.~lock.*
+~$*.docx
+~$*.xlsx
+
+# One-off script caches and temporary dumps
+scripts/oneoff/*.jpg
+scripts/oneoff/*.jpeg
+scripts/oneoff/*.png
+scripts/oneoff/*.webp
+scripts/oneoff/*.json
+scripts/oneoff/.*.json
+scripts/oneoff/*.txt
+scripts/oneoff/*.html

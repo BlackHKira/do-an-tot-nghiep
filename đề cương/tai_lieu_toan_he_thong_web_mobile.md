@@ -94,10 +94,10 @@ Các tham số nhạy cảm hoặc phụ thuộc môi trường được đọc 
 | Hằng số | Biến `--dart-define` | Giá trị mặc định | Mục đích sử dụng |
 | :--- | :--- | :--- | :--- |
 | `resetContinueUrl` | `RESET_CONTINUE_URL` | `'https://hddshop-bea07.web.app/'` | URL tuyệt đối trong Authorized Domains của Firebase Auth để gửi link đặt lại mật khẩu (`?oobCode=...`, hết hạn sau 1 giờ, dùng 1 lần). |
-| `geminiApiKey` | `GEMINI_API_KEY` | `''` (chuỗi rỗng) | API key dự phòng cho Chatbot Gemini nếu `settings/chatbot.api_key` chưa cấu hình; nếu cả hai đều rỗng, chatbot chuyển sang chế độ fallback rule-based. |
-| `geminiModel` | `GEMINI_MODEL` | `'gemini-2.0-flash'` | Tên model Gemini mặc định ở tầng config; ở tầng cấu hình động `settings/chatbot`, `ChatbotSettings.sanitizeModel()` chuẩn hoá các model cũ (`gemini-2.0-flash`, `gemini-1.5-*`, `gemini-pro`) về `gemini-3.5-flash-lite`. |
+| `geminiApiKey` | `GEMINI_API_KEY` | `''` (chuỗi rỗng) | API key dự phòng cho Chatbot Gemini nếu `secrets/integrations.gemini_api_key` chưa cấu hình; nếu cả hai đều rỗng, chatbot chuyển sang chế độ fallback rule-based. |
+| `geminiModel` | `GEMINI_MODEL` | `'gemini-2.5-flash'` | Tên model Gemini mặc định ở tầng config; ở tầng cấu hình động `settings/chatbot`, `ChatbotSettings.sanitizeModel()` chuẩn hoá các model cũ (`gemini-2.0-flash`, `gemini-1.5-*`, `gemini-3.5-flash-lite`, `gemini-pro`) về `gemini-2.5-flash`. |
 
-*(Ngoài ra, `StoreSettings` trong `lib/models/store_settings.dart` cũng hỗ trợ đọc biến `--dart-define=SEPAY_API_KEY` làm giá trị dự phòng khi `settings/store.sepay_api_key` chưa được thiết lập trên Firestore.)*
+*(Ngoài ra, `SepayService` cũng hỗ trợ đọc biến `--dart-define=SEPAY_API_KEY` hoặc `SEPAY_PROXY_URL` làm giá trị dự phòng khi `secrets/integrations.sepay_api_key` chưa được thiết lập trên Firestore.)*
 
 #### 1.4.3. Firebase Providers (`lib/core/firebase_providers.dart`)
 
@@ -398,7 +398,7 @@ Cơ sở dữ liệu Cloud Firestore của DHHShop được tổ chức theo **6
 | `bank_bin` | `string` | `''` | Mã BIN 6 chữ số ngân hàng (VD: `970436`, `970422`) để dựng VietQR |
 | `bank_account_no` | `string` | `''` | Số tài khoản nhận chuyển khoản VietQR |
 | `bank_account_name` | `string` | `''` | Tên chủ tài khoản ngân hàng |
-| `sepay_api_key` | `string` | Fallback `--dart-define=SEPAY_API_KEY` | Token API SePay dùng đối soát tự động giao dịch VietQR |
+| `sepay_api_key` *(đã tách sang `secrets/integrations`)* | `string` | Fallback `--dart-define=SEPAY_API_KEY` | Token API SePay lưu riêng tại `secrets/integrations.sepay_api_key` (`validSettingsDoc()` cấm ghi vào `settings/*`) |
 | `about_intro` | `string` | `''` | Đoạn giới thiệu ở `/info/about` |
 | `commitments` | `array<string>` | `[]` | Danh sách cam kết của DHHShop |
 | `footer_description` | `string` | `''` | Mô tả ngắn ở cột 1 chân trang |
@@ -413,8 +413,8 @@ Cơ sở dữ liệu Cloud Firestore của DHHShop được tổ chức theo **6
 | Trường (Field) | Kiểu dữ liệu | Mặc định / Ràng buộc | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `enabled` | `bool` | `true` | Bật/tắt trợ lý AI trên toàn hệ thống |
-| `api_key` | `string` | Fallback `GEMINI_API_KEY` | Khóa Gemini API lưu động trên Firestore |
-| `model` | `string` | `'gemini-3.5-flash-lite'` | Tên model Gemini (tự sanitize các model cũ về `gemini-3.5-flash-lite`) |
+| `api_key` *(đã tách sang `secrets/integrations`)* | `string` | Fallback `GEMINI_API_KEY` | Khóa Gemini API lưu riêng tại `secrets/integrations.gemini_api_key` (`validSettingsDoc()` cấm ghi vào `settings/*`) |
+| `model` | `string` | `'gemini-2.5-flash'` | Tên model Gemini (tự sanitize các model cũ về `gemini-2.5-flash`) |
 | `temperature` | `number` | `0.7` (clamp `0.0` – `2.0`) | Độ sáng tạo câu trả lời của LLM |
 | `rag_top_k` | `int` | `5` (clamp `1` – `20`) | Số sản phẩm tối đa đưa vào ngữ cảnh RAG |
 | `welcome_message` | `string` | Lời chào DHHShop mặc định | Tin nhắn mở đầu khi khách mở khung chat |
@@ -736,7 +736,7 @@ File `firestore.rules` (phiên bản `rules_version = '2'`) sử dụng ngoặc 
 | **`cancelHasReason()`** | Nếu `status == 'canceled'` thì bắt buộc `cancel_reason.size() > 0` và `canceled_by == request.auth.uid`. | Cấm huỷ đơn im lặng, đảm bảo truy vết người huỷ. |
 | **`validTransition(from, to)`** | `pending -> [confirmed, canceled]`<br>`confirmed -> [packing, canceled]`<br>`packing -> [shipped, canceled]`<br>`shipped -> [delivered, canceled]`<br>`delivered -> completed`<br>hoặc `from == to` (cập nhật trường khác). | Cưỡng chế đúng máy trạng thái 6 bước; không cho nhảy cóc bước hoặc đảo ngược đơn đã hoàn tất/huỷ. |
 | **`customerFieldsUntouched()`** | `!diff(resource.data).affectedKeys().hasAny(['payment_status', 'total', 'subtotal', 'delivery_fee'])`. | Khi khách tự huỷ đơn `pending`, cấm sửa đổi mọi trường tài chính và trạng thái thanh toán. |
-| **`customerConfirmVietQR()`** | `isCustomer()`, đúng chủ đơn, `payment_method == 'bank_transfer'`, đang `unpaid -> paid`, `status != 'canceled'` và giữ nguyên `status`, **chỉ được sửa** các khóa `['payment_status', 'paid_at', 'updated_at']` (tuyệt đối không chạm `total`, `subtotal`, `delivery_fee`, `payment_method`, `status`, `user_id`, `created_at`), `paid_at` & `updated_at` là timestamp. | Cho phép client chốt trạng thái đã thanh toán khi đối soát SePay thành công mà không mở lỗ hổng sửa tiền hoặc chuyển trạng thái đơn. |
+| **`customerConfirmVietQR()`** | `isCustomer()`, đúng chủ đơn, `payment_method == 'bank_transfer'`, đang `unpaid -> paid`, `status != 'canceled'` và giữ nguyên `status`, **chỉ được sửa** các khóa `['payment_status', 'paid_at', 'updated_at']` (tuyệt đối không chạm `total`, `subtotal`, `delivery_fee`, `payment_method`, `status`, `user_id`, `created_at`), `paid_at` & `updated_at` là timestamp. *(Đánh đổi trên Spark: do không có Cloud Functions Webhook, client tự xác nhận sau khi đối soát SePay; rủi ro được giảm thiểu bằng việc Seller luôn kiểm tra số dư thực tế trước khi duyệt đơn `pending -> confirmed` và lộ trình Blaze sẽ chuyển sang Webhook server-side.)* | Cho phép client chốt trạng thái đã thanh toán khi đối soát SePay thành công mà không mở lỗ hổng sửa tiền hoặc chuyển trạng thái đơn. |
 | **`customerRequestReturn()`** | `isCustomer()`, đúng chủ đơn, `status in ['delivered', 'completed']`, `payment_status == 'paid'`, chưa từng gửi yêu cầu (`return_requested == false` hoặc chưa tồn tại), đặt `return_requested == true`, `1 <= return_reason.size() <= 500`, giữ nguyên `status` và `payment_status`, **chỉ được sửa** `['return_requested', 'return_reason', 'return_requested_at', 'updated_at']`, timestamp `== now()`. | Bảo vệ luồng yêu cầu trả hàng/hoàn tiền 7 ngày, ngăn gửi lặp hoặc sửa dữ liệu tài chính. |
 | **Chống sửa nguồn gốc & Cấm xoá** | Khi `update`: bắt buộc `created_at == resource.data.created_at` và `user_id == resource.data.user_id`. `allow delete: if false`. | Không thể đổi chủ đơn, sửa ngày đặt đơn hay xoá dấu vết đơn hàng. |
 | **Quyền Break-Glass của Admin** | Ở nhánh `allow update`: `isAdmin() \|\| (isStaff() && validTransition(...))`. | `seller` bị ràng buộc chặt bởi `validTransition()`, trong khi `admin` có quyền Break-Glass can thiệp ngoại lệ (vẫn phải thoả mãn `validOrder()`, `cancelHasReason()`, bất biến `created_at`/`user_id` và đi kèm ghi `audit_logs` ở tầng ứng dụng). |
@@ -758,16 +758,15 @@ File `firestore.rules` (phiên bản `rules_version = '2'`) sử dụng ngoặc 
 
 #### 3.3.5. Quản lý Bí mật (Secrets Management) & Bảo mật API Key
 
-1. **Hiện trạng & Đánh đổi kiến trúc trên gói Firebase Spark:**
-   - Do môi trường production hiện tại vận hành hoàn toàn trên gói **Firebase Spark (miễn phí)** không sử dụng Cloud Functions, việc cấu hình động `sepay_api_key` tại `settings/store` và `api_key` tại `settings/chatbot` (cùng quyền `allow read: if true` trên `settings/{docId}`) giúp quản trị viên thay đổi khóa tích hợp trực tiếp từ Admin Panel mà không cần biên dịch lại ứng dụng.
-   - **Rủi ro đã nhận diện:** Việc để `settings/{docId}` cho phép đọc công khai đồng nghĩa mọi người dùng (bao gồm Guest) có thể đọc được giá trị API Key lưu trong tài liệu Firestore, hoặc trích xuất được giá trị truyền qua `--dart-define` trong tệp biên dịch `main.dart.js` / APK.
+1. **Tách biệt khoá tích hợp sang `secrets/integrations` & Khoá `settings/sepay_feed`:**
+   - Toàn bộ khoá nhạy cảm (`sepay_api_key`, `gemini_api_key`) đã được tách khỏi `settings/store` & `settings/chatbot` để lưu riêng tại **`secrets/integrations`** với quy tắc `allow read, write: if isAdmin();` trong `firestore.rules` (chặn hoàn toàn Guest, Customer, Seller). Đồng thời hàm `validSettingsDoc()` trên `settings/{docId}` cấm tuyệt đối việc ghi các trường `sepay_api_key`, `api_key`, `gemini_api_key` vào collection công khai `settings/*`.
+   - Với `settings/sepay_feed`, `firestore.rules` áp dụng riêng `allow read: if docId != 'sepay_feed' || signedIn();` nhằm chặn khách vãng lai chưa đăng nhập đọc danh sách giao dịch đối soát.
 2. **Biện pháp giảm thiểu rủi ro & Kiểm soát hiện tại:**
-   - **Tách lớp Proxy cho SePay (`scripts/sepay_proxy.mjs` & `SepayService`):** Lưu `SEPAY_API_KEY` tại biến môi trường phía máy chủ trung gian Node.js; `SepayService` hỗ trợ gọi qua Proxy (`SEPAY_PROXY_URL` / proxy local) ngay cả khi không cấu hình token ở Client (`hasProxyConfigured`), giúp loại bỏ hoàn toàn Token SePay khỏi trình duyệt/APK khi triển khai Proxy độc lập. Đồng thời giao diện Admin (`admin_settings_screen.dart`) che mờ giá trị token mặc định (`_obscureSepay`).
+   - **Tách lớp Proxy cho SePay (`scripts/sepay_proxy.mjs` & `SepayService`):** `sepay_proxy.mjs` đọc `sepay_api_key` từ `secrets/integrations` (hoặc `process.env.SEPAY_API_KEY`), chỉ lọc giao dịch có mã đơn `DHH[A-Z0-9]+`, che số tài khoản (`account_number`) & số tham chiếu (`reference_number`) trước khi đồng bộ lên `settings/sepay_feed`. Giao diện Admin (`admin_settings_screen.dart`) che mờ giá trị token mặc định (`_obscureSepay`).
    - **Giới hạn phạm vi khóa trên Google Cloud Console:** Khóa `GEMINI_API_KEY` được khuyến nghị gắn ràng buộc theo tên miền (`https://hddshop-bea07.web.app/*`) cho bản Web, ràng buộc theo `applicationId` (`com.dhhshop.do_an_tot_nghiem`) + chữ ký SHA-1 cho bản Android, và giới hạn chỉ gọi đúng Generative Language API kèm hạn mức chi tiêu/RPM cứng.
-   - **Bảo vệ khóa triển khai CI/CD:** Tuyệt đối không lưu khóa tài khoản dịch vụ (`FIREBASE_SERVICE_ACCOUNT`) trong mã nguồn; tệp khóa chỉ được nạp tạm qua GitHub Secrets trong quá trình CI/CD (`scripts/deploy.sh`) và tự động xóa ngay khi kết thúc (`trap 'rm -f ...' EXIT`).
+   - **Bảo vệ khóa triển khai CI/CD:** Tuyệt đối không lưu khóa tài khoản dịch vụ (`FIREBASE_SERVICE_ACCOUNT`) trong mã nguồn hay đường dẫn cục bộ cứng; tệp khóa chỉ được nạp tạm qua biến môi trường / GitHub Secrets trong quá trình CI/CD (`scripts/deploy.sh`) và tự động xóa ngay khi kết thúc (`trap 'rm -f ...' EXIT`).
 3. **Lộ trình chuẩn hóa khi chuyển sang môi trường Thương mại (Firebase Blaze):**
-   - Tách các trường nhạy cảm (`sepay_api_key`, `gemini_api_key`) sang collection riêng (ví dụ `secrets/integrations`) với quy tắc `allow read, write: if false;` trong `firestore.rules` để chặn 100% truy cập từ SDK phía Client.
-   - Chuyển toàn bộ thao tác gọi API SePay và Google Gemini sang **Cloud Functions** (`verifySepayPayment`, `askGeminiRag`) kết hợp **Google Cloud Secret Manager**, bảo đảm API Key không bao giờ rời khỏi hạ tầng máy chủ.
+   - Chuyển toàn bộ thao tác gọi API SePay và Google Gemini sang **Cloud Functions** (`verifySepayPayment`, `askGeminiRag`) kết hợp **Google Cloud Secret Manager** đọc trực tiếp từ `secrets/integrations`, bảo đảm API Key không bao giờ rời khỏi hạ tầng máy chủ.
 
 ---
 
@@ -1625,7 +1624,7 @@ Lớp tiện ích `VietQrHelper` (`lib/core/vietqr.dart`) cung cấp hai cơ ch�
 ### 7.3. Dịch vụ Đối soát SePay & 4 Kịch bản Thanh toán Chi tiết
 
 #### 7.3.1. Kiến trúc gọi API & Thuật toán đối soát thuần (`SepayService`)
-- **Phân giải API Token (`SepayService.resolveApiKey`)**: Ưu tiên đọc từ Firestore `settings/store.sepay_api_key`; nếu rỗng sẽ lấy từ biến biên dịch `--dart-define=SEPAY_API_KEY`.
+- **Phân giải API Token (`SepayService.resolveApiKey`)**: Ưu tiên đọc từ `secrets/integrations.sepay_api_key` (phía Admin/Proxy); nếu rỗng sẽ lấy từ biến biên dịch `--dart-define=SEPAY_API_KEY` hoặc gọi qua Proxy (`SEPAY_PROXY_URL`) / `settings/sepay_feed`.
 - **Cơ chế Fallback Endpoint đa tầng** (timeout `10 giây` mỗi endpoint, `Authorization: Bearer <token>`):
   1. Biến môi trường `SEPAY_PROXY_URL` (nếu có).
   2. `http://localhost:8787/transactions?limit=50` và `http://127.0.0.1:8787/transactions?limit=50` (chỉ kích hoạt khi chạy Flutter Web trên `localhost`/`127.0.0.1` để vượt chính sách CORS trình duyệt qua local proxy).
@@ -2123,10 +2122,10 @@ Toàn bộ nghiệp vụ quản trị được tập trung trong lớp `AdminRep
 | `AuditLogEntry` (`audit_log_entry.dart`) | `audit_logs/{logId}` | `user_id`, `actor_email`, `action`, `target_type`, `target_id`, `reason`, `details`, `created_at`. Bất biến tuyệt đối (`allow update, delete: if false` trong Firestore Rules). |
 | `StoreItem` (`store_item.dart`) | `stores/{storeId}` | `name`, `code` (Hub Code), `phone`, `address`, `opening_hours`, `manager_name`, `is_active`, `is_deleted` (hỗ trợ xoá mềm và khôi phục 1 chạm). |
 | `CareerItem` & `CareerRequirement` (`career_item.dart`) | `careers/{careerId}` | `title`, `pay`, `description`, `requirements` (hỗ trợ tiêu chí tích xanh `✓` và dấu loại trừ `[x]` đỏ), `status` (`active` \| `paused`). |
-| `StoreSettings` (`store_settings.dart`) | `settings/store` | Thông tin thương hiệu (`name`, `phone`, `address`, `opening_hours`), phí ship mặc định (`delivery_fee_flat`), cổng VietQR EMVCo (`bank_bin`, `bank_account_no`, `bank_account_name`), `sepay_api_key`, nội dung giới thiệu & Footer (`about_intro`, `commitments`, `footer_description`, `footer_badge`, `show_map`, `map_note`, `copyright`). |
+| `StoreSettings` (`store_settings.dart`) | `settings/store` | Thông tin thương hiệu (`name`, `phone`, `address`, `opening_hours`), phí ship mặc định (`delivery_fee_flat`), cổng VietQR EMVCo (`bank_bin`, `bank_account_no`, `bank_account_name`), nội dung giới thiệu & Footer (`about_intro`, `commitments`, `footer_description`, `footer_badge`, `show_map`, `map_note`, `copyright`). *(Key `sepay_api_key` tách riêng sang `secrets/integrations`)* |
 | `OperationsSettings` (`operations_settings.dart`) | `settings/operations` | `low_stock_threshold` (mặc định `5`), `allow_cod`, `allow_bank_transfer`, `enable_vat_invoice`, `vat_rate_percent` (mặc định `10%`), `auto_cancel_unpaid_hours` (mặc định `24h`), `max_cart_quantity_per_item` (mặc định `10`). |
 | `VoucherSettings` & `VoucherItemConfig` (`voucher_settings.dart`) | `settings/vouchers` | `enabled`, `default_voucher_code`, danh sách `items` (`code`, `title`, `subtitle`, `badge`, `discount_amount`, `min_order_amount`, `enabled`) kèm hàm kiểm tra điều kiện `isEligible()` và `calculateDiscount()`. |
-| `ChatbotSettings` (`chatbot_settings.dart`) | `settings/chatbot` | `enabled`, `api_key`, `model` (có hàm `sanitizeModel()` tự động nâng cấp các model cũ/deprecated về `gemini-3.5-flash-lite`), `temperature` (`0.0–2.0`), `rag_top_k` (`1–20`), `welcome_message`, `suggestions`, `system_prompt`. |
+| `ChatbotSettings` (`chatbot_settings.dart`) | `settings/chatbot` | `enabled`, `model` (có hàm `sanitizeModel()` tự động nâng cấp các model cũ/deprecated về `gemini-2.5-flash`), `temperature` (`0.0–2.0`), `rag_top_k` (`1–20`), `welcome_message`, `suggestions`, `system_prompt`. *(Key `gemini_api_key` tách riêng sang `secrets/integrations`)* |
 
 ---
 
@@ -2428,8 +2427,8 @@ Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [za
 ```
 
 1. **Stage 1 (3 Job chạy song song — `.github/workflows/ci.yml`):**
-   - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21, cache JAR emulator và cache `firebase-tools` (`~/.npm-global`), thực thi `npm run test:rules:emulator` (41 ca RBAC, bất biến tồn kho & `audit_logs`).
-   - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ 279 ca trong 34 bộ test Dart, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
+   - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21, cache JAR emulator và cache `firebase-tools` (`~/.npm-global`), thực thi `npm run test:rules:emulator` (**49 ca** RBAC, bất biến tồn kho, `secrets/integrations`, `settings/sepay_feed` & `audit_logs`).
+   - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ **320 ca** trong **34 bộ test Dart**, `0` skipped, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
    - **Job `build` (Flutter Web Build):** Chạy song song cùng `rules` và `test`, biên dịch Web bằng `flutter build web --release --pwa-strategy=none` (kết hợp 4 OWASP Security Headers trong `firebase.json`) và đóng gói artifact `web-build`.
 2. **Stage 2 — `deploy` (Auto CD — Tự động Deploy Staging / Production):**
    - Chỉ chạy khi **cả 3 job `[rules, test, build]` đều thành công (`✅`)**, tải trực tiếp `web-build` từ cùng workflow run và khôi phục cache `firebase-tools`.
@@ -2645,10 +2644,10 @@ Do thư viện `dart:html` chỉ tồn tại trên môi trường **Flutter Web*
 | Tầng kiểm thử | Công cụ & Môi trường | Số bộ test (Suites) | Số ca test (Test Cases) | Lệnh thực thi chuẩn |
 |:---|:---|---:|---:|:---|
 | **1. Unit Test (Logic nghiệp vụ & Model)** | `flutter_test` (Dart VM) | 12 | 98 | `flutter test` |
-| **2. Widget & Integration Test (UI + Flow)** | `flutter_test` + `ProviderScope` overrides | 22 | 181 | `flutter test` |
-| **3. Firestore Security Rules Test** | Firebase Local Emulator + `@firebase/rules-unit-testing` v3.0.2 + `node --test` | 1 | 41 | `npm run test:rules:emulator` |
-| **4. End-to-End (E2E) Web & Mobile** | Chrome Desktop (`>= 960px`) + Android APK / Mobile DevTools (`< 600px`) | 5 kịch bản | 24 bước + 5 tiêu chí UI | Theo `docs/kich_ban_test_don_hang_e2e_web_mobile.md` |
-| **Tổng hệ thống kiểm thử tự động** | **Flutter Test + Firestore Emulator** | **35 Suites** | **320 ca tự động** | `flutter test` & `npm run test:rules:emulator` |
+| **2. Widget & Integration Test (UI + Flow)** | `flutter_test` + `ProviderScope` overrides | 22 | 222 *(182 khai báo, 320 ca thực chạy tổng Dart)* | `flutter test` |
+| **3. Firestore Security Rules Test** | Firebase Local Emulator + `@firebase/rules-unit-testing` v3.0.2 + `node --test` | 1 *(9 suites)* | 49 | `npm run test:rules:emulator` |
+| **4. End-to-End (E2E) Web & Mobile** | Chrome Desktop (`>= 960px`) + Android APK / Mobile DevTools (`< 600px`) | 5 kịch bản | 24 bước + 5 tiêu chí UI | Theo `đề cương/kich_ban_test_don_hang_e2e_web_mobile.md` |
+| **Tổng hệ thống kiểm thử tự động** | **Flutter Test + Firestore Emulator** | **35 Suites** | **369 ca tự động** (`320` Flutter + `49` Rules, `0` skipped) | `flutter test` & `npm run test:rules:emulator` |
 
 ---
 
@@ -2665,7 +2664,7 @@ Toàn bộ **34 tệp kiểm thử Dart** trong thư mục `test/` và **1 tệp
 | 4 | `test/reset_password_screen_test.dart` | Widget | 10 | Màn đặt lại mật khẩu từ liên kết `?oobCode=...`: kiểm chứng mã `oobCode` hợp lệ/hết hạn, xác nhận mật khẩu mới bằng fake `AuthService`. |
 | 5 | `test/route_guard_policy_test.dart` | Unit | 13 | Chính sách bảo vệ tuyến `RouteGuardPolicy`: phân loại tuyến private/public, `requiredRole`, redirect khi chưa đăng nhập, sai vai trò hoặc đang tải phiên. |
 | 6 | `test/widget_test.dart` | Unit | 2 | Kiểm thử mô hình kết quả xác thực `AuthResult` (trạng thái thành công và thông điệp lỗi). |
-| 7 | `tests/firestore.rules.test.mjs` | Emulator | 41 | Kiểm thử toàn diện `firestore.rules` trên Local Emulator cho 8 collection (`users`, `products`, `inventory`, `categories`, `orders`, `audit_logs`, `settings/store`, `chat_conversations`). |
+| 7 | `tests/firestore.rules.test.mjs` | Emulator | 49 | Kiểm thử toàn diện `firestore.rules` trên Local Emulator cho 9 nhóm (`users`, `products`, `inventory`, `categories`, `orders`, `audit_logs`, `settings/store & settings/sepay_feed`, `secrets/integrations`, `chat_conversations`). |
 
 #### Nhóm 2: Danh mục, Sản phẩm & Thu cũ Đổi mới (Catalog & Trade-In — 7 Suites / 68 Test Cases)
 | # | Tệp kiểm thử | Loại | Số ca | Phạm vi & Kịch bản kiểm chứng trọng tâm |
@@ -2681,7 +2680,7 @@ Toàn bộ **34 tệp kiểm thử Dart** trong thư mục `test/` và **1 tệp
 #### Nhóm 3: Giỏ hàng, Khách hàng VIP & Vận chuyển 63 Tỉnh/TP (Cart & Shipping — 4 Suites / 29 Test Cases)
 | # | Tệp kiểm thử | Loại | Số ca | Phạm vi & Kịch bản kiểm chứng trọng tâm |
 |:-:|:---|:---:|---:|:---|
-| 15 | `test/cart_screen_test.dart` | Widget | 11 | Màn hình giỏ hàng `/cart`: tăng/giảm số lượng, xóa món, áp Voucher, tính tổng tiền, hiển thị `_MobileCartBottomBar` và trạng thái giỏ trống. |
+| 15 | `test/cart_screen_test.dart` | Widget | 12 | Màn hình giỏ hàng `/cart` & Mua ngay `/checkout?mode=buy_now`: tăng/giảm số lượng, xóa món, chọn/nhập/bỏ chọn Voucher (`ShopVoucherPickerCard`), tính tổng tiền, hiển thị `_MobileCartBottomBar` và trạng thái giỏ trống. |
 | 16 | `test/cart_selection_test.dart` | Unit | 5 | Logic chọn/bỏ chọn từng dòng hàng, chọn tất cả món còn hàng (`inStock`) và tự loại món hết hàng khỏi danh sách thanh toán. |
 | 17 | `test/customer_tier_test.dart` | Unit + Widget | 3 | Tính toán tiến độ hạng thành viên VIP (`CustomerLoyaltyProgress`) và quyền lợi giảm giá/miễn phí vận chuyển trên `AccountScreen` và `CartScreen`. |
 | 18 | `test/delivery_zones_and_locations_test.dart` | Unit + Widget | 10 | Dữ liệu 63 Tỉnh/TP & Quận/Huyện cascading (`VnLocations`), thuật toán khớp phí vận chuyển 4 tầng (`DeliveryZone.matchAddress`) và bộ chọn địa chỉ `AddressFormFields`. |
@@ -2734,7 +2733,7 @@ npm run test:rules:emulator
 - **Kiến trúc môi trường sạch:** Khởi tạo đúng 1 `RulesTestEnvironment` duy nhất (project giả lập `hddshop-rules-test`) bằng `@firebase/rules-unit-testing` v3.0.2 nạp trực tiếp tệp `firestore.rules` của dự án; trước mỗi ca kiểm thử (`beforeEach`), gọi `env.clearFirestore()` và nạp lại 3 vai trò chuẩn (`customer-001`, `seller-001`, `admin-001` với `is_super_admin: true`) qua REST API của Emulator với header `Authorization: Bearer owner`.
 - **Tương thích Node 24:** Xây dựng cặp hàm `expectSucceeds` và `expectFails` kiểm tra trực tiếp mã lỗi `permission-denied` từ Firestore client thay vì phụ thuộc wrapper mặc định dễ xung đột settings trên Node 24.
 
-#### Ma trận 41 Ca kiểm thử Bảo mật theo Collection
+#### Ma trận 49 Ca kiểm thử Bảo mật theo Collection
 | Collection | Số ca | Quy tắc bảo mật trọng yếu được kiểm chứng |
 |:---|---:|:---|
 | **`users/{uid}`** | 6 | - Customer/Seller chỉ đọc được hồ sơ của chính mình; Guest và tài khoản khác bị chặn.<br>- Customer không thể tự nâng `role: 'admin'`.<br>- **Chống chiếm quyền Super Admin:** Sub-admin (`role: 'admin'`, không có `is_super_admin`) bị chặn khi cố hạ quyền, khóa (`is_active: false`) hoặc xóa tài khoản Super Admin gốc, trong khi Super Admin vẫn thu hồi được quyền của Sub-admin. |
@@ -2743,7 +2742,8 @@ npm run test:rules:emulator
 | **`categories`** | 2 | - Mọi người đều đọc được danh mục; Customer bị chặn ghi/sửa. |
 | **`orders` & subcollections** | 12 | - Customer chỉ được tạo đơn khởi đầu `status: 'pending'` + `payment_status: 'unpaid'` (bị chặn nếu đặt sẵn `confirmed`).<br>- Cho phép Customer ghi nguyên tử (batch) gồm `orders/{id}` + `items` + `history` + xóa giỏ hàng.<br>- **Chặn rò rỉ dữ liệu:** Customer chỉ được `list` đơn khi có điều kiện lọc `where('user_id', '==', uid)`, bị chặn nếu truy vấn toàn bộ `orders`.<br>- **Chống gian lận trạng thái:** Customer không thể đổi sang `shipped`, chỉ được hủy đơn `pending` khi **có lý do hủy** (`cancel_reason`); Seller được duyệt `pending → confirmed` nhưng bị chặn ghi đè `created_at`, bị chặn đảo ngược `confirmed → pending` và bị chặn chèn item vào đơn của khách. |
 | **`audit_logs`** | 3 | - Admin được ghi nhật ký bất biến; Customer không thể sửa và Seller không thể xóa bản ghi `audit_logs`. |
-| **`settings/store`** | 4 | - Mọi người đều đọc được cấu hình cửa hàng; chỉ duy nhất Admin được ghi (Customer và Seller đều bị từ chối). |
+| **`settings/store` & `settings/sepay_feed`** | 8 | - Mọi người đọc được `settings/store`; **Guest (`anon`) bị chặn đọc `settings/sepay_feed`**, chỉ `signedIn()` được đọc `settings/sepay_feed`.<br>- Chỉ duy nhất Admin được ghi `settings/*` và `validSettingsDoc()` **cấm ghi `sepay_api_key`, `api_key`, `gemini_api_key`** vào `settings/*`. |
+| **`secrets/integrations`** | 4 | - Chỉ Admin (`isAdmin()`) được đọc và ghi `secrets/integrations`; Guest (`anon`), Customer và Seller đều bị chặn 100%. |
 | **`chat_conversations`** | 2 | - Customer chỉ được tạo hội thoại gắn `user_id` của chính mình; bị chặn tạo mạo danh `user_id` của người khác. |
 
 ---

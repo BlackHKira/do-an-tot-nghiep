@@ -15,7 +15,7 @@ const SEPAY_BASE = 'https://my.sepay.vn/userapi/transactions/list';
 const MOCK_MODES = new Set(['unpaid', 'underpaid', 'exact', 'overpaid']);
 const SA_CANDIDATES = [
   process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
-  'C:/code/đồ án/hddshop-bea07-firebase-adminsdk-fbsvc-8e1d7bedfb.json',
+  process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
 ].filter(Boolean);
 
 function setCorsHeaders(res) {
@@ -66,13 +66,22 @@ async function startFirestoreFeedSync() {
       admin.initializeApp({ credential: admin.credential.cert(sa) });
     }
     const db = admin.firestore();
+    const maskSecret = (val) => {
+      const s = String(val || '').trim();
+      if (s.length <= 4) return s ? '****' : '';
+      return `${'*'.repeat(s.length - 4)}${s.slice(-4)}`;
+    };
+    const extractOrderCode = (content) => {
+      const m = String(content || '').toUpperCase().match(/\bDHH[A-Z0-9]{4,}\b/);
+      return m ? m[0] : '';
+    };
     let lastHash = '';
     const syncOnce = async () => {
       try {
-        const storeDoc = await db.doc('settings/store').get();
+        const secretsDoc = await db.doc('secrets/integrations').get();
         const key = (
           process.env.SEPAY_API_KEY ||
-          (storeDoc.data() || {}).sepay_api_key ||
+          (secretsDoc.data() || {}).sepay_api_key ||
           ''
         ).trim();
         if (!key) return;
@@ -83,16 +92,21 @@ async function startFirestoreFeedSync() {
         if (status !== 200) return;
         const txList = (data.transactions || data.data || [])
           .filter((t) => Number(t.amount_in || 0) > 0)
-          .slice(0, 30)
-          .map((t) => ({
-            id: t.id,
-            bank_brand_name: t.bank_brand_name || '',
-            account_number: t.account_number || '',
-            transaction_date: t.transaction_date || '',
-            amount_in: t.amount_in || 0,
-            transaction_content: t.transaction_content || '',
-            reference_number: t.reference_number || '',
-          }));
+          .map((t) => {
+            const orderCode = extractOrderCode(t.transaction_content);
+            if (!orderCode) return null;
+            return {
+              id: t.id,
+              bank_brand_name: t.bank_brand_name || '',
+              account_number: maskSecret(t.account_number),
+              transaction_date: t.transaction_date || '',
+              amount_in: t.amount_in || 0,
+              transaction_content: orderCode,
+              reference_number: maskSecret(t.reference_number),
+            };
+          })
+          .filter(Boolean)
+          .slice(0, 30);
         const hash = JSON.stringify(txList.map((t) => `${t.id}:${t.amount_in}`));
         if (hash !== lastHash) {
           lastHash = hash;

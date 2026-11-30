@@ -50,6 +50,8 @@ class ChatbotSettings {
         clean == 'gemini-3.5-flash-lite' ||
         clean == 'gemini-3.8-flash' ||
         clean == 'gemini-3.1-flash-lite' ||
+        clean == 'gemini-2.0-flash' ||
+        clean == 'gemini-1.5-flash' ||
         clean == 'gemini-1.5-pro' ||
         clean == 'gemini-pro') {
       return 'gemini-2.5-flash';

@@ -267,7 +267,7 @@ void main() {
       final chatState = container.read(chatControllerProvider);
       expect(calledModels.length, 2);
       expect(calledModels[0], 'gemini-2.5-flash');
-      expect(calledModels[1], 'gemini-2.0-flash');
+      expect(calledModels[1], 'gemini-2.5-flash-lite');
       expect(chatState.messages.last.text, contains('model dự phòng'));
     });
 

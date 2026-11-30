@@ -26,6 +26,7 @@ import 'cart_controller.dart';
 import 'voucher_picker_card.dart';
 
 part 'cart_screen_widgets.dart';
+part 'cart_screen_dialogs.dart';
 
 /// Mô hình nhóm sản phẩm cha (gom các biến thể/SKU có cùng `productId`).
 class CartProductGroup {
