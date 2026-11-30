@@ -70,6 +70,8 @@ app.*.map.json
 /scripts/*.png
 /scripts/*.txt
 /scripts/*.py
+!/scripts/generate_sonar_report.py
+!/scripts/generate_thesis_report_docx.py
 /scripts/.image_search_cache.json
 /data.json
 /gen_images.cjs
