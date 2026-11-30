@@ -72,6 +72,8 @@ app.*.map.json
 /scripts/*.py
 !/scripts/generate_sonar_report.py
 !/scripts/generate_thesis_report_docx.py
+!/scripts/thesis_full_data_ch1_ch2.py
+!/scripts/thesis_full_data_ch3_ch4.py
 /scripts/.image_search_cache.json
 /data.json
 /gen_images.cjs
@@ -82,6 +84,10 @@ app.*.map.json
 **/android/.gradle/
 **/android/local.properties
 **/GeneratedPluginRegistrant.java
+
+# VS Code / Agent workspace local files
+.agent/
+.vscode/
 
 # LibreOffice / Word lock files
 .~lock.*

@@ -81,9 +81,9 @@
 - [x] Chat UI: văn bản, Quick Prompts, Product Card kèm nút Xem / Thêm giỏ
 
 ### 3.2 CI/CD GitHub Actions
-- [x] Workflow CI: `flutter analyze` → `flutter test` → Security Rules test (Emulator) (`.github/workflows/ci.yml`)
-- [x] Workflow CD: build web release → deploy Firebase Hosting khi merge vào `main` (`.github/workflows/cd.yml`)
-- [ ] Build APK release → lưu artifact trên GitHub
+- [x] Workflow CI: `flutter analyze` → `flutter test` → Security Rules test (Emulator) (`.github/workflows/cicd.yml`)
+- [x] Workflow CD: build web release → deploy Firebase Hosting khi đẩy tag (`stag_*` / `prod_*`) (`.github/workflows/cicd.yml`)
+- [x] Build APK release → lưu artifact trên GitHub (`.github/workflows/cicd.yml`)
 
 ---
 

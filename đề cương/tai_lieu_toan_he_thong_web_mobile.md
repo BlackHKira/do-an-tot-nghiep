@@ -63,7 +63,7 @@ Toàn bộ phụ thuộc phần mềm được khai báo trong `pubspec.yaml` v�
 | **Xác thực** | `firebase_auth` | `^5.5.2` | Đăng ký, đăng nhập Email/Password, khôi phục mật khẩu qua `oobCode` |
 | **Cơ sở dữ liệu** | `cloud_firestore` | `^5.6.7` | CSDL NoSQL thời gian thực, hỗ trợ `WriteBatch`, Transaction, Composite Index và Security Rules |
 | **Lưu trữ & Hosting** | Firebase Hosting | `build/web` | Triển khai SPA Web với rewrite `** -> /index.html` và header `Cache-Control: no-cache` cho các file bootstrap |
-| **Trí tuệ nhân tạo** | Google Gemini API (`http`) | `^1.2.2` | Chatbot tư vấn sản phẩm kết hợp RAG từ catalog thực tế (`gemini-3.5-flash-lite` mặc định, fallback rule-based khi thiếu key) |
+| **Trí tuệ nhân tạo** | Google Gemini API (`http`) | `^1.2.2` | Chatbot tư vấn sản phẩm kết hợp RAG từ catalog thực tế (`gemini-2.5-flash` mặc định, fallback rule-based khi thiếu key) |
 | **Thanh toán & Đối soát** | VietQR EMVCo + SePay API | Tự cài đặt + `http` | Sinh chuỗi QR chuẩn EMVCo (CRC-16/CCITT-FALSE) tại client và gọi SePay API đối soát giao dịch chuyển khoản |
 | **Hiển thị Markdown** | `flutter_markdown_plus` | `^1.0.12` | Render mô tả sản phẩm và câu trả lời của Chatbot AI dạng Markdown |
 | **Lưu trữ cục bộ** | `shared_preferences` | `^2.5.5` | Lưu cấu hình/trạng thái cục bộ trên trình duyệt và thiết bị di động |
@@ -2276,7 +2276,7 @@ Màn hình `AdminSettingsScreen` gồm 2 tab chính (*Cấu hình Hệ thống &
      - *4 Tỉnh công nghiệp lân cận (Toàn tỉnh `20.000₫`):* Bắc Ninh, Hưng Yên, Bình Dương, Đồng Nai.
      - Đồng thời xoá bản ghi cũ `ha_noi_toan` để tránh chồng chéo và đặt phí liên tỉnh mặc định `delivery_fee_flat = 35.000₫`.
 5. **Phân khu 5 — Cấu hình Trợ lý Mua sắm AI (`settings/chatbot`):**
-   - Công tắc bật/tắt toàn cục (`enabled`), ô nhập **Google Gemini API Key** (có nút ẩn/hiện), tên **Model LLM** (mặc định `gemini-3.5-flash-lite`), số lượng sản phẩm truy xuất **RAG Top-K** (`1–20`, mặc định `5`), thanh trượt **Temperature** (`0.0–2.0`, mặc định `0.7`), lời chào mặc định (`welcome_message`), danh sách câu hỏi gợi ý nhanh (`suggestions`, mỗi dòng 1 câu) và **System Prompt bổ sung** (`system_prompt`).
+   - Công tắc bật/tắt toàn cục (`enabled`), ô nhập **Google Gemini API Key** (có nút ẩn/hiện, lưu riêng sang `secrets/integrations`), tên **Model LLM** (mặc định `gemini-2.5-flash`), số lượng sản phẩm truy xuất **RAG Top-K** (`1–20`, mặc định `5`), thanh trượt **Temperature** (`0.0–2.0`, mặc định `0.7`), lời chào mặc định (`welcome_message`), danh sách câu hỏi gợi ý nhanh (`suggestions`, mỗi dòng 1 câu) và **System Prompt bổ sung** (`system_prompt`).
 6. **Phân khu 6 — Chiến dịch Voucher & Mã giảm giá (`settings/vouchers`):**
    - Công tắc bật/tắt hệ thống Voucher, nút **Thêm mã Voucher** mở dialog CRUD (`code` tự in hoa, `title`, `subtitle`, `discount_amount`, `min_order_amount`, `badge`), công tắc bật/tắt riêng từng mã, nút gắn sao **`★ Mặc định`** (`default_voucher_code`) và xoá mã. Hệ thống cung cấp sẵn 4 mã mặc định: `DHHFLASH2026` (giảm 100k, đơn 0₫), `DHHTECH250K` (giảm 250k, đơn 10Tr), `DHHPRO500K` (giảm 500k, đơn 25Tr), và `DHHVIP1TR` (giảm 1Tr, đơn 50Tr).
 
@@ -2358,7 +2358,7 @@ Lớp `GeminiChatService` (`lib/features/chat/gemini_chat_service.dart`) điều
   - Gửi `POST https://generativelanguage.googleapis.com/v1beta/models/{cleanModel}:generateContent?key={apiKey}` với duy nhất header `Content-Type: application/json` (tránh trình duyệt Web bị treo ở bước CORS preflight `OPTIONS`), timeout `18 giây`.
   - Tham số `generationConfig`: `temperature` (clamp `0.0–1.0`), `maxOutputTokens: 1024`, và cấu hình `thinkingConfig` (`thinkingLevel: 'MINIMAL'` cho dòng `flash-lite`; `'LOW'` cho các dòng `3.8/3.7/3.6/2.5`) để giảm độ trễ phản hồi.
 - **Multi-Model Failover & Local RAG Fallback:**
-  - Khi gọi API gặp lỗi có thể thử lại (`404`, `429 Rate Limit`, `503 Overloaded`, `TimeoutException`, model deprecated), hệ thống tự động xoay vòng tối đa 3 model ứng viên theo thứ tự: `gemini-3.5-flash-lite` → model Admin cấu hình → `gemini-3.8-flash` → `gemini-3.1-flash-lite`.
+  - Khi gọi API gặp lỗi có thể thử lại (`404`, `429 Rate Limit`, `503 Overloaded`, `TimeoutException`, model deprecated), hệ thống tự động xoay vòng qua danh sách model ứng viên theo thứ tự: model Admin cấu hình → `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-flash-latest`.
   - Nếu toàn bộ model Gemini đều gián đoạn hoặc quá tải, hệ thống kích hoạt `RagKnowledgeService.buildLocalFallbackReply()` để tạo câu trả lời tức thời theo luật từ chính sách chuẩn hoặc liệt kê tối đa 4 sản phẩm thật khớp nhất từ `RagResult`, đảm bảo khách hàng không bao giờ gặp màn hình chết.
 
 ### 10.4. Sơ đồ tuần tự luồng xử lý Trợ lý AI & RAG
@@ -2415,36 +2415,37 @@ sequenceDiagram
 
 ## CHƯƠNG 11: CI/CD TỰ ĐỘNG HÓA THEO TAG, TRIỂN KHAI FIREBASE & NĂNG LỰC CHỊU TẢI
 
-Quy trình DevOps của **DHHShop** được thiết kế theo mô hình **Tag-driven CI/CD** kết hợp nguyên tắc **"Build Once, Deploy Many"** trên GitHub Actions (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`) và tập lệnh triển khai thống nhất (`scripts/deploy.sh`), giúp tối ưu hạn mức phút chạy CI, tách biệt an toàn môi trường **Staging** và **Production**, đồng thời triệt tiêu lỗi lưu đệm cũ (cache) của trình duyệt Web.
+Quy trình DevOps của **DHHShop** được thiết kế theo mô hình **Tag-driven CI/CD** kết hợp nguyên tắc **"Build Once, Deploy Many"** trên GitHub Actions (`.github/workflows/cicd.yml`) và tập lệnh triển khai thống nhất (`scripts/deploy.sh`), giúp tối ưu hạn mức phút chạy CI, tách biệt an toàn môi trường **Staging** và **Production**, đồng thời triệt tiêu lỗi lưu đệm cũ (cache) của trình duyệt Web.
 
 ### 11.1. Đường ống CI/CD Tự động Song song theo Tag & DevSecOps Độc lập
 
-Quy trình DevOps của **DHHShop** tự động hóa hoàn toàn từ **CI đến CD** trong `.github/workflows/ci.yml` khi đẩy Git Tag (`stag_*`, `prod_*`, `v*`, `*-rc*`), đồng thời chạy song song **3 job** ở Stage 1 để rút ngắn tổng thời gian xuống **~2 phút**, kết hợp **2 workflow kiểm tra bảo mật & chất lượng mã nguồn bấm tay độc lập** (`.github/workflows/sonar.yml` & `.github/workflows/zap.yml`):
+Quy trình DevOps của **DHHShop** tự động hóa hoàn toàn từ **CI đến CD** trong `.github/workflows/cicd.yml` khi đẩy Git Tag (`stag_*`, `prod_*`, `v*`, `*-rc*`), đồng thời chạy song song **3 job** ở Stage 1 để rút ngắn tổng thời gian xuống **~2 phút**, kết hợp **2 workflow kiểm tra bảo mật & chất lượng mã nguồn bấm tay độc lập** (`.github/workflows/sonar.yml` & `.github/workflows/zap.yml`):
 
 ```text
-Nhánh CI/CD tự động (ci.yml):     [rules ✅ || test ✅ || build ✅] ──► [Auto CD: stag_* → Staging | prod_* → Production 🚀]
+Nhánh CI/CD tự động (cicd.yml):   [rules ✅ || test ✅ || build ✅] ──► [Auto CD: stag_* → Staging | prod_* → Production 🚀] & [build-apk 📦]
 Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [zap.yml: OWASP ZAP Full Active Scan ▶]
 ```
 
-1. **Stage 1 (3 Job chạy song song — `.github/workflows/ci.yml`):**
+1. **Stage 1 (3 Job chạy song song — `.github/workflows/cicd.yml`):**
    - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21, cache JAR emulator và cache `firebase-tools` (`~/.npm-global`), thực thi `npm run test:rules:emulator` (**49 ca** RBAC, bất biến tồn kho, `secrets/integrations`, `settings/sepay_feed` & `audit_logs`).
    - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ **320 ca** trong **34 bộ test Dart**, `0` skipped, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
-   - **Job `build` (Flutter Web Build):** Chạy song song cùng `rules` và `test`, biên dịch Web bằng `flutter build web --release --pwa-strategy=none` (kết hợp 4 OWASP Security Headers trong `firebase.json`) và đóng gói artifact `web-build`.
-2. **Stage 2 — `deploy` (Auto CD — Tự động Deploy Staging / Production):**
+   - **Job `build` (Flutter Web Build):** Chạy song song cùng `rules` và `test`, biên dịch Web bằng `flutter build web --release --pwa-strategy=none` (kết hợp bộ OWASP Security Headers trong `firebase.json`) và đóng gói artifact `web-build`.
+2. **Stage 2 — `deploy` & `build-apk` (Auto CD & Đóng gói Android APK):**
    - Chỉ chạy khi **cả 3 job `[rules, test, build]` đều thành công (`✅`)**, tải trực tiếp `web-build` từ cùng workflow run và khôi phục cache `firebase-tools`.
    - Tự động nhận diện môi trường từ prefix Tag và gọi `scripts/deploy.sh`:
      - Tag **`stag_*`** / **`*-rc*`** → tự động đẩy lên **Firebase Hosting Staging Preview**.
      - Tag **`prod_*`** / **`v*`** → tự động đẩy thẳng lên **Firebase Hosting Production Live (`https://hddshop-bea07.web.app`)**.
+   - Job `build-apk` chạy trên cả `main` và mọi tag (`stag_*`, `prod_*`, `v*`) để đóng gói `app-release.apk` lên Artifacts.
 3. **Workflow `sonar.yml` (`Sonar Code Quality & Coverage` — `workflow_dispatch` độc lập):**
-   - Chạy `flutter analyze` và `flutter test --coverage` để sinh `coverage/lcov.info` (theo `sonar-project.properties`); nếu có `SONAR_TOKEN` thì đẩy thẳng lên SonarCloud/SonarQube và luôn lưu artifact `sonar-coverage-report` (30 ngày).
+   - Chạy `flutter analyze` và `flutter test --coverage` để sinh `coverage/lcov.info` (theo `sonar-project.properties`), dùng `scripts/generate_sonar_report.py` xuất **Dashboard HTML/MD** lên GitHub Summary và upload 2 artifact (`sonar-visual-report-html`, `sonar-lcov-raw-and-line-by-line`).
 4. **Workflow `zap.yml` (`OWASP ZAP Full Active Scan` — `workflow_dispatch` độc lập):**
-   - Chạy `zaproxy/action-full-scan@v0.10.0` (kèm `.zap/rules.tsv`) quét DAST vào URL Production/Staging vừa triển khai và xuất bộ báo cáo `zap-full-scan-report` (HTML/MD/JSON, 30 ngày).
+   - Chạy container chính thức `ghcr.io/zaproxy/zaproxy:stable` (`zap-full-scan.py` kèm `.zap/rules.tsv`) quét DAST vào URL Production/Staging vừa triển khai và xuất bộ báo cáo `zap-full-scan-report` (HTML/MD/JSON, 30 ngày) qua `actions/upload-artifact@v4`.
 
 ### 11.2. Tập lệnh triển khai thống nhất & SePAY Proxy
 
 #### 11.2.1. Triển khai tự động bằng Tập lệnh thống nhất (`scripts/deploy.sh`)
 
-Thay vì tách thành một workflow CD thủ công riêng dễ phát sinh lỗi quyền truy cập artifact liên workflow (`HTTP 403`), toàn bộ quá trình triển khai Staging và Production được gộp vào Stage 2 (`deploy`) trong `.github/workflows/ci.yml` và thực thi qua `scripts/deploy.sh` (khi cần phát hành bản Android APK có thể chạy `flutter build apk --release` từ tag phát hành tương ứng).
+Thay vì tách thành một workflow CD thủ công riêng dễ phát sinh lỗi quyền truy cập artifact liên workflow (`HTTP 403`), toàn bộ quá trình triển khai Staging và Production được gộp vào Stage 2 (`deploy`) trong `.github/workflows/cicd.yml` và thực thi qua `scripts/deploy.sh`.
 
 #### 11.2.2. Tập lệnh triển khai thống nhất (`scripts/deploy.sh`)
 

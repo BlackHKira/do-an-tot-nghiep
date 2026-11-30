@@ -54,7 +54,7 @@ Cửa hàng bán đồ điện tử (điện thoại, laptop, PC, linh kiện, m
 
 1. **Quản trị cấu hình tập trung (`settings/*`):**
    - `settings/store`: thông tin cửa hàng, giờ mở cửa, phí giao mặc định, tài khoản ngân hàng nhận VietQR và khoá kết nối đối soát SePAY.
-   - `settings/chatbot`: bật/tắt Trợ lý AI, cấu hình Gemini API Key, chọn model (`gemini-3.5-flash-lite`, `gemini-3.8-flash`...), chỉnh `temperature`, `ragTopK` và `systemPrompt` bổ sung.
+   - `settings/chatbot`: bật/tắt Trợ lý AI, cấu hình model (`gemini-2.5-flash`, `gemini-2.5-flash-lite`...), chỉnh `temperature`, `ragTopK` và `systemPrompt` bổ sung *(Gemini API Key tách riêng sang `secrets/integrations`)*.
    - `settings/vouchers`: quản lý chiến dịch mã khuyến mãi (giới hạn mỗi tài khoản sử dụng 1 lần/mã).
    - `settings/operations` & `delivery_zones`: bật/tắt phương thức thanh toán (COD / VietQR) và cấu hình phí giao theo từng quận/thành phố.
 2. **Catalog điện tử công khai (200 sản phẩm / 11 danh mục):** danh mục, sản phẩm (giá, mô tả Markdown, **thông số kỹ thuật `specs`**, **nhóm tuỳ chọn biến thể `options`** như Màu sắc/RAM/SSD, **ảnh sản phẩm nén base64 / asset**), bật/tắt sản phẩm + **số tồn hiển thị realtime**.
@@ -254,7 +254,7 @@ Nhập câu hỏi hoặc bấm gợi ý nhanh (VD: "Tư vấn laptop gaming dư�
         ↓
 3. Gọi Google Gemini REST API (`GeminiChatService`) với cơ chế Multi-Model Failover:
    • Đưa `systemInstruction` (Domain Guardrails: xưng hô nhân viên DHHShop, cấm bịa giá/cấu hình, từ chối câu hỏi ngoài lề)
-   • Thử tuần tự qua chuỗi model ứng viên (`gemini-3.5-flash-lite` → model Admin chọn → `gemini-3.8-flash` → `gemini-3.1-flash-lite`)
+   • Thử tuần tự qua chuỗi model ứng viên (model Admin chọn → `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-flash-latest`)
    • Nếu toàn bộ model bị quá tải (503/429) hoặc mất mạng → tự động kích hoạt `buildLocalFallbackReply` trả lời trực tiếp từ dữ liệu RAG thật
         ↓
 Hiển thị phản hồi tức thời trên khung chat của khách
@@ -344,7 +344,7 @@ Dữ liệu trên Cloud Firestore được tổ chức thành **6 nhóm A–F** 
 
 ## 10. Quy trình DevOps, Kiểm thử & Triển khai (CI/CD)
 
-### 10.1. Pipeline CI & Auto-Staging (`.github/workflows/ci.yml`)
+### 10.1. Pipeline CI & Auto-Staging (`.github/workflows/cicd.yml`)
 Tự động kích hoạt trên mọi lần `push` nhánh, `pull_request`, hoặc đẩy Git Tag (`stag_*`, `prod_*`, `v*`):
 1. **Job 1 — Security Rules (Firestore Emulator):** Chạy bộ kiểm thử bảo mật `firestore.rules` trên Firebase Emulator Suite với Java 21.
 2. **Job 2 — Flutter Analyze, Tests & Web Build:**
@@ -354,7 +354,7 @@ Tự động kích hoạt trên mọi lần `push` nhánh, `pull_request`, hoặ
    - `flutter build web --release --pwa-strategy=none`: biên dịch bản Web chống dính cache Service Worker (kết hợp `Cache-Control: no-cache, no-store, must-revalidate` trong `firebase.json` và tự gỡ Service Worker cũ trong `web/index.html`) rồi đóng gói artifact `web-build` (lưu 14 ngày).
 3. **Job 3 — Auto CD Deploy Staging (`deploy-staging`):** Chỉ chạy khi đẩy tag `stag_*` (VD: `stag_20_11_2026_v05`) và cả Job 1 + Job 2 đều xanh → tự động tải artifact `web-build` từ CI và gọi `scripts/deploy.sh` (`ENV=stg`) đẩy lên **Firebase Hosting Preview Channel (`staging`)**.
 
-### 10.2. Pipeline CD Production thủ công (`.github/workflows/cd.yml` & `scripts/deploy.sh`)
+### 10.2. Pipeline CD Production & Build Android APK (`.github/workflows/cicd.yml` & `scripts/deploy.sh`)
 Kích hoạt chủ động (`workflow_dispatch`) sau khi bản Staging đã được kiểm chứng ổn định:
 1. Nhập Tag phát hành có tiền tố `prod_*` (VD: `prod_20_11_v01`) và chọn `env: prod`.
 2. CD kiểm tra hợp lệ quy ước Tag, tải đúng artifact `web-build` đã được CI kiểm thử của tag đó và gọi `scripts/deploy.sh` (`ENV=prod`) đẩy lên **Firebase Hosting chính thức (`hddshop-bea07`)**.

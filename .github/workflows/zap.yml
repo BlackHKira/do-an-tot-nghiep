@@ -21,15 +21,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Chạy OWASP ZAP Full Active Scan
-        uses: zaproxy/action-full-scan@v0.12.0
-        with:
-          target: ${{ inputs.target_url }}
-          rules_file_name: '.zap/rules.tsv'
-          cmd_options: '-a -j -I'
-          fail_action: ${{ inputs.fail_on_alert }}
-          allow_issue_writing: false
-          artifact_name: ''
+      - name: Chạy OWASP ZAP Full Active Scan (Docker Official)
+        run: |
+          chmod 777 "${{ github.workspace }}"
+          FAIL_FLAG="-I"
+          if [ "${{ inputs.fail_on_alert }}" = "true" ]; then
+            FAIL_FLAG=""
+          fi
+          docker run --rm \
+            -v "${{ github.workspace }}:/zap/wrk/:rw" \
+            -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-full-scan.py \
+            -t "${{ inputs.target_url }}" \
+            -c .zap/rules.tsv \
+            -a -j ${FAIL_FLAG} \
+            -r report_html.html \
+            -w report_md.md \
+            -J report_json.json
+          if [ -f report_md.md ]; then
+            head -n 120 report_md.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload báo cáo OWASP ZAP Full Scan
         if: always()
