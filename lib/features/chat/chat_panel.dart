@@ -20,6 +20,95 @@ import 'chat_controller.dart';
 
 part 'chat_panel_widgets.dart';
 
+/// Khớp danh sách thẻ sản phẩm gợi ý theo đúng nội dung câu trả lời của bot.
+@visibleForTesting
+List<Product> matchChatRecommendedProducts(
+  List<Product> catalog,
+  List<ChatMessage> messages,
+  int index, {
+  int maxResults = 2,
+}) {
+  if (catalog.isEmpty || index <= 0 || index >= messages.length) {
+    return const [];
+  }
+  final m = messages[index];
+  if (m.role != ChatRole.bot || m.isError) return const [];
+
+  final normReply = normalizeSearch(m.text);
+  if (normReply.length < 3) return const [];
+
+  const systemErrorMarkers = [
+    'chua duoc kich hoat api key',
+    'tam dong de bao tri',
+    'dang bi gian doan',
+    'dang tam thoi gian doan',
+  ];
+  if (systemErrorMarkers.any(normReply.contains)) return const [];
+
+  int findWholeMatchPos(String text, String pattern) {
+    if (pattern.length < 3) return -1;
+    final re = RegExp('(^|[^a-z0-9])${RegExp.escape(pattern)}(\$|[^a-z0-9])');
+    final match = re.firstMatch(text);
+    if (match == null) return -1;
+    return match.start + (match.group(1)?.length ?? 0);
+  }
+
+  // Tầng 1: Ưu tiên khớp đúng nguyên tên SP hoặc SKU theo ranh giới từ và thứ tự xuất hiện.
+  final exactMatches = <({Product product, int pos, int len})>[];
+  for (final p in catalog) {
+    if (!p.isAvailable) continue;
+    final normName = normalizeSearch(p.name);
+    var pos = findWholeMatchPos(normReply, normName);
+    var matchLen = normName.length;
+    if (pos < 0) {
+      final normSku = normalizeSearch(p.sku);
+      if (normSku.length >= 4) {
+        pos = findWholeMatchPos(normReply, normSku);
+        matchLen = normSku.length;
+      }
+    }
+    if (pos >= 0) {
+      exactMatches.add((product: p, pos: pos, len: matchLen));
+    }
+  }
+  if (exactMatches.isNotEmpty) {
+    exactMatches.sort((a, b) {
+      final posCmp = a.pos.compareTo(b.pos);
+      if (posCmp != 0) return posCmp;
+      return b.len.compareTo(a.len);
+    });
+    return exactMatches.take(maxResults).map((e) => e.product).toList();
+  }
+
+  // Tầng 2 (Fallback): Khi bot rút gọn tên SP, yêu cầu khớp >= 2 từ và >= 60% số từ của tên SP.
+  final replyWords = normReply
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((w) => w.length >= 2)
+      .toSet();
+  if (replyWords.isEmpty) return const [];
+
+  final fuzzyMatches = <({Product product, double ratio, int hits})>[];
+  for (final p in catalog) {
+    if (!p.isAvailable) continue;
+    final tokens = normalizeSearch(p.name)
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.length >= 2)
+        .toSet();
+    if (tokens.isEmpty) continue;
+    final hits = tokens.where(replyWords.contains).length;
+    final ratio = hits / tokens.length;
+    if (hits >= 2 && ratio >= 0.6) {
+      fuzzyMatches.add((product: p, ratio: ratio, hits: hits));
+    }
+  }
+  fuzzyMatches.sort((a, b) {
+    final ratioCmp = b.ratio.compareTo(a.ratio);
+    if (ratioCmp != 0) return ratioCmp;
+    return b.hits.compareTo(a.hits);
+  });
+  return fuzzyMatches.take(maxResults).map((e) => e.product).toList();
+}
+
 class ChatPanel extends ConsumerStatefulWidget {
   const ChatPanel({
     super.key,
@@ -76,33 +165,8 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
     List<Product> catalog,
     List<ChatMessage> messages,
     int index,
-  ) {
-    if (catalog.isEmpty || index == 0) return const [];
-    final m = messages[index];
-    if (m.role != ChatRole.bot || m.isError) return const [];
-
-    final prevUser = index > 0 && messages[index - 1].role == ChatRole.user
-        ? messages[index - 1].text
-        : '';
-    final haystack = normalizeSearch('${m.text} $prevUser');
-    if (haystack.length < 3) return const [];
-
-    final matched = <Product>[];
-    for (final p in catalog) {
-      if (!p.isAvailable) continue;
-      final normName = normalizeSearch(p.name);
-      final tokens = normName
-          .split(RegExp(r'[^a-z0-9]+'))
-          .where((t) => t.length >= 3)
-          .toList();
-      final hits = tokens.where(haystack.contains).length;
-      if (hits >= 2 || (tokens.isNotEmpty && haystack.contains(normName))) {
-        matched.add(p);
-        if (matched.length >= 2) break;
-      }
-    }
-    return matched;
-  }
+  ) =>
+      matchChatRecommendedProducts(catalog, messages, index);
 
   @override
   Widget build(BuildContext context) {
