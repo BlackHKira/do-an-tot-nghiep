@@ -20,8 +20,10 @@ import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
+import '../../models/product_review.dart';
 import '../../models/product_spec.dart';
 import '../../models/store_settings.dart';
+import '../../models/user_profile.dart';
 import '../cart/cart_controller.dart';
 import '../shell/customer_ui.dart';
 import '../shell/web_footer.dart';
@@ -31,6 +33,7 @@ import 'widgets/product_card.dart';
 
 part 'product_detail_sections.dart';
 part 'product_detail_screen_configurator.dart';
+part 'product_detail_addons_and_reviews.dart';
 
 const _kDesktopBreakpoint = 900.0;
 
@@ -349,14 +352,31 @@ class _ProductBody extends ConsumerWidget {
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(flex: 12, child: detailsColumn),
+                            Expanded(
+                              flex: 12,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  detailsColumn,
+                                  const SizedBox(height: 16),
+                                  _ProductReviewsSection(product: product),
+                                ],
+                              ),
+                            ),
                             const SizedBox(width: 20),
                             Expanded(
                               flex: 8,
-                              child: _QuickCompare(
-                                current: product,
-                                currentStock: stockAvailable,
-                                others: related.take(3).toList(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _CompanionAddonsSection(product: product),
+                                  const SizedBox(height: 16),
+                                  _QuickCompare(
+                                    current: product,
+                                    currentStock: stockAvailable,
+                                    others: related.take(3).toList(),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -365,6 +385,8 @@ class _ProductBody extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             detailsColumn,
+                            const SizedBox(height: 14),
+                            _CompanionAddonsSection(product: product),
                             const SizedBox(height: 14),
                             const _GuaranteeRows(),
                             if (related.isNotEmpty) ...[
@@ -375,6 +397,8 @@ class _ProductBody extends ConsumerWidget {
                                 others: related.take(3).toList(),
                               ),
                             ],
+                            const SizedBox(height: 14),
+                            _ProductReviewsSection(product: product),
                           ],
                         ),
                 ),

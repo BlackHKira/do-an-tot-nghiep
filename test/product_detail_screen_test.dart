@@ -1,9 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:do_an_tot_nghiem/core/firebase_providers.dart';
 import 'package:do_an_tot_nghiem/features/cart/cart_controller.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/catalog/product_detail_screen.dart';
@@ -11,6 +13,7 @@ import 'package:do_an_tot_nghiem/models/catalog_item.dart';
 import 'package:do_an_tot_nghiem/models/category.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
+import 'package:do_an_tot_nghiem/models/product_review.dart';
 import 'package:do_an_tot_nghiem/models/product_spec.dart';
 import 'package:do_an_tot_nghiem/models/store_settings.dart';
 
@@ -88,6 +91,10 @@ Future<List<Uri>> pumpScreen(
           ),
         ),
         productSpecsProvider.overrideWith((ref, id) async => specs),
+        productReviewsProvider.overrideWith(
+          (ref, id) => Stream.value(const <ProductReview>[]),
+        ),
+        authStateProvider.overrideWith((ref) => Stream<User?>.value(null)),
         productStockProvider.overrideWith(
           (ref, id) => Stream.value(
             InventoryStock(

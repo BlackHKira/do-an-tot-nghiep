@@ -175,6 +175,23 @@ class _ProductDetailsSections extends StatelessWidget {
       children: [
         _Section(
           title: 'Thông số kỹ thuật',
+          trailing: specs.isEmpty
+              ? null
+              : InkWell(
+                  onTap: () => showFullSpecsDialog(
+                    context,
+                    product: product,
+                    specs: specs,
+                  ),
+                  child: const Text(
+                    'Xem tất cả >',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navyPrimary,
+                    ),
+                  ),
+                ),
           child: specs.isEmpty
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
@@ -186,51 +203,81 @@ class _ProductDetailsSections extends StatelessWidget {
                     ),
                   ),
                 )
-              : Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < specs.length; i++)
-                        Container(
-                          color: i.isEven ? AppColors.surfaceLow : Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 38,
-                                child: Text(
-                                  specKeyLabels[specs[i].key] ?? specs[i].key,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.onSurfaceVariant,
-                                  ),
-                                ),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < (specs.length > 8 ? 8 : specs.length); i++)
+                            Container(
+                              color: i.isEven ? AppColors.surfaceLow : Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
                               ),
-                              Expanded(
-                                flex: 62,
-                                child: Text(
-                                  specs[i].value,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.onSurface,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 38,
+                                    child: Text(
+                                      specKeyLabels[specs[i].key] ?? specs[i].key,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  Expanded(
+                                    flex: 62,
+                                    child: Text(
+                                      specs[i].value,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (specs.length > 8) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => showFullSpecsDialog(
+                          context,
+                          product: product,
+                          specs: specs,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.navyPrimary,
+                          side: const BorderSide(color: AppColors.primaryFixed),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
+                        icon: const Icon(Icons.expand_more_rounded, size: 18),
+                        label: Text(
+                          'Xem cấu hình chi tiết (${specs.length} thông số)',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
         ),
         if (product.description != null &&
@@ -783,10 +830,12 @@ class _Section extends StatelessWidget {
   const _Section({
     required this.child,
     this.title,
+    this.trailing,
     this.padding = const EdgeInsets.all(16),
   });
 
   final String? title;
+  final Widget? trailing;
   final Widget child;
   final EdgeInsets padding;
 
@@ -828,6 +877,7 @@ class _Section extends StatelessWidget {
                     ),
                   ),
                 ),
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),

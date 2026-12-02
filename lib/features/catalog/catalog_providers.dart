@@ -9,6 +9,7 @@ import '../../models/catalog_item.dart';
 import '../../models/category.dart';
 import '../../models/inventory_stock.dart';
 import '../../models/product.dart';
+import '../../models/product_review.dart';
 import '../../models/product_spec.dart';
 import '../../models/user_profile.dart';
 import '../../repositories/catalog_repository.dart';
@@ -111,28 +112,100 @@ final productStockProvider =
 /// Nhãn tiếng Việt cho khoá thông số — Firestore lưu khoá tiếng Anh
 /// (`ram`, `rom`, `screen`…) như prototype hiển thị nhãn tiếng Việt.
 const specKeyLabels = <String, String>{
+  'ai_chip': 'Chip AI',
   'os': 'Hệ điều hành',
   'brand': 'Thương hiệu',
   'chip': 'Chipset',
   'cpu': 'Loại CPU',
-  'gpu': 'GPU',
+  'gpu': 'Card đồ họa / GPU',
   'ram': 'RAM',
+  'ram_type': 'Loại RAM',
+  'ram_slots': 'Số khe RAM',
   'rom': 'Bộ nhớ trong',
   'screen': 'Kích thước màn hình',
+  'refresh_rate': 'Tần số quét',
+  'panel': 'Chất liệu tấm nền',
   'screen_tech': 'Công nghệ màn hình',
   'resolution': 'Độ phân giải màn hình',
   'screen_features': 'Tính năng màn hình',
   'camera_rear': 'Camera sau',
   'camera_front': 'Camera trước',
-  'battery': 'Pin',
+  'audio': 'Công nghệ âm thanh',
+  'battery': 'Pin & công nghệ sạc',
+  'card_reader': 'Khe đọc thẻ nhớ',
+  'ports': 'Cổng giao tiếp',
   'network': 'Hỗ trợ mạng',
+  'wifi': 'Wi-Fi',
+  'bluetooth': 'Bluetooth',
+  'connectivity': 'Kết nối không dây',
   'sim': 'Thẻ SIM',
   'nfc': 'Công nghệ NFC',
-  'release_date': 'Thời điểm ra mắt',
-  'ports': 'Cổng kết nối',
-  'connectivity': 'Kết nối không dây',
+  'material': 'Chất liệu',
+  'keyboard_light': 'Loại đèn bàn phím',
+  'security': 'Bảo mật',
+  'webcam': 'Webcam',
+  'dimensions': 'Kích thước',
   'weight': 'Trọng lượng',
+  'release_date': 'Thời điểm ra mắt',
 };
+
+const specGroupOrder = <String>[
+  'Cấu hình & Bộ nhớ',
+  'Màn hình',
+  'Camera & Âm thanh',
+  'Pin & Sạc',
+  'Cổng kết nối & Giao tiếp',
+  'Thiết kế & Tính năng khác',
+  'Thông số khác',
+];
+
+String specGroupTitle(String key) {
+  switch (key) {
+    case 'ai_chip':
+    case 'os':
+    case 'brand':
+    case 'chip':
+    case 'cpu':
+    case 'gpu':
+    case 'ram':
+    case 'ram_type':
+    case 'ram_slots':
+    case 'rom':
+      return 'Cấu hình & Bộ nhớ';
+    case 'screen':
+    case 'refresh_rate':
+    case 'panel':
+    case 'screen_tech':
+    case 'resolution':
+    case 'screen_features':
+      return 'Màn hình';
+    case 'camera_rear':
+    case 'camera_front':
+    case 'audio':
+    case 'webcam':
+      return 'Camera & Âm thanh';
+    case 'battery':
+      return 'Pin & Sạc';
+    case 'card_reader':
+    case 'ports':
+    case 'network':
+    case 'wifi':
+    case 'bluetooth':
+    case 'connectivity':
+    case 'sim':
+    case 'nfc':
+      return 'Cổng kết nối & Giao tiếp';
+    case 'material':
+    case 'keyboard_light':
+    case 'security':
+    case 'dimensions':
+    case 'weight':
+    case 'release_date':
+      return 'Thiết kế & Tính năng khác';
+    default:
+      return 'Thông số khác';
+  }
+}
 
 /// Sản phẩm cùng danh mục — dùng cho ảnh nhỏ và lưới "Sản phẩm cùng nhóm".
 /// [limit] giữ số thẻ render vì mỗi thẻ giữ ảnh base64 trong bộ nhớ.
@@ -185,4 +258,31 @@ final relatedProductsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
     categoryId: args.categoryId,
     excludeId: args.excludeId,
   ))).whenData((items) => items.take(args.limit).toList());
+});
+
+/// Danh sách đánh giá thật của sản phẩm (`products/{productId}/reviews`).
+final productReviewsProvider =
+    StreamProvider.family<List<ProductReview>, String>((ref, productId) {
+  return ref.watch(catalogRepositoryProvider).productReviewsStream(productId);
+});
+
+/// Danh mục phụ kiện / sản phẩm mua kèm gợi ý theo nhóm sản phẩm hiện tại.
+String companionAddonCategory(String categoryId) =>
+    categoryId == 'phu-kien' ? 'gaming-gear' : 'phu-kien';
+
+/// Tối đa 4 món phụ kiện / sản phẩm mua kèm còn hàng.
+final companionAddonsProvider = Provider.family<AsyncValue<List<CatalogItem>>,
+    ({String categoryId, String excludeId})>((ref, args) {
+  final targetCat = companionAddonCategory(args.categoryId);
+  return ref
+      .watch(categoryShowcaseProvider((
+        categoryId: targetCat,
+        excludeId: args.excludeId,
+      )))
+      .whenData(
+        (items) => items
+            .where((item) => item.stockAvailable > 0)
+            .take(4)
+            .toList(),
+      );
 });

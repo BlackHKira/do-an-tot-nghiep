@@ -207,6 +207,33 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
+    /* products/{productId}/reviews/{reviewId} — đánh giá sản phẩm của khách hàng */
+    match /products/{productId}/reviews/{reviewId} {
+
+      function isOwner(uid) {
+        return isSelf(uid);
+      }
+
+      function validReview() {
+        return request.resource.data.user_id == request.auth.uid
+            && request.resource.data.user_name is string
+            && request.resource.data.user_name.size() > 0
+            && request.resource.data.user_name.size() <= 80
+            && request.resource.data.rating is int
+            && request.resource.data.rating >= 1
+            && request.resource.data.rating <= 5
+            && request.resource.data.comment is string
+            && request.resource.data.comment.size() > 0
+            && request.resource.data.comment.size() <= 1000
+            && request.resource.data.created_at == now();
+      }
+
+      allow read:   if true;
+      allow create: if signedIn() && validReview();
+      allow update: if false;
+      allow delete: if signedIn() && (isOwner(resource.data.user_id) || isAdmin());
+    }
+
 
     /* ═══════════════════════════════════════════
        NHÓM C — Kho chung (2 entity)
