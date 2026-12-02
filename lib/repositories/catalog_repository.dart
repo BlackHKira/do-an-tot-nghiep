@@ -319,7 +319,14 @@ class CatalogRepository {
         .doc(productId)
         .collection('specs')
         .get();
-    return snapshot.docs
+    final docs = snapshot.docs.toList()
+      ..sort((a, b) {
+        final orderA = (a.data()['sort_order'] as num?)?.toInt() ?? 999;
+        final orderB = (b.data()['sort_order'] as num?)?.toInt() ?? 999;
+        final cmp = orderA.compareTo(orderB);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
+    return docs
         .map((doc) => ProductSpec.fromFirestore(doc.id, doc.data()))
         .toList();
   }

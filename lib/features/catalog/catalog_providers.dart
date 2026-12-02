@@ -111,12 +111,27 @@ final productStockProvider =
 /// Nhãn tiếng Việt cho khoá thông số — Firestore lưu khoá tiếng Anh
 /// (`ram`, `rom`, `screen`…) như prototype hiển thị nhãn tiếng Việt.
 const specKeyLabels = <String, String>{
+  'os': 'Hệ điều hành',
+  'brand': 'Thương hiệu',
+  'chip': 'Chipset',
+  'cpu': 'Loại CPU',
+  'gpu': 'GPU',
   'ram': 'RAM',
   'rom': 'Bộ nhớ trong',
-  'screen': 'Màn hình',
+  'screen': 'Kích thước màn hình',
+  'screen_tech': 'Công nghệ màn hình',
+  'resolution': 'Độ phân giải màn hình',
+  'screen_features': 'Tính năng màn hình',
+  'camera_rear': 'Camera sau',
+  'camera_front': 'Camera trước',
   'battery': 'Pin',
-  'os': 'Hệ điều hành',
-  'chip': 'Vi xử lý',
+  'network': 'Hỗ trợ mạng',
+  'sim': 'Thẻ SIM',
+  'nfc': 'Công nghệ NFC',
+  'release_date': 'Thời điểm ra mắt',
+  'ports': 'Cổng kết nối',
+  'connectivity': 'Kết nối không dây',
+  'weight': 'Trọng lượng',
 };
 
 /// Sản phẩm cùng danh mục — dùng cho ảnh nhỏ và lưới "Sản phẩm cùng nhóm".
