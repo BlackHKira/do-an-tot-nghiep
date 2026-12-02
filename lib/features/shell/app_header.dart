@@ -7,11 +7,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/customer_tier.dart';
 import '../../core/firebase_providers.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../features/cart/cart_controller.dart';
 import '../../features/catalog/catalog_providers.dart';
+import '../../features/catalog/widgets/product_card.dart';
 import '../../models/category.dart';
+import '../../models/inventory_stock.dart';
+import '../../models/product.dart';
 import '../../models/user_profile.dart';
+import '../../repositories/catalog_repository.dart';
+
+part 'app_header_search.dart';
 
 /// Số điện thoại hotline mặc định trên header.
 const storeHotline = '1900 6868';
@@ -186,129 +193,6 @@ class _BrandLockup extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SearchBar extends ConsumerStatefulWidget {
-  const _SearchBar();
-
-  @override
-  ConsumerState<_SearchBar> createState() => _SearchBarState();
-}
-
-class _SearchBarState extends ConsumerState<_SearchBar> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
-  String? _categoryId;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    try {
-      final uri = GoRouterState.of(context).uri;
-      if (uri.path == '/category') {
-        final q = uri.queryParameters['q'] ?? '';
-        final cat = uri.queryParameters['cat'];
-        if (!_focusNode.hasFocus && _controller.text != q) {
-          _controller.text = q;
-        }
-        if (_categoryId != cat) _categoryId = cat;
-      }
-    } catch (_) {}
-  }
-
-  void _submit() {
-    final query = _controller.text.trim();
-    final params = <String, String>{};
-    if (query.isNotEmpty) params['q'] = query;
-    if (_categoryId != null && _categoryId!.isNotEmpty) {
-      params['cat'] = _categoryId!;
-    }
-    try {
-      context.go('/category?${Uri(queryParameters: params).query}');
-    } catch (_) {}
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.only(left: 14, right: 5, top: 4, bottom: 4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.search_rounded,
-            size: 20,
-            color: AppColors.outline,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Theme(
-              data: AppTokens.light(),
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _submit(),
-                cursorColor: AppColors.navyPrimary,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-                decoration: const InputDecoration(
-                  hintText:
-                      'Bạn cần tìm gì hôm nay? (MacBook, iPhone 16 Pro, Tai nghe...)',
-                  hintStyle: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.outline,
-                    fontWeight: FontWeight.w400,
-                  ),
-                  filled: false,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 8),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: AppColors.navyPrimary,
-            borderRadius: BorderRadius.circular(9),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: _submit,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                child: Text(
-                  'Tìm kiếm',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

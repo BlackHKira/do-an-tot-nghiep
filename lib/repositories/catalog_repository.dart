@@ -179,30 +179,36 @@ class CatalogRepository {
     return null;
   }
 
-  /// Ánh xạ từ khóa tìm kiếm danh mục đã chuẩn hóa sang `categoryId`.
-  static String? _resolveCategoryIntent(String normQuery) =>
-      _matchCategoryIntent(normQuery)?.categoryId;
-
   /// Tìm kiếm sản phẩm theo từ khóa (tên/SKU) — sử dụng bộ nhớ đệm [fetchAllProducts]
   /// và chuẩn hoá tiếng Việt không dấu ([normalizeSearch]) với nhận diện ý định danh mục
   /// và xếp hạng độ liên quan.
   Future<List<Product>> searchProducts(
     String query, {
-    int limit = 200,
+    int limit = 250,
     bool forceRefresh = false,
   }) async {
     final allProducts = await fetchAllProducts(
       limit: limit,
       forceRefresh: forceRefresh,
     );
+    return filterProducts(allProducts, query);
+  }
+
+  /// Lọc và xếp hạng danh sách [allProducts] đồng bộ trên RAM theo [query].
+  /// Hỗ trợ gõ nhanh từ 1–2 ký tự (ví dụ: "ac", "acer", "ip") lẫn nhiều từ khóa
+  /// không liên tiếp (ví dụ: "acer 14") và chuẩn hoá tiếng Việt không dấu.
+  static List<Product> filterProducts(List<Product> allProducts, String query) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
       return allProducts;
     }
     final lower = trimmed.toLowerCase();
-    final normQuery = normalizeSearch(trimmed).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final normQuery =
+        normalizeSearch(trimmed).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final queryTokens =
+        normQuery.split(' ').where((t) => t.isNotEmpty).toList();
     final intent = _matchCategoryIntent(normQuery);
-    final matchedCategoryId = _resolveCategoryIntent(normQuery);
+    final matchedCategoryId = intent?.categoryId;
     final isMonitorIntent =
         normQuery == 'man hinh' || normQuery.startsWith('man hinh ');
     final wordBoundary = normQuery.isEmpty
@@ -242,14 +248,21 @@ class CatalogRepository {
           return true;
         }
         final tokens = remainder.split(' ').where((t) => t.isNotEmpty);
-        return tokens.every((t) => normName.contains(t) || normSku.contains(t));
+        final combined = '$normName $normSku';
+        return tokens.every(combined.contains);
       }
 
       if (nameLower.contains(lower) || skuLower.contains(lower)) {
         return true;
       }
       if (normQuery.isNotEmpty) {
-        return normName.contains(normQuery) || normSku.contains(normQuery);
+        if (normName.contains(normQuery) || normSku.contains(normQuery)) {
+          return true;
+        }
+        if (queryTokens.length > 1) {
+          final combined = '$normName $normSku';
+          return queryTokens.every(combined.contains);
+        }
       }
       return false;
     }).toList();

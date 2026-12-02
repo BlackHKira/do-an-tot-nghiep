@@ -127,7 +127,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
   void _onSearchChanged(String raw) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
       if (mounted) _submitSearch(raw);
     });
   }
