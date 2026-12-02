@@ -217,20 +217,18 @@ class _ProductCardState extends State<ProductCard> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      InkWell(
+                      SelectableText(
+                        product.name,
                         onTap: widget.onTap,
-                        child: Text(
-                          product.name,
-                          maxLines: 2,
+                        maxLines: 2,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.3,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            fontWeight: FontWeight.w700,
-                            color: isFeatured
-                                ? AppColors.navyPrimary
-                                : AppColors.onSurface,
-                          ),
+                          fontWeight: FontWeight.w700,
+                          color: isFeatured
+                              ? AppColors.navyPrimary
+                              : AppColors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 4),

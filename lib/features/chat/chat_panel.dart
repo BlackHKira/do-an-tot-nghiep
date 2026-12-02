@@ -3,6 +3,7 @@
 // Phong cách Stitch Tech Commerce Minimal (#00288E Navy + #F2F3FF SurfaceLow + #FD651E accent).
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -190,125 +191,127 @@ class _ChatPanelState extends ConsumerState<ChatPanel> {
     final initials = _initialsFor(displayName);
     final showSuggestions = chat.messages.length == 1 && !chat.isSending;
 
-    return ColoredBox(
-      color: Colors.white,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final compact = !widget.isFullPage || width < 600;
-          final tight = constraints.maxHeight < 640;
+    return SelectionArea(
+      child: ColoredBox(
+        color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final compact = !widget.isFullPage || width < 600;
+            final tight = constraints.maxHeight < 640;
 
-          return Column(
-            children: [
-              _header(width: width, compact: compact, tight: tight),
-              if (!tight)
-                _contextStrip(
-                  width: width,
-                  compact: compact,
-                  isSignedIn: user != null,
-                  displayName: displayName,
-                  loyalty: loyalty,
-                  settings: settings,
-                ),
-              Expanded(
-                child: ColoredBox(
-                  color: AppColors.canvas,
-                  child: ListView(
-                    controller: _scroll,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 24,
-                      vertical: tight ? 10 : (compact ? 14 : 20),
-                    ),
-                    children: [
-                      if (!tight) ...[
-                        const _SessionTimelineChip(),
-                        const SizedBox(height: 14),
-                      ],
-                      for (var i = 0; i < chat.messages.length; i++)
-                        _ChatBubble(
-                          message: chat.messages[i],
-                          index: i,
-                          compact: compact,
-                          tight: tight,
-                          userDisplayName: user != null ? displayName : 'Bạn',
-                          userInitials: initials,
-                          recommendedProducts:
-                              _matchProducts(catalog, chat.messages, i),
-                        ),
-                      if (chat.isSending) _TypingBubble(compact: compact),
-                      if (showSuggestions) ...[
-                        SizedBox(height: tight ? 2 : 8),
-                        Padding(
-                          padding: EdgeInsets.only(left: compact ? 0 : 40),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Gợi ý câu hỏi nhanh',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.onSurfaceVariant,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                              SizedBox(height: tight ? 6 : 8),
-                              Wrap(
-                                spacing: tight ? 6 : 8,
-                                runSpacing: tight ? 6 : 8,
-                                children: [
-                                  for (final s in kChatSuggestions)
-                                    ActionChip(
-                                      avatar: const Icon(
-                                        Icons.auto_awesome_rounded,
-                                        size: 14,
-                                        color: AppColors.navyPrimary,
-                                      ),
-                                      label: Text(
-                                        s,
-                                        style: TextStyle(
-                                          fontSize: tight ? 12 : 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.onSurface,
-                                        ),
-                                      ),
-                                      padding: tight
-                                          ? const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 0,
-                                            )
-                                          : null,
-                                      visualDensity: tight
-                                          ? VisualDensity.compact
-                                          : VisualDensity.standard,
-                                      materialTapTargetSize: tight
-                                          ? MaterialTapTargetSize.shrinkWrap
-                                          : MaterialTapTargetSize.padded,
-                                      backgroundColor: Colors.white,
-                                      surfaceTintColor: Colors.transparent,
-                                      side: const BorderSide(
-                                        color: AppColors.primaryFixed,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      onPressed: () => _send(s),
-                                    ),
-                                ],
-                              ),
-                            ],
+            return Column(
+              children: [
+                _header(width: width, compact: compact, tight: tight),
+                if (!tight)
+                  _contextStrip(
+                    width: width,
+                    compact: compact,
+                    isSignedIn: user != null,
+                    displayName: displayName,
+                    loyalty: loyalty,
+                    settings: settings,
+                  ),
+                Expanded(
+                  child: ColoredBox(
+                    color: AppColors.canvas,
+                    child: ListView(
+                      controller: _scroll,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 12 : 24,
+                        vertical: tight ? 10 : (compact ? 14 : 20),
+                      ),
+                      children: [
+                        if (!tight) ...[
+                          const _SessionTimelineChip(),
+                          const SizedBox(height: 14),
+                        ],
+                        for (var i = 0; i < chat.messages.length; i++)
+                          _ChatBubble(
+                            message: chat.messages[i],
+                            index: i,
+                            compact: compact,
+                            tight: tight,
+                            userDisplayName: user != null ? displayName : 'Bạn',
+                            userInitials: initials,
+                            recommendedProducts:
+                                _matchProducts(catalog, chat.messages, i),
                           ),
-                        ),
+                        if (chat.isSending) _TypingBubble(compact: compact),
+                        if (showSuggestions) ...[
+                          SizedBox(height: tight ? 2 : 8),
+                          Padding(
+                            padding: EdgeInsets.only(left: compact ? 0 : 40),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Gợi ý câu hỏi nhanh',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.onSurfaceVariant,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                                SizedBox(height: tight ? 6 : 8),
+                                Wrap(
+                                  spacing: tight ? 6 : 8,
+                                  runSpacing: tight ? 6 : 8,
+                                  children: [
+                                    for (final s in kChatSuggestions)
+                                      ActionChip(
+                                        avatar: const Icon(
+                                          Icons.auto_awesome_rounded,
+                                          size: 14,
+                                          color: AppColors.navyPrimary,
+                                        ),
+                                        label: Text(
+                                          s,
+                                          style: TextStyle(
+                                            fontSize: tight ? 12 : 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.onSurface,
+                                          ),
+                                        ),
+                                        padding: tight
+                                            ? const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 0,
+                                              )
+                                            : null,
+                                        visualDensity: tight
+                                            ? VisualDensity.compact
+                                            : VisualDensity.standard,
+                                        materialTapTargetSize: tight
+                                            ? MaterialTapTargetSize.shrinkWrap
+                                            : MaterialTapTargetSize.padded,
+                                        backgroundColor: Colors.white,
+                                        surfaceTintColor: Colors.transparent,
+                                        side: const BorderSide(
+                                          color: AppColors.primaryFixed,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        onPressed: () => _send(s),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              _inputBar(chat.isSending, compact: compact, tight: tight),
-            ],
-          );
-        },
+                _inputBar(chat.isSending, compact: compact, tight: tight),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

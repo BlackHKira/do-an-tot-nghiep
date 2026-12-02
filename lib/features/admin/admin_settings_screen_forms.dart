@@ -68,7 +68,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
         apiKey: _apiKeyCtrl.text.trim(),
         model: _modelCtrl.text.trim().isNotEmpty
             ? _modelCtrl.text.trim()
-            : 'gemini-2.5-flash',
+            : 'gemini-3.8-flash',
         temperature: _temperature,
         ragTopK: (int.tryParse(_ragTopKCtrl.text.trim()) ?? 5).clamp(1, 20),
         welcomeMessage: _welcomeCtrl.text.trim(),
@@ -167,7 +167,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
                     controller: _modelCtrl,
                     decoration: adminInputDecoration(
                       label: 'Model LLM',
-                      hint: 'VD: gemini-2.5-flash',
+                      hint: 'VD: gemini-3.8-flash',
                       isDense: true,
                     ),
                   ),

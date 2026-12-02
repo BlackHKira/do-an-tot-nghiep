@@ -8,6 +8,7 @@ import 'package:do_an_tot_nghiem/core/settings_providers.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/chat/chat_controller.dart';
 import 'package:do_an_tot_nghiem/features/chat/gemini_chat_service.dart';
+import 'package:do_an_tot_nghiem/features/chat/rag_knowledge_service.dart';
 import 'package:do_an_tot_nghiem/models/chatbot_settings.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
@@ -245,7 +246,7 @@ void main() {
         chatbotSettings: const ChatbotSettings(
           enabled: true,
           apiKey: 'test-gemini-key',
-          model: 'gemini-2.5-flash',
+          model: 'gemini-3.8-flash',
           temperature: 0.4,
           ragTopK: 5,
           welcomeMessage: kChatWelcome,
@@ -266,8 +267,8 @@ void main() {
 
       final chatState = container.read(chatControllerProvider);
       expect(calledModels.length, 2);
-      expect(calledModels[0], 'gemini-2.5-flash');
-      expect(calledModels[1], 'gemini-2.5-flash-lite');
+      expect(calledModels[0], 'gemini-3.8-flash');
+      expect(calledModels[1], 'gemini-3.5-flash-lite');
       expect(chatState.messages.last.text, contains('model dự phòng'));
     });
 
@@ -343,6 +344,75 @@ void main() {
       expect(httpCalled, isFalse);
       expect(chatState.messages.last.text, contains('bảo trì'));
       expect(chatState.messages.last.text, contains(sampleStore.phone));
+    });
+
+    test('ChatbotSettings.sanitizeModel giữ gemini-3.8-flash và nâng cấp model cũ', () {
+      expect(ChatbotSettings.sanitizeModel('gemini-3.8-flash'), 'gemini-3.8-flash');
+      expect(ChatbotSettings.sanitizeModel('gemini-2.5-flash'), 'gemini-3.8-flash');
+      expect(ChatbotSettings.sanitizeModel('gemini-2.0-flash'), 'gemini-3.8-flash');
+      expect(ChatbotSettings.sanitizeModel(''), 'gemini-3.8-flash');
+    });
+
+    test('RAG lọc đúng danh mục điện thoại giá rẻ khi hỏi "dt giá rẻ" / "điện thoại giá rẻ"', () async {
+      final mixedProducts = <Product>[
+        const Product(
+          id: 'cap-ugreen',
+          name: 'Cáp Sạc Nhanh C to C Ugreen 100W Bọc Dù 2m',
+          sku: 'CAP-UGREEN',
+          price: 140000,
+          categoryId: 'phu-kien',
+          isAvailable: true,
+        ),
+        const Product(
+          id: 'acer-predator',
+          name: 'Acer Predator Helios 16',
+          sku: 'PREDATOR-H16',
+          price: 52990000,
+          categoryId: 'laptop',
+          isAvailable: true,
+        ),
+        const Product(
+          id: 'vivo-y36i',
+          name: 'vivo Y36i',
+          sku: 'Y36I-128',
+          price: 3790000,
+          categoryId: 'dien-thoai',
+          isAvailable: true,
+        ),
+        const Product(
+          id: 'realme-c65',
+          name: 'realme C65',
+          sku: 'C65-128',
+          price: 4290000,
+          categoryId: 'dien-thoai',
+          isAvailable: true,
+        ),
+        const Product(
+          id: 'oppo-reno12',
+          name: 'OPPO Reno 12 F 5G',
+          sku: 'R12F-256',
+          price: 8290000,
+          categoryId: 'dien-thoai',
+          isAvailable: true,
+        ),
+      ];
+      final repo = _FakeCatalogRepository(mixedProducts, const {});
+      const rag = RagKnowledgeService();
+
+      for (final q in ['dt giá rẻ', 'điện thoại giá rẻ']) {
+        final res = await rag.buildRagResult(
+          query: q,
+          catalogRepo: repo,
+          storeSettings: sampleStore,
+          cachedProducts: mixedProducts,
+          topK: 5,
+        );
+        expect(
+          res.items.map((e) => e.product.id).toList(),
+          ['vivo-y36i', 'realme-c65', 'oppo-reno12'],
+          reason: 'Câu hỏi "$q" chỉ được trả về đúng điện thoại theo giá tăng dần',
+        );
+      }
     });
   });
 }

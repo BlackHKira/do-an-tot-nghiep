@@ -48,6 +48,22 @@ void main() {
     expect(find.text(kChatWelcome), findsOneWidget);
   });
 
+  testWidgets('ChatPanel cho phép bôi đen và copy tin nhắn', (tester) async {
+    await pump(tester, const Size(420, 640));
+    await tester.enterText(find.byType(TextField), 'Xin chao');
+    await tester.tap(find.byTooltip('Gửi'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate((w) => w is SelectableText && w.data == 'Bot: Xin chao'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Sao chép câu trả lời'), findsWidgets);
+    await tester.tap(find.byTooltip('Sao chép câu trả lời').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Đã sao chép nội dung trả lời'), findsOneWidget);
+  });
+
   group('matchChatRecommendedProducts', () {
     final catalog = [
       const Product(

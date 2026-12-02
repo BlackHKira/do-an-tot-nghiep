@@ -52,7 +52,7 @@ class _ProductConfigurator extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: AppColors.line),
                 ),
-                child: Text(
+                child: SelectableText(
                   'SKU: ${product.sku}',
                   style: const TextStyle(
                     fontSize: 11.5,
@@ -65,15 +65,38 @@ class _ProductConfigurator extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Text(
-          product.name,
-          style: TextStyle(
-            fontSize: isDesktop ? 26 : 22,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onSurface,
-            letterSpacing: -0.5,
-            height: 1.25,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SelectableText(
+                product.name,
+                style: TextStyle(
+                  fontSize: isDesktop ? 26 : 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
+                  letterSpacing: -0.5,
+                  height: 1.25,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              key: const ValueKey('copy_product_name_btn'),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              color: AppColors.onSurfaceVariant,
+              tooltip: 'Sao chép tên sản phẩm',
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: product.name));
+                AppFeedback.showSnackBar(
+                  context,
+                  'Đã sao chép tên sản phẩm',
+                  duration: const Duration(seconds: 2),
+                );
+              },
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Wrap(

@@ -508,5 +508,24 @@ void main() {
       expect(find.text('Hỏi'), findsNothing);
       expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
     });
+
+    testWidgets('tên sản phẩm bôi đen được và có nút sao chép',
+        (tester) async {
+      await pumpScreen(tester, stockAvailable: 4);
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is SelectableText && w.data == 'iPhone 15 Pro Max',
+        ),
+        findsOneWidget,
+      );
+
+      final copyBtn = find.byKey(const ValueKey('copy_product_name_btn'));
+      expect(copyBtn, findsOneWidget);
+      await tester.tap(copyBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đã sao chép tên sản phẩm'), findsOneWidget);
+    });
   });
 }

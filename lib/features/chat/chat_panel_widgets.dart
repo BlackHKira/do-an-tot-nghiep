@@ -103,7 +103,7 @@ class _ChatBubble extends ConsumerWidget {
                           bottomRight: Radius.circular(16),
                         ),
                       ),
-                      child: Text(
+                      child: SelectableText(
                         message.text,
                         style: const TextStyle(
                           fontSize: 13.5,
@@ -213,6 +213,29 @@ class _ChatBubble extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      IconButton(
+                        tooltip: 'Sao chép câu trả lời',
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: message.text));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Đã sao chép nội dung trả lời'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.copy_rounded,
+                          size: 14,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: tight ? 3 : 5),
@@ -240,7 +263,7 @@ class _ChatBubble extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        SelectableText(
                           message.text,
                           style: TextStyle(
                             fontSize: tight ? 13 : 13.5,
@@ -317,15 +340,15 @@ class _RecommendedProductCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    SelectableText(
                       product.name,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: AppColors.onSurface,
                         height: 1.3,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(height: 3),
