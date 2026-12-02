@@ -37,5 +37,5 @@ const String geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
 /// Model Gemini dùng khi Chatbot gọi LLM.
 const String geminiModel = String.fromEnvironment(
   'GEMINI_MODEL',
-  defaultValue: 'gemini-2.0-flash',
+  defaultValue: 'gemini-3.8-flash',
 );

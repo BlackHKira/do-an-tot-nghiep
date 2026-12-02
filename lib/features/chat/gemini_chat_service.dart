@@ -19,7 +19,7 @@ class GeminiChatService implements ChatService {
   final Ref _ref;
   final http.Client? httpClient;
 
-  static const String _kFallbackModel = 'gemini-2.5-flash';
+  static const String _kFallbackModel = 'gemini-3.8-flash';
   static const String _kDefaultHotline = '1900 6868';
 
   @override
@@ -115,12 +115,13 @@ $userQuery
       ],
     });
 
-    // 4. Gọi API Gemini với cơ chế ưu tiên model nhanh & fallback tự động khi quá tải/404/timeout
+    // 4. Gọi API Gemini với cơ chế ưu tiên Gemini 3.8 Flash & fallback tự động khi quá tải/404/timeout
     final candidateModels = <String>{
       effectiveModel,
-      'gemini-2.5-flash',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-3.1-flash-lite',
     }.toList();
 
     String? lastError;
@@ -185,7 +186,7 @@ $userQuery
 
     final generationConfig = <String, dynamic>{
       'temperature': temperature.clamp(0.0, 1.0),
-      'maxOutputTokens': 1024,
+      'maxOutputTokens': 2048,
     };
 
     final payload = jsonEncode({

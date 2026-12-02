@@ -8,3 +8,5 @@
 10109	INFO	(Modern Web Application - Flutter CanvasKit SPA detected)
 10055	INFO	(CSP: unsafe-inline / unsafe-eval required by Flutter Web CanvasKit)
 90004	INFO	(Insufficient Site Isolation - CORP cross-origin used for Flutter Web SPA & Firebase Auth)
+40025	INFO	(Proxy Disclosure - Firebase Hosting Varnish CDN)
+90003	INFO	(Sub Resource Integrity - Google Fonts dynamic CSS endpoint)

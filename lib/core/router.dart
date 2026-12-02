@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -119,6 +120,10 @@ final routeGuardProvider = Provider<RouteGuardDecision>((ref) {
   return notifier.decision;
 });
 
+/// Bọc nội dung từng route bằng SelectionArea bên trong Navigator/Overlay để
+/// người dùng có thể bôi đen & sao chép tên sản phẩm, SKU, mô tả trên Web.
+Widget _selectable(Widget child) => SelectionArea(child: child);
+
 final routerProvider = Provider<GoRouter>((ref) {
   const policy = RouteGuardPolicy();
   final guardNotifier = ref.watch(routeGuardNotifierProvider);
@@ -173,11 +178,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            builder: (context, state) => const HomeScreen(),
+            builder: (context, state) => _selectable(const HomeScreen()),
           ),
           GoRoute(
             path: '/category',
-            builder: (context, state) => const CategoryScreen(),
+            builder: (context, state) => _selectable(const CategoryScreen()),
           ),
           GoRoute(
             path: '/category/:catId',
@@ -189,43 +194,48 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/product/:productId',
-            builder: (context, state) => ProductDetailScreen(
-              productId: state.pathParameters['productId']!,
+            builder: (context, state) => _selectable(
+              ProductDetailScreen(
+                productId: state.pathParameters['productId']!,
+              ),
             ),
           ),
           GoRoute(
             path: '/cart',
-            builder: (context, state) => const CartScreen(),
+            builder: (context, state) => _selectable(const CartScreen()),
           ),
           GoRoute(
             path: '/checkout',
-            builder: (context, state) => const CheckoutScreen(),
+            builder: (context, state) => _selectable(const CheckoutScreen()),
           ),
           GoRoute(
             path: '/qr',
-            builder: (context, state) => const QrPaymentScreen(),
+            builder: (context, state) => _selectable(const QrPaymentScreen()),
           ),
           GoRoute(
             path: '/order-success',
-            builder: (context, state) => const OrderSuccessScreen(),
+            builder: (context, state) =>
+                _selectable(const OrderSuccessScreen()),
           ),
           GoRoute(
             path: '/orders',
-            builder: (context, state) => const OrdersScreen(),
+            builder: (context, state) => _selectable(const OrdersScreen()),
           ),
           GoRoute(
             path: '/order/:orderId',
-            builder: (context, state) => OrderDetailScreen(
-              orderId: state.pathParameters['orderId']!,
+            builder: (context, state) => _selectable(
+              OrderDetailScreen(
+                orderId: state.pathParameters['orderId']!,
+              ),
             ),
           ),
           GoRoute(
             path: '/account',
-            builder: (context, state) => const AccountScreen(),
+            builder: (context, state) => _selectable(const AccountScreen()),
           ),
           GoRoute(
             path: '/chat',
-            builder: (context, state) => const ChatScreen(),
+            builder: (context, state) => _selectable(const ChatScreen()),
           ),
           GoRoute(
             path: '/info',
@@ -235,9 +245,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/info/:topic',
             builder: (context, state) {
               final topic = state.pathParameters['topic'] ?? 'about';
-              return InfoScreen(
-                key: ValueKey(topic),
-                topicId: topic,
+              return _selectable(
+                InfoScreen(
+                  key: ValueKey(topic),
+                  topicId: topic,
+                ),
               );
             },
           ),
@@ -250,7 +262,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           libraryKey: 'seller_shell',
           loadLibrary: seller_shell.loadLibrary,
           loadingLabel: 'Đang tải không gian quản trị...',
-          builder: () => seller_shell.SellerShell(child: child),
+          builder: () => _selectable(seller_shell.SellerShell(child: child)),
         ),
         routes: [
           GoRoute(

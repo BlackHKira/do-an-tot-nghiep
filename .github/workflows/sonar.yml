@@ -49,14 +49,22 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
-      - name: Upload báo cáo Sonar & Coverage trực quan
+      - name: Upload Báo cáo Trực quan (HTML & Markdown — mở thẳng trình duyệt)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sonar-coverage-report
+          name: sonar-visual-report-html
           path: |
             coverage/sonar-report.html
             coverage/sonar-report.md
+          retention-days: 30
+
+      - name: Upload Dữ liệu Coverage Chi tiết từng dòng (lcov + genhtml)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-lcov-raw-and-line-by-line
+          path: |
             coverage/lcov-html
             coverage/lcov.info
           retention-days: 30

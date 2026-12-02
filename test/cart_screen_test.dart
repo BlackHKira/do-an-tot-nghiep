@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:do_an_tot_nghiem/core/firebase_providers.dart';
 import 'package:do_an_tot_nghiem/features/cart/cart_controller.dart';
 import 'package:do_an_tot_nghiem/features/cart/cart_screen.dart';
+import 'package:do_an_tot_nghiem/features/cart/checkout_screen.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
@@ -307,6 +308,76 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(selectedVoucherCodeProvider), isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('mua ngay (mode=buy_now) van chon va bo chon duoc voucher tai Checkout', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final router = GoRouter(
+        initialLocation: '/checkout?mode=buy_now',
+        routes: [
+          GoRoute(
+            path: '/checkout',
+            builder: (context, state) => const CheckoutScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authStateProvider.overrideWith((ref) => Stream.value(null)),
+            cartRepositoryProvider.overrideWithValue(_NoopCartRepository()),
+            productProvider.overrideWith((ref, id) async => _products[id]),
+            productStockProvider.overrideWith(
+              (ref, id) => Stream.value(_stock(5)),
+            ),
+            productImageProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CheckoutScreen)),
+      );
+      container.read(buyNowItemProvider.notifier).setItem(
+            CartLine(
+              productId: 'g1',
+              quantity: 1,
+              product: _products['g1'],
+              stockAvailable: 5,
+            ),
+          );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('checkout-voucher-card')), findsOneWidget);
+      expect(find.text('-100.000₫'), findsOneWidget);
+      expect(find.text('14.900.000₫'), findsWidgets);
+
+      final voucherTile =
+          find.byKey(const ValueKey('checkout-voucher-option-DHHTECH250K'));
+      await tester.ensureVisible(voucherTile);
+      await tester.tap(voucherTile);
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedVoucherCodeProvider), 'DHHTECH250K');
+      expect(find.text('-250.000₫'), findsOneWidget);
+      expect(find.text('14.750.000₫'), findsWidgets);
+
+      final clearBtn = find.byKey(const ValueKey('checkout-voucher-clear-btn'));
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedVoucherCodeProvider), isNull);
+      expect(find.text('15.000.000₫'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

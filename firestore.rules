@@ -84,6 +84,7 @@ service cloud.firestore {
     /* settings/{docId} — Các thiết lập cấu hình & nội dung cửa hàng.
        bank_bin / bank_account_no / bank_account_name là dữ liệu CÔNG KHAI
        (khách cần đọc để dựng VietQR), không phải secret → read cho tất cả.
+       Riêng settings/sepay_feed yêu cầu đã đăng nhập (signedIn()).
        Chặn tuyệt đối việc ghi các trường secret (sepay_api_key, api_key,
        gemini_api_key) vào collection công khai này. */
     match /settings/{docId} {
@@ -95,7 +96,7 @@ service cloud.firestore {
         ]);
       }
 
-      allow read:           if true;
+      allow read:           if docId != 'sepay_feed' || signedIn();
       allow create, update: if isAdmin() && validSettingsDoc();
       allow delete:         if isAdmin();
     }

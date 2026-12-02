@@ -454,7 +454,7 @@ Dashboard là **công cụ chứng minh luận điểm ở GĐ 2.3** — đó l�
 
 **GĐ 5.3 CI — GitHub Actions** · 1 công
 
-Workflow `.github/workflows/ci.yml`, chạy mỗi lần push hoặc mở pull request:
+Workflow `.github/workflows/cicd.yml`, chạy mỗi lần push hoặc đẩy tag:
 
 1. setup Flutter + Node
 2. `flutter analyze`
@@ -616,7 +616,7 @@ Cập nhật 30/09/2026.
 | `firestore.rules` | ✅ 18 entity · đã deploy lên `hddshop-bea07` · biên dịch sạch, không cảnh báo |
 | `firestore.indexes.json` | ✅ 10 composite index · khớp 100% danh sách truy vấn · đã dọn 6 index chết |
 | Kiểm thử Security Rules | ✅ **144/144 phép thử đạt** |
-| Bộ kiểm thử + CI | ✅ trong repo `dhhshop`: `test/rules.test.mjs` + `test/run-rules-test.ps1` + `.github/workflows/ci.yml` (2 job: Security Rules · Flutter) |
+| Bộ kiểm thử + CI | ✅ trong repo `dhhshop`: `tests/firestore.rules.test.mjs` + `.github/workflows/cicd.yml` (5 job: Rules · Test · Build Web · Auto CD · Build APK) |
 | Cloud Functions | ✅ `functions/src/index.ts` — `ping` (health check) + `seedDemoData` — **chỉ dùng Emulator, không deploy** |
 | Script seed | ✅ `scripts/seed_production.mjs` (Admin SDK) |
 | Authentication | ✅ đăng ký / đăng nhập / RouteGuard theo `role` |

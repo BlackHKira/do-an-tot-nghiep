@@ -1,21 +1,24 @@
-## Báo cáo Chất lượng Mã nguồn & Độ phủ Test (Sonar / SAST & Coverage)
+## 📊 Báo cáo Sonar SAST & Độ phủ Mã nguồn (Quality Gate: ✅ PASSED)
 
-- **Tổng số tệp Dart (`lib/`):** `106` tệp
-- **Tổng dòng lệnh đã phủ test:** `11.844 / 20.754` (**`57.07%`**)
+| Chỉ số Sonar | Kết quả | Đánh giá |
+|:---|---:|:---:|
+| **SAST (`flutter analyze`)** | `0` lỗi · `0` cảnh báo · `0` gợi ý | **Hạng A** |
+| **Độ phủ toàn hệ thống** | `11.874 / 20.833` dòng (**`57.00%`**) | `████████░░░░░░` |
+| **Số tệp thực thi (`lib/`)** | `137` tệp (`13` phân hệ) | 100% `< 1.000` LOC |
 
-### Thống kê theo từng Phân hệ
-| Phân hệ | Số tệp | Dòng đã phủ / Tổng dòng | Độ phủ (%) |
-|:---|---:|---:|---:|
-| `lib/features/catalog` | 6 | `1.991 / 2.349` | **84.8%** |
-| `lib/features/account` | 2 | `784 / 927` | **84.6%** |
-| `lib/features/shell` | 8 | `555 / 661` | **84.0%** |
-| `lib/features/auth` | 6 | `613 / 751` | **81.6%** |
-| `lib/features/info` | 1 | `427 / 609` | **70.1%** |
-| `lib/features/chat` | 5 | `443 / 636` | **69.7%** |
-| `lib/features/orders` | 3 | `582 / 838` | **69.5%** |
-| `lib/core` | 20 | `729 / 1.060` | **68.8%** |
-| `lib/features/cart` | 5 | `1.604 / 2.365` | **67.8%** |
-| `lib/features/admin` | 11 | `2.218 / 4.808` | **46.1%** |
-| `lib/models` | 16 | `256 / 588` | **43.5%** |
-| `lib/features/seller` | 17 | `1.574 / 3.832` | **41.1%** |
-| `lib/repositories` | 6 | `68 / 1.330` | **5.1%** |
+### 📈 Độ phủ theo từng Phân hệ
+| Trạng thái | Phân hệ | Tệp | Dòng phủ / Tổng | Biểu đồ | Tỷ lệ |
+|:---:|:---|---:|---:|:---|---:|
+| 🟢 | `lib/features/catalog` | 12 | `1.990 / 2.349` | `████████████░░` | **84.7%** |
+| 🟢 | `lib/features/account` | 4 | `784 / 927` | `████████████░░` | **84.6%** |
+| 🟢 | `lib/features/shell` | 8 | `554 / 661` | `████████████░░` | **83.8%** |
+| 🟢 | `lib/features/auth` | 6 | `612 / 751` | `███████████░░░` | **81.5%** |
+| 🔵 | `lib/features/info` | 3 | `427 / 609` | `██████████░░░░` | **70.1%** |
+| 🔵 | `lib/features/orders` | 4 | `584 / 838` | `██████████░░░░` | **69.7%** |
+| 🔵 | `lib/features/chat` | 6 | `437 / 628` | `██████████░░░░` | **69.6%** |
+| 🔵 | `lib/features/cart` | 11 | `1.636 / 2.389` | `██████████░░░░` | **68.5%** |
+| 🔵 | `lib/core` | 20 | `731 / 1.070` | `██████████░░░░` | **68.3%** |
+| 🟠 | `lib/features/admin` | 21 | `2.218 / 4.827` | `██████░░░░░░░░` | **45.9%** |
+| 🟠 | `lib/models` | 16 | `258 / 589` | `██████░░░░░░░░` | **43.8%** |
+| 🟠 | `lib/features/seller` | 19 | `1.574 / 3.833` | `██████░░░░░░░░` | **41.1%** |
+| 🟠 | `lib/repositories` | 7 | `69 / 1.362` | `█░░░░░░░░░░░░░` | **5.1%** |

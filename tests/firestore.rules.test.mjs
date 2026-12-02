@@ -360,9 +360,17 @@ describe('settings/store', () => {
   it('seller không ghi được', async () => {
     await expectFails(C('seller').firestore().doc('settings/store').set({ store_name: 'Hacked' }));
   });
-  it('ai cũng đọc được', async () => {
+  it('ai cũng đọc được settings/store', async () => {
     await C('admin').firestore().doc('settings/store').set({ store_name: 'DHHShop' });
     await expectSucceeds(C('anon').firestore().doc('settings/store').get());
+  });
+  it('guest (anon) không đọc được settings/sepay_feed', async () => {
+    await C('admin').firestore().doc('settings/sepay_feed').set({ transactions: [] });
+    await expectFails(C('anon').firestore().doc('settings/sepay_feed').get());
+  });
+  it('user đã đăng nhập đọc được settings/sepay_feed', async () => {
+    await C('admin').firestore().doc('settings/sepay_feed').set({ transactions: [] });
+    await expectSucceeds(C('customer').firestore().doc('settings/sepay_feed').get());
   });
   it('admin không được ghi sepay_api_key vào settings/store', async () => {
     await expectFails(C('admin').firestore().doc('settings/store').set({

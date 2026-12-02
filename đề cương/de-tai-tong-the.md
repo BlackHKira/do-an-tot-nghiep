@@ -54,7 +54,7 @@ Cửa hàng bán đồ điện tử (điện thoại, laptop, PC, linh kiện, m
 
 1. **Quản trị cấu hình tập trung (`settings/*`):**
    - `settings/store`: thông tin cửa hàng, giờ mở cửa, phí giao mặc định, tài khoản ngân hàng nhận VietQR và khoá kết nối đối soát SePAY.
-   - `settings/chatbot`: bật/tắt Trợ lý AI, cấu hình Gemini API Key, chọn model (`gemini-3.5-flash-lite`, `gemini-3.8-flash`...), chỉnh `temperature`, `ragTopK` và `systemPrompt` bổ sung.
+   - `settings/chatbot`: bật/tắt Trợ lý AI, cấu hình model (`gemini-2.5-flash`, `gemini-2.5-flash-lite`...), chỉnh `temperature`, `ragTopK` và `systemPrompt` bổ sung *(Gemini API Key tách riêng sang `secrets/integrations`)*.
    - `settings/vouchers`: quản lý chiến dịch mã khuyến mãi (giới hạn mỗi tài khoản sử dụng 1 lần/mã).
    - `settings/operations` & `delivery_zones`: bật/tắt phương thức thanh toán (COD / VietQR) và cấu hình phí giao theo từng quận/thành phố.
 2. **Catalog điện tử công khai (200 sản phẩm / 11 danh mục):** danh mục, sản phẩm (giá, mô tả Markdown, **thông số kỹ thuật `specs`**, **nhóm tuỳ chọn biến thể `options`** như Màu sắc/RAM/SSD, **ảnh sản phẩm nén base64 / asset**), bật/tắt sản phẩm + **số tồn hiển thị realtime**.
@@ -74,7 +74,7 @@ Cửa hàng bán đồ điện tử (điện thoại, laptop, PC, linh kiện, m
 8. **Chatbot tư vấn khách hàng (Gemini + RAG):** truy xuất sản phẩm & tồn kho 0ms từ bộ nhớ đệm + Firestore, lọc theo ngân sách/từ khoá, rào chắn chủ đề nghiêm ngặt, tự động failover giữa các model Gemini và fallback nội bộ khi mất mạng.
 9. **Phân quyền RBAC & Quản trị nâng cao:** 3 vai trò (`admin`, `seller`, `customer`) lưu tại `users/{uid}.role`, kiểm tra bằng Security Rules `get()`; Admin có thêm **Hồ sơ Khách hàng 360°**, **Quản lý Hoá đơn VAT**, và **Can thiệp khẩn cấp Break-Glass** (bắt buộc ghi `audit_logs`).
 10. **Dashboard doanh thu chính xác & Audit Log:** thống kê doanh thu thực thu (tự động loại trừ đơn `canceled` và `refunded`), tách riêng COD / VietQR, sản phẩm bán chạy, cảnh báo tồn kho thấp + nhật ký kiểm toán bất biến.
-11. **Quy trình DevOps CI/CD:** GitHub Actions tự động kiểm tra Firestore Security Rules trên Emulator (41/41 ca pass), `flutter analyze`, `flutter test` (319/319 ca pass, 0 skipped), kiểm thử tích hợp AI Chatbox, deploy Firebase Hosting (hỗ trợ kênh `staging` & `production`) và build Android APK.
+11. **Quy trình DevOps CI/CD:** GitHub Actions tự động kiểm tra Firestore Security Rules trên Emulator (49/49 ca pass), `flutter analyze`, `flutter test` (320/320 ca pass, 0 skipped), kiểm thử tích hợp AI Chatbox, deploy Firebase Hosting (hỗ trợ kênh `staging` & `production`) và build Android APK.
 
 ---
 
@@ -87,7 +87,7 @@ Cửa hàng bán đồ điện tử (điện thoại, laptop, PC, linh kiện, m
 - **Cấu hình hệ thống động (`settings/*`):**
   - `settings/store` (thông tin cửa hàng, phí ship chuẩn, tài khoản ngân hàng VietQR)
   - `settings/chatbot` (bật/tắt AI, model, temperature, top-K RAG, custom system prompt)
-  - `secrets/integrations` (tách riêng các khóa tích hợp nhạy cảm như SePAY API key / Gemini API key với rule `allow read, write: if false` cho client; chỉ Admin SDK / Proxy server đọc)
+  - `secrets/integrations` (tách riêng các khóa tích hợp nhạy cảm như SePAY API key / Gemini API key với rule `allow read, write: if isAdmin();` — chỉ Admin đã xác thực được đọc/ghi trên trang cấu hình, chặn hoàn toàn Guest/Customer/Seller; đồng thời `settings/sepay_feed` yêu cầu `signedIn()` để khách vãng lai không đọc được danh sách giao dịch)
   - `settings/vouchers` (chiến dịch mã giảm giá, đơn tối thiểu, giới hạn 1 lần/tài khoản)
   - `settings/operations` (bật/tắt COD, VietQR, cấu hình vận hành)
   - `delivery_zones` (phí giao hàng theo từng quận/huyện, thành phố).
@@ -113,7 +113,7 @@ Cửa hàng bán đồ điện tử (điện thoại, laptop, PC, linh kiện, m
   - **Seller Hub:** Quản lý sản phẩm (thêm/sửa/xoá/import), quản lý kho & lịch sử biến động, xử lý đơn hàng (chặn duyệt đơn VietQR chưa thanh toán, duyệt đơn, đóng gói, giao hàng, xác nhận hoàn tiền / nhận hàng trả), thống kê doanh thu thực thu.
   - **Admin Control Center:** Tổng quan hệ thống, Quản lý người dùng & Hồ sơ Khách hàng 360°, Quản lý danh mục, Quản lý Hoá đơn VAT, Quản lý chi nhánh/cửa hàng & tuyển dụng, Can thiệp khẩn cấp **Break-Glass**, Cấu hình hệ thống & Nhật ký **Audit Log**.
 - **CI/CD & Kiểm thử tự động:**
-  - GitHub Actions (`ci.yml`, `cd.yml`), kiểm thử Firestore Security Rules trên Emulator (**41/41 ca pass**), **319/319 bài unit, widget & integration test** (0 skipped, gồm cả test responsive mobile, test break-glass, test luồng hoàn tiền 7 ngày và test tích hợp AI Chatbox).
+  - GitHub Actions (`cicd.yml`), kiểm thử Firestore Security Rules trên Emulator (**49/49 ca pass**), **320/320 bài unit, widget & integration test** (0 skipped, gồm cả test responsive mobile, test break-glass, test luồng hoàn tiền 7 ngày, test chọn voucher khi Mua ngay và test tích hợp AI Chatbox).
 
 ### 5.2. Các tính năng giới hạn / định hướng mở rộng sau đồ án
 
@@ -254,7 +254,7 @@ Nhập câu hỏi hoặc bấm gợi ý nhanh (VD: "Tư vấn laptop gaming dư�
         ↓
 3. Gọi Google Gemini REST API (`GeminiChatService`) với cơ chế Multi-Model Failover:
    • Đưa `systemInstruction` (Domain Guardrails: xưng hô nhân viên DHHShop, cấm bịa giá/cấu hình, từ chối câu hỏi ngoài lề)
-   • Thử tuần tự qua chuỗi model ứng viên (`gemini-3.5-flash-lite` → model Admin chọn → `gemini-3.8-flash` → `gemini-3.1-flash-lite`)
+   • Thử tuần tự qua chuỗi model ứng viên (model Admin chọn → `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-flash-latest`)
    • Nếu toàn bộ model bị quá tải (503/429) hoặc mất mạng → tự động kích hoạt `buildLocalFallbackReply` trả lời trực tiếp từ dữ liệu RAG thật
         ↓
 Hiển thị phản hồi tức thời trên khung chat của khách
@@ -269,12 +269,14 @@ Dữ liệu trên Cloud Firestore được tổ chức thành **6 nhóm A–F** 
 ### 8.1. Nhóm A — Định danh, Phân quyền & Cấu hình (`users`, `settings/*`, `delivery_zones`)
 - `users/{uid}`: `email`, `display_name`, `phone`, `role` (`customer | seller | admin`), `is_active`, `is_super_admin`, `created_at`.
   - `users/{uid}/addresses/{addrId}`: sổ địa chỉ giao hàng của khách.
-- `settings/{docId}`:
-  - `settings/store`: thông tin cửa hàng, phí giao chuẩn, tài khoản ngân hàng VietQR (`bank_id`, `bank_account_no`, `bank_account_name`), `sepay_api_key`.
-  - `settings/chatbot`: `enabled`, `api_key`, `model`, `temperature`, `rag_top_k`, `system_prompt`.
+- `settings/{docId}` (riêng `settings/sepay_feed` yêu cầu `signedIn()` để đọc; các doc còn lại công khai đọc, `validSettingsDoc()` cấm ghi key bí mật):
+  - `settings/store`: thông tin cửa hàng, phí giao chuẩn, tài khoản ngân hàng VietQR (`bank_id`, `bank_account_no`, `bank_account_name`).
+  - `settings/chatbot`: `enabled`, `model`, `temperature`, `rag_top_k`, `system_prompt`.
   - `settings/vouchers`: `enabled`, `items` (danh sách mã khuyến mãi).
   - `settings/operations`: cấu hình bật/tắt COD, chuyển khoản, ngưỡng cảnh báo kho.
   - `settings/catalog` & `settings/footer`: cấu hình danh mục & nội dung chân trang.
+  - `settings/sepay_feed`: danh sách giao dịch SePay đã lọc mã đơn `DHH*` và che STK (chỉ `signedIn()` được đọc).
+- `secrets/integrations`: `sepay_api_key`, `gemini_api_key` (`allow read, write: if isAdmin();` — tách biệt hoàn toàn khỏi `settings/*`).
 - `delivery_zones/{zoneId}`: `city`, `district`, `fee` / `delivery_fee`.
 
 ### 8.2. Nhóm B — Catalog điện tử (`categories`, `products`, `specs`)
@@ -299,6 +301,7 @@ Dữ liệu trên Cloud Firestore được tổ chức thành **6 nhóm A–F** 
     1. `cancelHasReason()`: bắt buộc mọi thao tác huỷ đơn phải có `cancel_reason` không rỗng và `canceled_by == request.auth.uid`.
     2. `customerConfirmVietQR()`: chỉ cho phép khách cập nhật `payment_status` từ `unpaid` → `paid` trên đơn `bank_transfer` của chính mình khi đối soát thành công, khoá toàn bộ các trường số tiền và trạng thái đơn.
     3. `customerRequestReturn()`: chỉ cho phép chủ đơn gửi yêu cầu trả hàng 1 lần (`return_requested: true`, `return_reason` 1–500 ký tự) khi đơn đang ở `delivered` hoặc `completed` và `payment_status == 'paid'`.
+  - **Giải trình đánh đổi bảo mật trên gói Firebase Spark (`customerConfirmVietQR()` & `validOrder()`):** Do hệ thống vận hành trên gói **Firebase Spark (miễn phí, không triển khai Cloud Functions)** nên không có máy chủ webhook trung gian để tự tính tổng tiền đơn hàng từ giỏ hoặc nhận webhook SePay trực tiếp trên server. Vì vậy, kiến trúc chấp nhận để client thực hiện tạo đơn (`validOrder()`) và chuyển `payment_status: 'unpaid' → 'paid'` (`customerConfirmVietQR()`), đi kèm 3 lớp giảm thiểu rủi ro: (1) `validOrder()` ép chặt `total == subtotal + delivery_fee`, `subtotal >= 0`, `delivery_fee >= 0` và `status == 'pending'`; (2) `customerConfirmVietQR()` khóa cứng `diff.affectedKeys().hasOnly(['payment_status', 'updated_at'])`, chỉ cho phép chủ đơn (`customer_id == request.auth.uid`) trên đơn `bank_transfer`/`vietqr` đang `pending`; (3) Seller/Admin luôn kiểm tra biến động số dư thực tế trước khi duyệt đơn (`pending → confirmed`) và `settings/sepay_feed` chỉ cho phép `signedIn()` đọc. Khi nâng cấp lên gói Blaze, toàn bộ `validOrder` và đối soát SePay sẽ chuyển sang Cloud Functions + Webhook.
 - `orders/{orderId}/items/{itemKey}`: snapshot tên sản phẩm, biến thể, đơn giá, số lượng tại thời điểm đặt.
 - `orders/{orderId}/history/{historyId}`: nhật ký mọi lần chuyển trạng thái đơn, yêu cầu trả hàng và xác nhận hoàn tiền.
 
@@ -341,17 +344,17 @@ Dữ liệu trên Cloud Firestore được tổ chức thành **6 nhóm A–F** 
 
 ## 10. Quy trình DevOps, Kiểm thử & Triển khai (CI/CD)
 
-### 10.1. Pipeline CI & Auto-Staging (`.github/workflows/ci.yml`)
+### 10.1. Pipeline CI & Auto-Staging (`.github/workflows/cicd.yml`)
 Tự động kích hoạt trên mọi lần `push` nhánh, `pull_request`, hoặc đẩy Git Tag (`stag_*`, `prod_*`, `v*`):
 1. **Job 1 — Security Rules (Firestore Emulator):** Chạy bộ kiểm thử bảo mật `firestore.rules` trên Firebase Emulator Suite với Java 21.
 2. **Job 2 — Flutter Analyze, Tests & Web Build:**
    - `flutter analyze`: kiểm tra phân tích tĩnh toàn bộ mã nguồn (0 lỗi / 0 cảnh báo).
-   - `flutter test`: chạy **319/319 bài kiểm thử tự động** (0 skipped — Unit test logic hoàn tiền 7 ngày, tính doanh thu, phân hạng VIP, tuỳ chọn biến thể; Widget test giao diện responsive Mobile/Desktop, Break-Glass, Giỏ hàng).
+   - `flutter test`: chạy **320/320 bài kiểm thử tự động** (0 skipped — Unit test logic hoàn tiền 7 ngày, tính doanh thu, phân hạng VIP, tuỳ chọn biến thể; Widget test giao diện responsive Mobile/Desktop, Break-Glass, Giỏ hàng & Mua ngay chọn Voucher).
    - `Integration Test — AI Chatbox & RAG`: chạy riêng bộ kiểm thử tích hợp toàn luồng `ChatController` → `GeminiChatService` → `RagKnowledgeService` (lọc ngân sách, Multi-Model Failover, Local RAG Fallback, chế độ bảo trì).
    - `flutter build web --release --pwa-strategy=none`: biên dịch bản Web chống dính cache Service Worker (kết hợp `Cache-Control: no-cache, no-store, must-revalidate` trong `firebase.json` và tự gỡ Service Worker cũ trong `web/index.html`) rồi đóng gói artifact `web-build` (lưu 14 ngày).
 3. **Job 3 — Auto CD Deploy Staging (`deploy-staging`):** Chỉ chạy khi đẩy tag `stag_*` (VD: `stag_20_11_2026_v05`) và cả Job 1 + Job 2 đều xanh → tự động tải artifact `web-build` từ CI và gọi `scripts/deploy.sh` (`ENV=stg`) đẩy lên **Firebase Hosting Preview Channel (`staging`)**.
 
-### 10.2. Pipeline CD Production thủ công (`.github/workflows/cd.yml` & `scripts/deploy.sh`)
+### 10.2. Pipeline CD Production & Build Android APK (`.github/workflows/cicd.yml` & `scripts/deploy.sh`)
 Kích hoạt chủ động (`workflow_dispatch`) sau khi bản Staging đã được kiểm chứng ổn định:
 1. Nhập Tag phát hành có tiền tố `prod_*` (VD: `prod_20_11_v01`) và chọn `env: prod`.
 2. CD kiểm tra hợp lệ quy ước Tag, tải đúng artifact `web-build` đã được CI kiểm thử của tag đó và gọi `scripts/deploy.sh` (`ENV=prod`) đẩy lên **Firebase Hosting chính thức (`hddshop-bea07`)**.
@@ -372,7 +375,7 @@ Kích hoạt chủ động (`workflow_dispatch`) sau khi bản Staging đã đư
    - Với đơn vừa nhận hàng (`<= 7 ngày`): Khách bấm **`Yêu cầu trả hàng / Hoàn tiền (còn 7 ngày)`**, nhập lý do + STK nhận hoàn tiền → Seller bấm **`Nhận hàng trả & Hoàn tiền`** → tồn kho tự động **cộng trả lại (`return`)** và tiền đơn hàng chuyển sang **`Đã hoàn tiền`**, đồng thời trừ khỏi doanh thu thực thu.
    - Với đơn đã nhận quá 7 ngày (`> 7 ngày`): Nút trả hàng tự động khoá, hiển thị thông báo hết hạn 7 ngày đổi trả (chỉ áp dụng bảo hành chính hãng).
 9. **Quản trị Hệ thống (Admin):** Mở kênh Admin → xem **Dashboard & Tổng quan hệ thống**, mở **Hồ sơ Khách hàng 360°**, duyệt **Hoá đơn VAT**, cấu hình nóng **Trợ lý AI / Voucher**, thử **Can thiệp Break-Glass** và kiểm tra **Nhật ký Audit Log**.
-10. **DevOps CI/CD:** Mở tab **GitHub Actions** trình bày quy trình CI/CD theo Tag (`stag_*` tự động deploy Staging → `prod_*` deploy thủ công Production + build Android APK) với 319/319 Flutter tests + 41/41 Rules tests pass (0 skipped).
+10. **DevOps CI/CD:** Mở tab **GitHub Actions** trình bày quy trình CI/CD theo Tag (`stag_*` tự động deploy Staging → `prod_*` deploy thủ công Production + build Android APK) với 320/320 Flutter tests + 49/49 Rules tests pass (0 skipped).
 
 ---
 

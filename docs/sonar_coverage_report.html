@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DHHShop — Báo cáo Sonar & Độ phủ Mã nguồn</title>
+  <title>DHHShop — SonarQube Quality Gate & Coverage Dashboard</title>
   <style>
     :root {
       --bg: #F4F6FA;
@@ -19,14 +19,20 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text);
     }
-    .container { max-width: 1120px; margin: 0 auto; }
+    .container { max-width: 1180px; margin: 0 auto; }
     header {
       background: linear-gradient(135deg, #001E5A, #00338D);
       color: #fff; padding: 24px 28px; border-radius: 16px;
       margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0, 51, 141, 0.16);
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
     }
     header h1 { margin: 0 0 6px; font-size: 22px; }
     header p { margin: 0; opacity: 0.85; font-size: 13.5px; }
+    .qg-badge {
+      background: #ECFDF5; color: #047857;
+      padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14px;
+      letter-spacing: 0.4px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
     .kpis {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px; margin-bottom: 20px;
@@ -34,6 +40,12 @@
     .kpi {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 14px; padding: 18px 20px;
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; }
+    .grade {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: #ECFDF5; color: #059669; font-weight: 800; font-size: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .kpi .label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
     .kpi .value { font-size: 28px; font-weight: 800; color: var(--navy); margin-top: 6px; }
@@ -46,8 +58,16 @@
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
     th { background: #F8FAFC; font-weight: 700; color: #334155; font-size: 12.5px; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #EFF6FF; color: var(--navy); }
     td.num, th.num { text-align: right; white-space: nowrap; }
+    tr.mod-row { cursor: pointer; }
+    tr.mod-row:hover { background: #F8FAFC; }
     code { background: #F1F5F9; padding: 2px 6px; border-radius: 6px; font-size: 12.5px; }
+    .mod-tag {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      color: #1E40AF; background: #EFF6FF; padding: 2px 7px; border-radius: 6px; margin-right: 6px;
+    }
     .bar-wrap {
       width: 140px; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;
     }
@@ -56,45 +76,65 @@
       display: inline-block; padding: 3px 9px; border-radius: 999px;
       font-weight: 700; font-size: 12px;
     }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
     .search-box {
-      width: 100%; max-width: 380px; padding: 9px 14px; margin-bottom: 14px;
+      width: 100%; max-width: 340px; padding: 9px 14px;
       border: 1px solid #CBD5E1; border-radius: 10px; font-size: 13.5px;
     }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .count-note { font-size: 12.5px; color: var(--muted); margin-left: auto; }
     pre {
       background: #0F172A; color: #E2E8F0; padding: 14px 16px;
-      border-radius: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.5;
+      border-radius: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; margin: 0;
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>DHHShop — Báo cáo Sonar SAST & Độ phủ Test (Coverage)</h1>
-      <p>Sinh tự động từ <code>coverage/lcov.info</code> • Cập nhật lúc 27/11/2026 08:23</p>
+      <div>
+        <h1>DHHShop — SonarQube Quality Gate &amp; Coverage Dashboard</h1>
+        <p>Sinh tự động từ <code>coverage/lcov.info</code> • Cập nhật lúc 30/11/2026 09:19</p>
+      </div>
+      <div class="qg-badge">Quality Gate: PASSED</div>
     </header>
 
     <div class="kpis">
       <div class="kpi">
-        <div class="label">Tỷ lệ bao phủ toàn hệ thống</div>
-        <div class="value">57.07%</div>
-        <div class="sub">11.844 / 20.754 dòng lệnh thực thi</div>
+        <div class="kpi-top"><span class="label">SAST &amp; Bugs (flutter analyze)</span><span class="grade">A</span></div>
+        <div class="value">0 Lỗi</div>
+        <div class="sub">0 cảnh báo • 0 gợi ý</div>
       </div>
       <div class="kpi">
-        <div class="label">Tổng số tệp mã nguồn Dart</div>
-        <div class="value">106 tệp</div>
-        <div class="sub">Trong thư mục <code>lib/</code></div>
+        <div class="kpi-top"><span class="label">Độ phủ toàn hệ thống</span><span class="grade">B</span></div>
+        <div class="value">57.00%</div>
+        <div class="sub">11.874 / 20.833 dòng lệnh thực thi</div>
       </div>
       <div class="kpi">
-        <div class="label">Số phân hệ đã kiểm chứng</div>
-        <div class="value">13 nhóm</div>
-        <div class="sub">Storefront đạt 68% – 85%</div>
+        <div class="kpi-top"><span class="label">Khối Storefront &amp; Core</span><span class="grade">A</span></div>
+        <div class="value">68.3% – 84.7%</div>
+        <div class="sub">13 phân hệ • 137 tệp thực thi</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span class="label">Khả năng Bảo trì (Maintainability)</span><span class="grade">A</span></div>
+        <div class="value">0 tệp &ge; 1K</div>
+        <div class="sub">100% file <code>lib/</code> dưới 1.000 dòng</div>
       </div>
     </div>
 
     
+    <section class="card">
+      <h2>🛡️ Kết quả Phân tích Tĩnh SAST (<code>flutter analyze</code>)</h2>
+      <pre>No issues found! (0 errors, 0 warnings)</pre>
+    </section>
 
     <section class="card">
-      <h2>1. Độ phủ theo từng Phân hệ (Modules)</h2>
+      <h2>1. Độ phủ theo từng Phân hệ (13 Modules — bấm vào dòng để lọc tệp bên dưới)</h2>
       <table>
         <thead>
           <tr>
@@ -107,20 +147,20 @@
         </thead>
         <tbody>
           
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('catalog')" title="Bấm để lọc danh sách tệp thuộc lib/features/catalog">
               <td><code>lib/features/catalog</code></td>
-              <td class="num">6</td>
-              <td class="num">1.991 / 2.349</td>
+              <td class="num">12</td>
+              <td class="num">1.990 / 2.349</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:84.8%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:84.7%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.8%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.7%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('account')" title="Bấm để lọc danh sách tệp thuộc lib/features/account">
               <td><code>lib/features/account</code></td>
-              <td class="num">2</td>
+              <td class="num">4</td>
               <td class="num">784 / 927</td>
               <td>
                 <div class="bar-wrap">
@@ -129,31 +169,31 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.6%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('shell')" title="Bấm để lọc danh sách tệp thuộc lib/features/shell">
               <td><code>lib/features/shell</code></td>
               <td class="num">8</td>
-              <td class="num">555 / 661</td>
+              <td class="num">554 / 661</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:84.0%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:83.8%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.0%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">83.8%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('auth')" title="Bấm để lọc danh sách tệp thuộc lib/features/auth">
               <td><code>lib/features/auth</code></td>
               <td class="num">6</td>
-              <td class="num">613 / 751</td>
+              <td class="num">612 / 751</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:81.6%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:81.5%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.6%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.5%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('info')" title="Bấm để lọc danh sách tệp thuộc lib/features/info">
               <td><code>lib/features/info</code></td>
-              <td class="num">1</td>
+              <td class="num">3</td>
               <td class="num">427 / 609</td>
               <td>
                 <div class="bar-wrap">
@@ -162,10 +202,10 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">70.1%</span></td>
             </tr>
-            <tr>
-              <td><code>lib/features/chat</code></td>
-              <td class="num">5</td>
-              <td class="num">443 / 636</td>
+            <tr class="mod-row" onclick="filterByModuleRow('orders')" title="Bấm để lọc danh sách tệp thuộc lib/features/orders">
+              <td><code>lib/features/orders</code></td>
+              <td class="num">4</td>
+              <td class="num">584 / 838</td>
               <td>
                 <div class="bar-wrap">
                   <div class="bar-fill" style="width:69.7%; background:#0284C7;"></div>
@@ -173,65 +213,65 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">69.7%</span></td>
             </tr>
-            <tr>
-              <td><code>lib/features/orders</code></td>
-              <td class="num">3</td>
-              <td class="num">582 / 838</td>
+            <tr class="mod-row" onclick="filterByModuleRow('chat')" title="Bấm để lọc danh sách tệp thuộc lib/features/chat">
+              <td><code>lib/features/chat</code></td>
+              <td class="num">6</td>
+              <td class="num">437 / 628</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:69.5%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:69.6%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">69.5%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">69.6%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('cart')" title="Bấm để lọc danh sách tệp thuộc lib/features/cart">
+              <td><code>lib/features/cart</code></td>
+              <td class="num">11</td>
+              <td class="num">1.636 / 2.389</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:68.5%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.5%</span></td>
+            </tr>
+            <tr class="mod-row" onclick="filterByModuleRow('core')" title="Bấm để lọc danh sách tệp thuộc lib/core">
               <td><code>lib/core</code></td>
               <td class="num">20</td>
-              <td class="num">729 / 1.060</td>
+              <td class="num">731 / 1.070</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:68.8%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:68.3%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.8%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.3%</span></td>
             </tr>
-            <tr>
-              <td><code>lib/features/cart</code></td>
-              <td class="num">5</td>
-              <td class="num">1.604 / 2.365</td>
-              <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:67.8%; background:#0284C7;"></div>
-                </div>
-              </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">67.8%</span></td>
-            </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('admin')" title="Bấm để lọc danh sách tệp thuộc lib/features/admin">
               <td><code>lib/features/admin</code></td>
-              <td class="num">11</td>
-              <td class="num">2.218 / 4.808</td>
+              <td class="num">21</td>
+              <td class="num">2.218 / 4.827</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:46.1%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:45.9%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">46.1%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">45.9%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('models')" title="Bấm để lọc danh sách tệp thuộc lib/models">
               <td><code>lib/models</code></td>
               <td class="num">16</td>
-              <td class="num">256 / 588</td>
+              <td class="num">258 / 589</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:43.5%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:43.8%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">43.5%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">43.8%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('seller')" title="Bấm để lọc danh sách tệp thuộc lib/features/seller">
               <td><code>lib/features/seller</code></td>
-              <td class="num">17</td>
-              <td class="num">1.574 / 3.832</td>
+              <td class="num">19</td>
+              <td class="num">1.574 / 3.833</td>
               <td>
                 <div class="bar-wrap">
                   <div class="bar-fill" style="width:41.1%; background:#D97706;"></div>
@@ -239,10 +279,10 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">41.1%</span></td>
             </tr>
-            <tr>
+            <tr class="mod-row" onclick="filterByModuleRow('repositories')" title="Bấm để lọc danh sách tệp thuộc lib/repositories">
               <td><code>lib/repositories</code></td>
-              <td class="num">6</td>
-              <td class="num">68 / 1.330</td>
+              <td class="num">7</td>
+              <td class="num">69 / 1.362</td>
               <td>
                 <div class="bar-wrap">
                   <div class="bar-fill" style="width:5.1%; background:#D97706;"></div>
@@ -254,22 +294,35 @@
       </table>
     </section>
 
-    <section class="card">
-      <h2>2. Chi tiết toàn bộ 106 tệp mã nguồn</h2>
-      <input id="filterInput" class="search-box" type="text" placeholder="Tìm nhanh tên tệp (vd: home_screen, cart, trade_in)..." oninput="filterFiles()" />
+    <section class="card" id="filesCard">
+      <h2>2. Chi tiết toàn bộ 137 tệp mã nguồn</h2>
+      <div class="toolbar">
+        <input id="filterInput" class="search-box" type="text" placeholder="Tìm nhanh tên tệp (vd: home_screen, cart, checkout)..." oninput="applyFilters()" />
+        <button class="chip active" data-tier="all" onclick="setTierFilter('all', this)">Mọi mức</button>
+        <button class="chip" data-tier="high" onclick="setTierFilter('high', this)">🟢 Tốt (&ge; 75%)</button>
+        <button class="chip" data-tier="mid" onclick="setTierFilter('mid', this)">🔵 Đạt (55%–74%)</button>
+        <button class="chip" data-tier="low" onclick="setTierFilter('low', this)">🟠 Thấp (&lt; 55%)</button>
+        <span id="visibleCount" class="count-note">Hiển thị 137 / 137 tệp</span>
+      </div>
+      <div class="chips" id="moduleChips">
+        <button class="chip active" data-mod="all" onclick="setModuleFilter('all', this)">Tất cả (137)</button><button class="chip" data-mod="catalog" onclick="setModuleFilter('catalog', this)">catalog (12)</button><button class="chip" data-mod="account" onclick="setModuleFilter('account', this)">account (4)</button><button class="chip" data-mod="shell" onclick="setModuleFilter('shell', this)">shell (8)</button><button class="chip" data-mod="auth" onclick="setModuleFilter('auth', this)">auth (6)</button><button class="chip" data-mod="info" onclick="setModuleFilter('info', this)">info (3)</button><button class="chip" data-mod="orders" onclick="setModuleFilter('orders', this)">orders (4)</button><button class="chip" data-mod="chat" onclick="setModuleFilter('chat', this)">chat (6)</button><button class="chip" data-mod="cart" onclick="setModuleFilter('cart', this)">cart (11)</button><button class="chip" data-mod="core" onclick="setModuleFilter('core', this)">core (20)</button><button class="chip" data-mod="admin" onclick="setModuleFilter('admin', this)">admin (21)</button><button class="chip" data-mod="models" onclick="setModuleFilter('models', this)">models (16)</button><button class="chip" data-mod="seller" onclick="setModuleFilter('seller', this)">seller (19)</button><button class="chip" data-mod="repositories" onclick="setModuleFilter('repositories', this)">repositories (7)</button>
+      </div>
       <table id="filesTable">
         <thead>
           <tr>
-            <th>Đường dẫn tệp</th>
-            <th class="num">Dòng phủ / Tổng dòng</th>
+            <th class="sortable" onclick="sortTable('name')">Đường dẫn tệp ⇅</th>
+            <th class="num sortable" onclick="sortTable('lh')">Dòng phủ / Tổng dòng ⇅</th>
             <th>Biểu đồ</th>
-            <th class="num">Tỷ lệ</th>
+            <th class="num sortable" onclick="sortTable('pct')">Tỷ lệ ⇅</th>
           </tr>
         </thead>
         <tbody>
           
-            <tr data-name="lib/features/shell/customer_ui.dart">
-              <td><code>lib/features/shell/customer_ui.dart</code></td>
+            <tr data-name="lib/features/shell/customer_ui.dart" data-mod="shell" data-tier="high" data-pct="100.0000" data-lh="85">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/customer_ui.dart</code>
+              </td>
               <td class="num">85 / 85</td>
               <td>
                 <div class="bar-wrap">
@@ -278,8 +331,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/format.dart">
-              <td><code>lib/core/format.dart</code></td>
+            <tr data-name="lib/core/format.dart" data-mod="core" data-tier="high" data-pct="100.0000" data-lh="47">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/format.dart</code>
+              </td>
               <td class="num">47 / 47</td>
               <td>
                 <div class="bar-wrap">
@@ -288,8 +344,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/theme.dart">
-              <td><code>lib/core/theme.dart</code></td>
+            <tr data-name="lib/core/theme.dart" data-mod="core" data-tier="high" data-pct="100.0000" data-lh="26">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/theme.dart</code>
+              </td>
               <td class="num">26 / 26</td>
               <td>
                 <div class="bar-wrap">
@@ -298,8 +357,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/markdown.dart">
-              <td><code>lib/core/markdown.dart</code></td>
+            <tr data-name="lib/core/markdown.dart" data-mod="core" data-tier="high" data-pct="100.0000" data-lh="23">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/markdown.dart</code>
+              </td>
               <td class="num">23 / 23</td>
               <td>
                 <div class="bar-wrap">
@@ -308,8 +370,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/screen_with_footer.dart">
-              <td><code>lib/features/shell/screen_with_footer.dart</code></td>
+            <tr data-name="lib/features/shell/screen_with_footer.dart" data-mod="shell" data-tier="high" data-pct="100.0000" data-lh="8">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/screen_with_footer.dart</code>
+              </td>
               <td class="num">8 / 8</td>
               <td>
                 <div class="bar-wrap">
@@ -318,8 +383,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/firebase_providers.dart">
-              <td><code>lib/core/firebase_providers.dart</code></td>
+            <tr data-name="lib/core/firebase_providers.dart" data-mod="core" data-tier="high" data-pct="100.0000" data-lh="6">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/firebase_providers.dart</code>
+              </td>
               <td class="num">6 / 6</td>
               <td>
                 <div class="bar-wrap">
@@ -328,8 +396,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/models/info_topic.dart">
-              <td><code>lib/models/info_topic.dart</code></td>
+            <tr data-name="lib/models/info_topic.dart" data-mod="models" data-tier="high" data-pct="100.0000" data-lh="6">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/info_topic.dart</code>
+              </td>
               <td class="num">6 / 6</td>
               <td>
                 <div class="bar-wrap">
@@ -338,8 +409,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/auth_providers.dart">
-              <td><code>lib/core/auth_providers.dart</code></td>
+            <tr data-name="lib/core/auth_providers.dart" data-mod="core" data-tier="high" data-pct="100.0000" data-lh="2">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/auth_providers.dart</code>
+              </td>
               <td class="num">2 / 2</td>
               <td>
                 <div class="bar-wrap">
@@ -348,8 +422,37 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">100.0%</span></td>
             </tr>
-            <tr data-name="lib/core/route_guard_policy.dart">
-              <td><code>lib/core/route_guard_policy.dart</code></td>
+            <tr data-name="lib/features/account/account_screen_sections.dart" data-mod="account" data-tier="high" data-pct="98.0000" data-lh="196">
+              <td>
+                <span class="mod-tag">account</span>
+                <code>lib/features/account/account_screen_sections.dart</code>
+              </td>
+              <td class="num">196 / 200</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:98.0%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">98.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_categories_screen_sections.dart" data-mod="admin" data-tier="high" data-pct="96.6102" data-lh="114">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_categories_screen_sections.dart</code>
+              </td>
+              <td class="num">114 / 118</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:96.6%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">96.6%</span></td>
+            </tr>
+            <tr data-name="lib/core/route_guard_policy.dart" data-mod="core" data-tier="high" data-pct="95.8333" data-lh="23">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/route_guard_policy.dart</code>
+              </td>
               <td class="num">23 / 24</td>
               <td>
                 <div class="bar-wrap">
@@ -358,8 +461,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.8%</span></td>
             </tr>
-            <tr data-name="lib/core/vn_locations.dart">
-              <td><code>lib/core/vn_locations.dart</code></td>
+            <tr data-name="lib/features/catalog/home_screen_sections.dart" data-mod="catalog" data-tier="high" data-pct="95.7265" data-lh="224">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/home_screen_sections.dart</code>
+              </td>
+              <td class="num">224 / 234</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:95.7%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.7%</span></td>
+            </tr>
+            <tr data-name="lib/core/vn_locations.dart" data-mod="core" data-tier="high" data-pct="95.4545" data-lh="42">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/vn_locations.dart</code>
+              </td>
               <td class="num">42 / 44</td>
               <td>
                 <div class="bar-wrap">
@@ -368,18 +487,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.5%</span></td>
             </tr>
-            <tr data-name="lib/features/catalog/home_screen.dart">
-              <td><code>lib/features/catalog/home_screen.dart</code></td>
-              <td class="num">481 / 504</td>
+            <tr data-name="lib/features/auth/register_form.dart" data-mod="auth" data-tier="high" data-pct="95.3704" data-lh="103">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:95.4%; background:#059669;"></div>
-                </div>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/register_form.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.4%</span></td>
-            </tr>
-            <tr data-name="lib/features/auth/register_form.dart">
-              <td><code>lib/features/auth/register_form.dart</code></td>
               <td class="num">103 / 108</td>
               <td>
                 <div class="bar-wrap">
@@ -388,8 +500,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.4%</span></td>
             </tr>
-            <tr data-name="lib/features/auth/auth_form_widgets.dart">
-              <td><code>lib/features/auth/auth_form_widgets.dart</code></td>
+            <tr data-name="lib/features/auth/auth_form_widgets.dart" data-mod="auth" data-tier="high" data-pct="95.3125" data-lh="61">
+              <td>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/auth_form_widgets.dart</code>
+              </td>
               <td class="num">61 / 64</td>
               <td>
                 <div class="bar-wrap">
@@ -398,8 +513,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">95.3%</span></td>
             </tr>
-            <tr data-name="lib/features/auth/reset_password_screen.dart">
-              <td><code>lib/features/auth/reset_password_screen.dart</code></td>
+            <tr data-name="lib/features/catalog/home_screen.dart" data-mod="catalog" data-tier="high" data-pct="94.8148" data-lh="256">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/home_screen.dart</code>
+              </td>
+              <td class="num">256 / 270</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:94.8%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">94.8%</span></td>
+            </tr>
+            <tr data-name="lib/features/auth/reset_password_screen.dart" data-mod="auth" data-tier="high" data-pct="94.3262" data-lh="133">
+              <td>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/reset_password_screen.dart</code>
+              </td>
               <td class="num">133 / 141</td>
               <td>
                 <div class="bar-wrap">
@@ -408,8 +539,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">94.3%</span></td>
             </tr>
-            <tr data-name="lib/features/auth/login_form.dart">
-              <td><code>lib/features/auth/login_form.dart</code></td>
+            <tr data-name="lib/features/auth/login_form.dart" data-mod="auth" data-tier="high" data-pct="94.0594" data-lh="95">
+              <td>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/login_form.dart</code>
+              </td>
               <td class="num">95 / 101</td>
               <td>
                 <div class="bar-wrap">
@@ -418,8 +552,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">94.1%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/web_footer.dart">
-              <td><code>lib/features/shell/web_footer.dart</code></td>
+            <tr data-name="lib/features/shell/web_footer.dart" data-mod="shell" data-tier="high" data-pct="93.4524" data-lh="157">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/web_footer.dart</code>
+              </td>
               <td class="num">157 / 168</td>
               <td>
                 <div class="bar-wrap">
@@ -428,8 +565,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">93.5%</span></td>
             </tr>
-            <tr data-name="lib/models/category.dart">
-              <td><code>lib/models/category.dart</code></td>
+            <tr data-name="lib/features/catalog/trade_in_estimator.dart" data-mod="catalog" data-tier="high" data-pct="93.1818" data-lh="41">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/trade_in_estimator.dart</code>
+              </td>
+              <td class="num">41 / 44</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:93.2%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">93.2%</span></td>
+            </tr>
+            <tr data-name="lib/models/category.dart" data-mod="models" data-tier="high" data-pct="92.8571" data-lh="13">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/category.dart</code>
+              </td>
               <td class="num">13 / 14</td>
               <td>
                 <div class="bar-wrap">
@@ -438,8 +591,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">92.9%</span></td>
             </tr>
-            <tr data-name="lib/core/revenue_calculator.dart">
-              <td><code>lib/core/revenue_calculator.dart</code></td>
+            <tr data-name="lib/features/catalog/product_detail_sections.dart" data-mod="catalog" data-tier="high" data-pct="92.6829" data-lh="266">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/product_detail_sections.dart</code>
+              </td>
+              <td class="num">266 / 287</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:92.7%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">92.7%</span></td>
+            </tr>
+            <tr data-name="lib/core/revenue_calculator.dart" data-mod="core" data-tier="high" data-pct="92.5926" data-lh="25">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/revenue_calculator.dart</code>
+              </td>
               <td class="num">25 / 27</td>
               <td>
                 <div class="bar-wrap">
@@ -448,8 +617,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">92.6%</span></td>
             </tr>
-            <tr data-name="lib/features/catalog/widgets/product_card.dart">
-              <td><code>lib/features/catalog/widgets/product_card.dart</code></td>
+            <tr data-name="lib/features/cart/checkout_screen_sections.dart" data-mod="cart" data-tier="high" data-pct="91.3978" data-lh="255">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/checkout_screen_sections.dart</code>
+              </td>
+              <td class="num">255 / 279</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:91.4%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">91.4%</span></td>
+            </tr>
+            <tr data-name="lib/features/catalog/widgets/product_card.dart" data-mod="catalog" data-tier="high" data-pct="91.2281" data-lh="104">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/widgets/product_card.dart</code>
+              </td>
               <td class="num">104 / 114</td>
               <td>
                 <div class="bar-wrap">
@@ -458,8 +643,37 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">91.2%</span></td>
             </tr>
-            <tr data-name="lib/core/customer_tier.dart">
-              <td><code>lib/core/customer_tier.dart</code></td>
+            <tr data-name="lib/features/cart/cart_screen_widgets.dart" data-mod="cart" data-tier="high" data-pct="90.7104" data-lh="166">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/cart_screen_widgets.dart</code>
+              </td>
+              <td class="num">166 / 183</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:90.7%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">90.7%</span></td>
+            </tr>
+            <tr data-name="lib/features/catalog/category_screen_sections.dart" data-mod="catalog" data-tier="high" data-pct="90.2597" data-lh="139">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/category_screen_sections.dart</code>
+              </td>
+              <td class="num">139 / 154</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:90.3%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">90.3%</span></td>
+            </tr>
+            <tr data-name="lib/core/customer_tier.dart" data-mod="core" data-tier="high" data-pct="90.1408" data-lh="64">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/customer_tier.dart</code>
+              </td>
               <td class="num">64 / 71</td>
               <td>
                 <div class="bar-wrap">
@@ -468,38 +682,63 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">90.1%</span></td>
             </tr>
-            <tr data-name="lib/features/catalog/product_detail_screen.dart">
-              <td><code>lib/features/catalog/product_detail_screen.dart</code></td>
-              <td class="num">620 / 700</td>
+            <tr data-name="lib/features/catalog/product_detail_screen.dart" data-mod="catalog" data-tier="high" data-pct="89.3773" data-lh="244">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/product_detail_screen.dart</code>
+              </td>
+              <td class="num">244 / 273</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:88.6%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:89.4%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">88.6%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">89.4%</span></td>
             </tr>
-            <tr data-name="lib/features/catalog/trade_in_estimator.dart">
-              <td><code>lib/features/catalog/trade_in_estimator.dart</code></td>
-              <td class="num">265 / 301</td>
+            <tr data-name="lib/features/catalog/trade_in_estimator_dialog.dart" data-mod="catalog" data-tier="high" data-pct="87.1595" data-lh="224">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/trade_in_estimator_dialog.dart</code>
+              </td>
+              <td class="num">224 / 257</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:88.0%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:87.2%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">88.0%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">87.2%</span></td>
             </tr>
-            <tr data-name="lib/features/account/account_screen.dart">
-              <td><code>lib/features/account/account_screen.dart</code></td>
-              <td class="num">532 / 605</td>
+            <tr data-name="lib/features/cart/cart_screen_dialogs.dart" data-mod="cart" data-tier="high" data-pct="87.0813" data-lh="182">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/cart_screen_dialogs.dart</code>
+              </td>
+              <td class="num">182 / 209</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:87.9%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:87.1%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">87.9%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">87.1%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/chat_fab.dart">
-              <td><code>lib/features/shell/chat_fab.dart</code></td>
+            <tr data-name="lib/features/chat/gemini_chat_service.dart" data-mod="chat" data-tier="high" data-pct="87.0370" data-lh="94">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/gemini_chat_service.dart</code>
+              </td>
+              <td class="num">94 / 108</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:87.0%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">87.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/shell/chat_fab.dart" data-mod="shell" data-tier="high" data-pct="86.3636" data-lh="19">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/chat_fab.dart</code>
+              </td>
               <td class="num">19 / 22</td>
               <td>
                 <div class="bar-wrap">
@@ -508,18 +747,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">86.4%</span></td>
             </tr>
-            <tr data-name="lib/features/chat/gemini_chat_service.dart">
-              <td><code>lib/features/chat/gemini_chat_service.dart</code></td>
-              <td class="num">99 / 116</td>
+            <tr data-name="lib/models/store_settings.dart" data-mod="models" data-tier="high" data-pct="84.2105" data-lh="32">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:85.3%; background:#059669;"></div>
-                </div>
+                <span class="mod-tag">models</span>
+                <code>lib/models/store_settings.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">85.3%</span></td>
-            </tr>
-            <tr data-name="lib/models/store_settings.dart">
-              <td><code>lib/models/store_settings.dart</code></td>
               <td class="num">32 / 38</td>
               <td>
                 <div class="bar-wrap">
@@ -528,8 +760,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.2%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/widgets/admin_ui_helpers.dart">
-              <td><code>lib/features/admin/widgets/admin_ui_helpers.dart</code></td>
+            <tr data-name="lib/features/admin/widgets/category_products_dialog_sections.dart" data-mod="admin" data-tier="high" data-pct="84.1270" data-lh="159">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/widgets/category_products_dialog_sections.dart</code>
+              </td>
+              <td class="num">159 / 189</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:84.1%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">84.1%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/widgets/admin_ui_helpers.dart" data-mod="admin" data-tier="high" data-pct="83.6879" data-lh="118">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/widgets/admin_ui_helpers.dart</code>
+              </td>
               <td class="num">118 / 141</td>
               <td>
                 <div class="bar-wrap">
@@ -538,38 +786,102 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">83.7%</span></td>
             </tr>
-            <tr data-name="lib/features/cart/cart_screen.dart">
-              <td><code>lib/features/cart/cart_screen.dart</code></td>
-              <td class="num">667 / 806</td>
+            <tr data-name="lib/features/account/account_screen_dialogs.dart" data-mod="account" data-tier="high" data-pct="83.0189" data-lh="176">
+              <td>
+                <span class="mod-tag">account</span>
+                <code>lib/features/account/account_screen_dialogs.dart</code>
+              </td>
+              <td class="num">176 / 212</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:82.8%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:83.0%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">82.8%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">83.0%</span></td>
             </tr>
-            <tr data-name="lib/features/cart/order_success_screen.dart">
-              <td><code>lib/features/cart/order_success_screen.dart</code></td>
-              <td class="num">93 / 113</td>
+            <tr data-name="lib/features/info/info_screen_careers.dart" data-mod="info" data-tier="high" data-pct="83.0189" data-lh="132">
+              <td>
+                <span class="mod-tag">info</span>
+                <code>lib/features/info/info_screen_careers.dart</code>
+              </td>
+              <td class="num">132 / 159</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:82.3%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:83.0%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">82.3%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">83.0%</span></td>
             </tr>
-            <tr data-name="lib/features/orders/orders_screen.dart">
-              <td><code>lib/features/orders/orders_screen.dart</code></td>
-              <td class="num">212 / 260</td>
+            <tr data-name="lib/features/account/account_screen.dart" data-mod="account" data-tier="high" data-pct="82.9016" data-lh="160">
+              <td>
+                <span class="mod-tag">account</span>
+                <code>lib/features/account/account_screen.dart</code>
+              </td>
+              <td class="num">160 / 193</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:81.5%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:82.9%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.5%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">82.9%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/app_header.dart">
-              <td><code>lib/features/shell/app_header.dart</code></td>
+            <tr data-name="lib/features/cart/cart_screen.dart" data-mod="cart" data-tier="high" data-pct="82.1293" data-lh="216">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/cart_screen.dart</code>
+              </td>
+              <td class="num">216 / 263</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:82.1%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">82.1%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_users_screen_sections.dart" data-mod="admin" data-tier="high" data-pct="81.6143" data-lh="182">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_users_screen_sections.dart</code>
+              </td>
+              <td class="num">182 / 223</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:81.6%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.6%</span></td>
+            </tr>
+            <tr data-name="lib/features/cart/order_success_screen.dart" data-mod="cart" data-tier="high" data-pct="81.4159" data-lh="92">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/order_success_screen.dart</code>
+              </td>
+              <td class="num">92 / 113</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:81.4%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.4%</span></td>
+            </tr>
+            <tr data-name="lib/features/orders/orders_screen.dart" data-mod="orders" data-tier="high" data-pct="81.1538" data-lh="211">
+              <td>
+                <span class="mod-tag">orders</span>
+                <code>lib/features/orders/orders_screen.dart</code>
+              </td>
+              <td class="num">211 / 260</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:81.2%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.2%</span></td>
+            </tr>
+            <tr data-name="lib/features/shell/app_header.dart" data-mod="shell" data-tier="high" data-pct="81.0256" data-lh="158">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/app_header.dart</code>
+              </td>
               <td class="num">158 / 195</td>
               <td>
                 <div class="bar-wrap">
@@ -578,8 +890,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.0%</span></td>
             </tr>
-            <tr data-name="lib/core/widgets/app_ui_components.dart">
-              <td><code>lib/core/widgets/app_ui_components.dart</code></td>
+            <tr data-name="lib/core/widgets/app_ui_components.dart" data-mod="core" data-tier="high" data-pct="81.0000" data-lh="243">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/widgets/app_ui_components.dart</code>
+              </td>
               <td class="num">243 / 300</td>
               <td>
                 <div class="bar-wrap">
@@ -588,8 +903,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">81.0%</span></td>
             </tr>
-            <tr data-name="lib/models/order.dart">
-              <td><code>lib/models/order.dart</code></td>
+            <tr data-name="lib/models/order.dart" data-mod="models" data-tier="high" data-pct="79.5276" data-lh="101">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/order.dart</code>
+              </td>
               <td class="num">101 / 127</td>
               <td>
                 <div class="bar-wrap">
@@ -598,8 +916,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">79.5%</span></td>
             </tr>
-            <tr data-name="lib/features/account/address_form.dart">
-              <td><code>lib/features/account/address_form.dart</code></td>
+            <tr data-name="lib/features/catalog/product_detail_screen_configurator.dart" data-mod="catalog" data-tier="high" data-pct="78.5714" data-lh="110">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/product_detail_screen_configurator.dart</code>
+              </td>
+              <td class="num">110 / 140</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:78.6%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">78.6%</span></td>
+            </tr>
+            <tr data-name="lib/features/account/address_form.dart" data-mod="account" data-tier="high" data-pct="78.2609" data-lh="252">
+              <td>
+                <span class="mod-tag">account</span>
+                <code>lib/features/account/address_form.dart</code>
+              </td>
               <td class="num">252 / 322</td>
               <td>
                 <div class="bar-wrap">
@@ -608,8 +942,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">78.3%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/widgets/customer_360_dialog.dart">
-              <td><code>lib/features/admin/widgets/customer_360_dialog.dart</code></td>
+            <tr data-name="lib/features/admin/widgets/customer_360_dialog.dart" data-mod="admin" data-tier="high" data-pct="78.1879" data-lh="233">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/widgets/customer_360_dialog.dart</code>
+              </td>
               <td class="num">233 / 298</td>
               <td>
                 <div class="bar-wrap">
@@ -618,28 +955,76 @@
               </td>
               <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">78.2%</span></td>
             </tr>
-            <tr data-name="lib/features/cart/cart_controller.dart">
-              <td><code>lib/features/cart/cart_controller.dart</code></td>
-              <td class="num">121 / 158</td>
+            <tr data-name="lib/features/cart/cart_controller.dart" data-mod="cart" data-tier="high" data-pct="77.2152" data-lh="122">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/cart_controller.dart</code>
+              </td>
+              <td class="num">122 / 158</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:76.6%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:77.2%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">76.6%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">77.2%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/web_top_bar.dart">
-              <td><code>lib/features/shell/web_top_bar.dart</code></td>
-              <td class="num">47 / 62</td>
+            <tr data-name="lib/features/seller/seller_revenue_screen_sections.dart" data-mod="seller" data-tier="high" data-pct="76.6990" data-lh="158">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_revenue_screen_sections.dart</code>
+              </td>
+              <td class="num">158 / 206</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:75.8%; background:#059669;"></div>
+                  <div class="bar-fill" style="width:76.7%; background:#059669;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">75.8%</span></td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">76.7%</span></td>
             </tr>
-            <tr data-name="lib/models/career_item.dart">
-              <td><code>lib/models/career_item.dart</code></td>
+            <tr data-name="lib/features/cart/checkout_screen_forms.dart" data-mod="cart" data-tier="high" data-pct="76.0181" data-lh="168">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/checkout_screen_forms.dart</code>
+              </td>
+              <td class="num">168 / 221</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:76.0%; background:#059669;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#059669; background:#ECFDF5;">76.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/chat/chat_panel.dart" data-mod="chat" data-tier="mid" data-pct="74.4681" data-lh="140">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/chat_panel.dart</code>
+              </td>
+              <td class="num">140 / 188</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:74.5%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">74.5%</span></td>
+            </tr>
+            <tr data-name="lib/features/shell/web_top_bar.dart" data-mod="shell" data-tier="mid" data-pct="74.1935" data-lh="46">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/web_top_bar.dart</code>
+              </td>
+              <td class="num">46 / 62</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:74.2%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">74.2%</span></td>
+            </tr>
+            <tr data-name="lib/models/career_item.dart" data-mod="models" data-tier="mid" data-pct="73.5294" data-lh="50">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/career_item.dart</code>
+              </td>
               <td class="num">50 / 68</td>
               <td>
                 <div class="bar-wrap">
@@ -648,8 +1033,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">73.5%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/customer_shell.dart">
-              <td><code>lib/features/shell/customer_shell.dart</code></td>
+            <tr data-name="lib/features/shell/customer_shell.dart" data-mod="shell" data-tier="mid" data-pct="73.3333" data-lh="55">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/customer_shell.dart</code>
+              </td>
               <td class="num">55 / 75</td>
               <td>
                 <div class="bar-wrap">
@@ -658,8 +1046,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">73.3%</span></td>
             </tr>
-            <tr data-name="lib/features/chat/rag_knowledge_service.dart">
-              <td><code>lib/features/chat/rag_knowledge_service.dart</code></td>
+            <tr data-name="lib/features/chat/rag_knowledge_service.dart" data-mod="chat" data-tier="mid" data-pct="73.2283" data-lh="93">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/rag_knowledge_service.dart</code>
+              </td>
               <td class="num">93 / 127</td>
               <td>
                 <div class="bar-wrap">
@@ -668,8 +1059,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">73.2%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/seller_orders_screen.dart">
-              <td><code>lib/features/seller/seller_orders_screen.dart</code></td>
+            <tr data-name="lib/features/orders/order_detail_screen_sections.dart" data-mod="orders" data-tier="mid" data-pct="72.9323" data-lh="194">
+              <td>
+                <span class="mod-tag">orders</span>
+                <code>lib/features/orders/order_detail_screen_sections.dart</code>
+              </td>
+              <td class="num">194 / 266</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:72.9%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">72.9%</span></td>
+            </tr>
+            <tr data-name="lib/features/seller/seller_orders_screen.dart" data-mod="seller" data-tier="mid" data-pct="72.8155" data-lh="150">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_orders_screen.dart</code>
+              </td>
               <td class="num">150 / 206</td>
               <td>
                 <div class="bar-wrap">
@@ -678,8 +1085,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">72.8%</span></td>
             </tr>
-            <tr data-name="lib/core/image_cache_helper.dart">
-              <td><code>lib/core/image_cache_helper.dart</code></td>
+            <tr data-name="lib/features/catalog/category_screen_widgets.dart" data-mod="catalog" data-tier="mid" data-pct="72.5753" data-lh="217">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/category_screen_widgets.dart</code>
+              </td>
+              <td class="num">217 / 299</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:72.6%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">72.6%</span></td>
+            </tr>
+            <tr data-name="lib/core/image_cache_helper.dart" data-mod="core" data-tier="mid" data-pct="71.8563" data-lh="120">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/image_cache_helper.dart</code>
+              </td>
               <td class="num">120 / 167</td>
               <td>
                 <div class="bar-wrap">
@@ -688,28 +1111,50 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">71.9%</span></td>
             </tr>
-            <tr data-name="lib/features/catalog/category_screen.dart">
-              <td><code>lib/features/catalog/category_screen.dart</code></td>
-              <td class="num">477 / 665</td>
+            <tr data-name="lib/features/admin/admin_break_glass_screen_sections.dart" data-mod="admin" data-tier="mid" data-pct="71.0383" data-lh="130">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_break_glass_screen_sections.dart</code>
+              </td>
+              <td class="num">130 / 183</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:71.7%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:71.0%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">71.7%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">71.0%</span></td>
             </tr>
-            <tr data-name="lib/features/info/info_screen.dart">
-              <td><code>lib/features/info/info_screen.dart</code></td>
-              <td class="num">427 / 609</td>
+            <tr data-name="lib/features/cart/qr_payment_screen_sections.dart" data-mod="cart" data-tier="mid" data-pct="70.4918" data-lh="129">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/qr_payment_screen_sections.dart</code>
+              </td>
+              <td class="num">129 / 183</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:70.1%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:70.5%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">70.1%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">70.5%</span></td>
             </tr>
-            <tr data-name="lib/features/chat/chat_controller.dart">
-              <td><code>lib/features/chat/chat_controller.dart</code></td>
+            <tr data-name="lib/features/cart/voucher_picker_card.dart" data-mod="cart" data-tier="mid" data-pct="69.8795" data-lh="116">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/voucher_picker_card.dart</code>
+              </td>
+              <td class="num">116 / 166</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:69.9%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">69.9%</span></td>
+            </tr>
+            <tr data-name="lib/features/chat/chat_controller.dart" data-mod="chat" data-tier="mid" data-pct="68.9655" data-lh="20">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/chat_controller.dart</code>
+              </td>
               <td class="num">20 / 29</td>
               <td>
                 <div class="bar-wrap">
@@ -718,8 +1163,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">69.0%</span></td>
             </tr>
-            <tr data-name="lib/core/widgets/app_product_image.dart">
-              <td><code>lib/core/widgets/app_product_image.dart</code></td>
+            <tr data-name="lib/features/seller/seller_products_screen_sections.dart" data-mod="seller" data-tier="mid" data-pct="68.5393" data-lh="122">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_products_screen_sections.dart</code>
+              </td>
+              <td class="num">122 / 178</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:68.5%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.5%</span></td>
+            </tr>
+            <tr data-name="lib/core/widgets/app_product_image.dart" data-mod="core" data-tier="mid" data-pct="68.3333" data-lh="41">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/widgets/app_product_image.dart</code>
+              </td>
               <td class="num">41 / 60</td>
               <td>
                 <div class="bar-wrap">
@@ -728,28 +1189,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.3%</span></td>
             </tr>
-            <tr data-name="lib/features/auth/auth_screen.dart">
-              <td><code>lib/features/auth/auth_screen.dart</code></td>
-              <td class="num">171 / 251</td>
+            <tr data-name="lib/features/auth/auth_screen.dart" data-mod="auth" data-tier="mid" data-pct="67.7291" data-lh="170">
+              <td>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/auth_screen.dart</code>
+              </td>
+              <td class="num">170 / 251</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:68.1%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:67.7%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">68.1%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">67.7%</span></td>
             </tr>
-            <tr data-name="lib/features/cart/checkout_screen.dart">
-              <td><code>lib/features/cart/checkout_screen.dart</code></td>
-              <td class="num">530 / 781</td>
+            <tr data-name="lib/features/catalog/catalog_providers.dart" data-mod="catalog" data-tier="mid" data-pct="67.6923" data-lh="44">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:67.9%; background:#0284C7;"></div>
-                </div>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/catalog_providers.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">67.9%</span></td>
-            </tr>
-            <tr data-name="lib/features/catalog/catalog_providers.dart">
-              <td><code>lib/features/catalog/catalog_providers.dart</code></td>
               <td class="num">44 / 65</td>
               <td>
                 <div class="bar-wrap">
@@ -758,38 +1215,63 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">67.7%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/seller_revenue_screen.dart">
-              <td><code>lib/features/seller/seller_revenue_screen.dart</code></td>
-              <td class="num">312 / 461</td>
+            <tr data-name="lib/features/admin/admin_content_screen_dialogs.dart" data-mod="admin" data-tier="mid" data-pct="66.2651" data-lh="110">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_content_screen_dialogs.dart</code>
+              </td>
+              <td class="num">110 / 166</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:67.7%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:66.3%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">67.7%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">66.3%</span></td>
             </tr>
-            <tr data-name="lib/features/chat/chat_panel.dart">
-              <td><code>lib/features/chat/chat_panel.dart</code></td>
-              <td class="num">212 / 319</td>
+            <tr data-name="lib/features/info/info_screen.dart" data-mod="info" data-tier="mid" data-pct="65.5914" data-lh="122">
+              <td>
+                <span class="mod-tag">info</span>
+                <code>lib/features/info/info_screen.dart</code>
+              </td>
+              <td class="num">122 / 186</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:66.5%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:65.6%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">66.5%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">65.6%</span></td>
             </tr>
-            <tr data-name="lib/features/orders/order_detail_screen.dart">
-              <td><code>lib/features/orders/order_detail_screen.dart</code></td>
-              <td class="num">356 / 551</td>
+            <tr data-name="lib/features/info/info_screen_sections.dart" data-mod="info" data-tier="mid" data-pct="65.5303" data-lh="173">
+              <td>
+                <span class="mod-tag">info</span>
+                <code>lib/features/info/info_screen_sections.dart</code>
+              </td>
+              <td class="num">173 / 264</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:64.6%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:65.5%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">64.6%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">65.5%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/seller_inventory_screen.dart">
-              <td><code>lib/features/seller/seller_inventory_screen.dart</code></td>
+            <tr data-name="lib/features/admin/admin_content_screen.dart" data-mod="admin" data-tier="mid" data-pct="63.7555" data-lh="146">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_content_screen.dart</code>
+              </td>
+              <td class="num">146 / 229</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:63.8%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">63.8%</span></td>
+            </tr>
+            <tr data-name="lib/features/seller/seller_inventory_screen.dart" data-mod="seller" data-tier="mid" data-pct="63.3238" data-lh="221">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_inventory_screen.dart</code>
+              </td>
               <td class="num">221 / 349</td>
               <td>
                 <div class="bar-wrap">
@@ -798,18 +1280,50 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">63.3%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/admin_break_glass_screen.dart">
-              <td><code>lib/features/admin/admin_break_glass_screen.dart</code></td>
-              <td class="num">232 / 371</td>
+            <tr data-name="lib/features/orders/order_providers.dart" data-mod="orders" data-tier="mid" data-pct="62.9630" data-lh="17">
+              <td>
+                <span class="mod-tag">orders</span>
+                <code>lib/features/orders/order_providers.dart</code>
+              </td>
+              <td class="num">17 / 27</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:62.5%; background:#0284C7;"></div>
+                  <div class="bar-fill" style="width:63.0%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">62.5%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">63.0%</span></td>
             </tr>
-            <tr data-name="lib/models/catalog_item.dart">
-              <td><code>lib/models/catalog_item.dart</code></td>
+            <tr data-name="lib/features/seller/seller_revenue_screen.dart" data-mod="seller" data-tier="mid" data-pct="60.3922" data-lh="154">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_revenue_screen.dart</code>
+              </td>
+              <td class="num">154 / 255</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:60.4%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">60.4%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_users_screen.dart" data-mod="admin" data-tier="mid" data-pct="60.0806" data-lh="149">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_users_screen.dart</code>
+              </td>
+              <td class="num">149 / 248</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:60.1%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">60.1%</span></td>
+            </tr>
+            <tr data-name="lib/models/catalog_item.dart" data-mod="models" data-tier="mid" data-pct="60.0000" data-lh="3">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/catalog_item.dart</code>
+              </td>
               <td class="num">3 / 5</td>
               <td>
                 <div class="bar-wrap">
@@ -818,8 +1332,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">60.0%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_product_form_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_product_form_dialog.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/seller_product_form_dialog.dart" data-mod="seller" data-tier="mid" data-pct="58.6854" data-lh="250">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_product_form_dialog.dart</code>
+              </td>
               <td class="num">250 / 426</td>
               <td>
                 <div class="bar-wrap">
@@ -828,8 +1345,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">58.7%</span></td>
             </tr>
-            <tr data-name="lib/features/auth/forgot_password_dialog.dart">
-              <td><code>lib/features/auth/forgot_password_dialog.dart</code></td>
+            <tr data-name="lib/features/auth/forgot_password_dialog.dart" data-mod="auth" data-tier="mid" data-pct="58.1395" data-lh="50">
+              <td>
+                <span class="mod-tag">auth</span>
+                <code>lib/features/auth/forgot_password_dialog.dart</code>
+              </td>
               <td class="num">50 / 86</td>
               <td>
                 <div class="bar-wrap">
@@ -838,8 +1358,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">58.1%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/widgets/seller_movements_tab.dart">
-              <td><code>lib/features/seller/widgets/seller_movements_tab.dart</code></td>
+            <tr data-name="lib/features/seller/widgets/seller_movements_tab.dart" data-mod="seller" data-tier="mid" data-pct="57.4586" data-lh="104">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/widgets/seller_movements_tab.dart</code>
+              </td>
               <td class="num">104 / 181</td>
               <td>
                 <div class="bar-wrap">
@@ -848,8 +1371,37 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">57.5%</span></td>
             </tr>
-            <tr data-name="lib/features/shell/category_drawer.dart">
-              <td><code>lib/features/shell/category_drawer.dart</code></td>
+            <tr data-name="lib/features/catalog/category_screen.dart" data-mod="catalog" data-tier="mid" data-pct="57.0755" data-lh="121">
+              <td>
+                <span class="mod-tag">catalog</span>
+                <code>lib/features/catalog/category_screen.dart</code>
+              </td>
+              <td class="num">121 / 212</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:57.1%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">57.1%</span></td>
+            </tr>
+            <tr data-name="lib/features/orders/order_detail_screen.dart" data-mod="orders" data-tier="mid" data-pct="56.8421" data-lh="162">
+              <td>
+                <span class="mod-tag">orders</span>
+                <code>lib/features/orders/order_detail_screen.dart</code>
+              </td>
+              <td class="num">162 / 285</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:56.8%; background:#0284C7;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">56.8%</span></td>
+            </tr>
+            <tr data-name="lib/features/shell/category_drawer.dart" data-mod="shell" data-tier="mid" data-pct="56.5217" data-lh="26">
+              <td>
+                <span class="mod-tag">shell</span>
+                <code>lib/features/shell/category_drawer.dart</code>
+              </td>
               <td class="num">26 / 46</td>
               <td>
                 <div class="bar-wrap">
@@ -858,18 +1410,50 @@
               </td>
               <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">56.5%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/seller_products_screen.dart">
-              <td><code>lib/features/seller/seller_products_screen.dart</code></td>
-              <td class="num">258 / 479</td>
+            <tr data-name="lib/features/admin/widgets/category_products_dialog.dart" data-mod="admin" data-tier="mid" data-pct="55.0162" data-lh="170">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/widgets/category_products_dialog.dart</code>
+              </td>
+              <td class="num">170 / 309</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:53.9%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:55.0%; background:#0284C7;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">53.9%</span></td>
+              <td class="num"><span class="pill" style="color:#0284C7; background:#F0F9FF;">55.0%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/admin_audit_logs_screen.dart">
-              <td><code>lib/features/admin/admin_audit_logs_screen.dart</code></td>
+            <tr data-name="lib/features/chat/chat_panel_widgets.dart" data-mod="chat" data-tier="low" data-pct="54.9618" data-lh="72">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/chat_panel_widgets.dart</code>
+              </td>
+              <td class="num">72 / 131</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:55.0%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">55.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_break_glass_screen.dart" data-mod="admin" data-tier="low" data-pct="54.2553" data-lh="102">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_break_glass_screen.dart</code>
+              </td>
+              <td class="num">102 / 188</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:54.3%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">54.3%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_audit_logs_screen.dart" data-mod="admin" data-tier="low" data-pct="53.1987" data-lh="158">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_audit_logs_screen.dart</code>
+              </td>
               <td class="num">158 / 297</td>
               <td>
                 <div class="bar-wrap">
@@ -878,28 +1462,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">53.2%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/widgets/category_products_dialog.dart">
-              <td><code>lib/features/admin/widgets/category_products_dialog.dart</code></td>
-              <td class="num">359 / 687</td>
+            <tr data-name="lib/features/admin/admin_invoices_screen.dart" data-mod="admin" data-tier="low" data-pct="51.9108" data-lh="163">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:52.3%; background:#D97706;"></div>
-                </div>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_invoices_screen.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">52.3%</span></td>
-            </tr>
-            <tr data-name="lib/features/admin/admin_users_screen.dart">
-              <td><code>lib/features/admin/admin_users_screen.dart</code></td>
-              <td class="num">335 / 642</td>
-              <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:52.2%; background:#D97706;"></div>
-                </div>
-              </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">52.2%</span></td>
-            </tr>
-            <tr data-name="lib/features/admin/admin_invoices_screen.dart">
-              <td><code>lib/features/admin/admin_invoices_screen.dart</code></td>
               <td class="num">163 / 314</td>
               <td>
                 <div class="bar-wrap">
@@ -908,28 +1475,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">51.9%</span></td>
             </tr>
-            <tr data-name="lib/features/orders/order_providers.dart">
-              <td><code>lib/features/orders/order_providers.dart</code></td>
-              <td class="num">14 / 27</td>
+            <tr data-name="lib/features/admin/admin_stores_screen.dart" data-mod="admin" data-tier="low" data-pct="48.9286" data-lh="137">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:51.9%; background:#D97706;"></div>
-                </div>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_stores_screen.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">51.9%</span></td>
-            </tr>
-            <tr data-name="lib/features/admin/admin_categories_screen.dart">
-              <td><code>lib/features/admin/admin_categories_screen.dart</code></td>
-              <td class="num">220 / 433</td>
-              <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:50.8%; background:#D97706;"></div>
-                </div>
-              </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">50.8%</span></td>
-            </tr>
-            <tr data-name="lib/features/admin/admin_stores_screen.dart">
-              <td><code>lib/features/admin/admin_stores_screen.dart</code></td>
               <td class="num">137 / 280</td>
               <td>
                 <div class="bar-wrap">
@@ -938,18 +1488,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">48.9%</span></td>
             </tr>
-            <tr data-name="lib/core/sepay_service.dart">
-              <td><code>lib/core/sepay_service.dart</code></td>
-              <td class="num">50 / 107</td>
+            <tr data-name="lib/features/seller/widgets/seller_order_card.dart" data-mod="seller" data-tier="low" data-pct="45.6311" data-lh="141">
               <td>
-                <div class="bar-wrap">
-                  <div class="bar-fill" style="width:46.7%; background:#D97706;"></div>
-                </div>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/widgets/seller_order_card.dart</code>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">46.7%</span></td>
-            </tr>
-            <tr data-name="lib/features/seller/widgets/seller_order_card.dart">
-              <td><code>lib/features/seller/widgets/seller_order_card.dart</code></td>
               <td class="num">141 / 309</td>
               <td>
                 <div class="bar-wrap">
@@ -958,8 +1501,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">45.6%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/seller_providers.dart">
-              <td><code>lib/features/seller/seller_providers.dart</code></td>
+            <tr data-name="lib/features/seller/seller_providers.dart" data-mod="seller" data-tier="low" data-pct="45.2381" data-lh="38">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_providers.dart</code>
+              </td>
               <td class="num">38 / 84</td>
               <td>
                 <div class="bar-wrap">
@@ -968,38 +1514,63 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">45.2%</span></td>
             </tr>
-            <tr data-name="lib/features/chat/chat_screen.dart">
-              <td><code>lib/features/chat/chat_screen.dart</code></td>
-              <td class="num">19 / 45</td>
+            <tr data-name="lib/features/seller/seller_products_screen.dart" data-mod="seller" data-tier="low" data-pct="45.0331" data-lh="136">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/seller_products_screen.dart</code>
+              </td>
+              <td class="num">136 / 302</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:42.2%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:45.0%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">42.2%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">45.0%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/admin_content_screen.dart">
-              <td><code>lib/features/admin/admin_content_screen.dart</code></td>
-              <td class="num">257 / 650</td>
+            <tr data-name="lib/features/cart/checkout_screen.dart" data-mod="cart" data-tier="low" data-pct="43.7931" data-lh="127">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/checkout_screen.dart</code>
+              </td>
+              <td class="num">127 / 290</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:39.5%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:43.8%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">39.5%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">43.8%</span></td>
             </tr>
-            <tr data-name="lib/features/cart/qr_payment_screen.dart">
-              <td><code>lib/features/cart/qr_payment_screen.dart</code></td>
-              <td class="num">193 / 507</td>
+            <tr data-name="lib/core/sepay_service.dart" data-mod="core" data-tier="low" data-pct="42.7350" data-lh="50">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/sepay_service.dart</code>
+              </td>
+              <td class="num">50 / 117</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:38.1%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:42.7%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">38.1%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">42.7%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/widgets/seller_shared.dart">
-              <td><code>lib/features/seller/widgets/seller_shared.dart</code></td>
+            <tr data-name="lib/features/chat/chat_screen.dart" data-mod="chat" data-tier="low" data-pct="40.0000" data-lh="18">
+              <td>
+                <span class="mod-tag">chat</span>
+                <code>lib/features/chat/chat_screen.dart</code>
+              </td>
+              <td class="num">18 / 45</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:40.0%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">40.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/seller/widgets/seller_shared.dart" data-mod="seller" data-tier="low" data-pct="34.8548" data-lh="84">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/widgets/seller_shared.dart</code>
+              </td>
               <td class="num">84 / 241</td>
               <td>
                 <div class="bar-wrap">
@@ -1008,8 +1579,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">34.9%</span></td>
             </tr>
-            <tr data-name="lib/models/product.dart">
-              <td><code>lib/models/product.dart</code></td>
+            <tr data-name="lib/features/admin/admin_categories_screen.dart" data-mod="admin" data-tier="low" data-pct="33.6508" data-lh="106">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_categories_screen.dart</code>
+              </td>
+              <td class="num">106 / 315</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:33.7%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">33.7%</span></td>
+            </tr>
+            <tr data-name="lib/models/product.dart" data-mod="models" data-tier="low" data-pct="33.3333" data-lh="19">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/product.dart</code>
+              </td>
               <td class="num">19 / 57</td>
               <td>
                 <div class="bar-wrap">
@@ -1018,8 +1605,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">33.3%</span></td>
             </tr>
-            <tr data-name="lib/repositories/cart_repository.dart">
-              <td><code>lib/repositories/cart_repository.dart</code></td>
+            <tr data-name="lib/repositories/cart_repository.dart" data-mod="repositories" data-tier="low" data-pct="31.5789" data-lh="12">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/cart_repository.dart</code>
+              </td>
               <td class="num">12 / 38</td>
               <td>
                 <div class="bar-wrap">
@@ -1028,8 +1618,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">31.6%</span></td>
             </tr>
-            <tr data-name="lib/core/settings_providers.dart">
-              <td><code>lib/core/settings_providers.dart</code></td>
+            <tr data-name="lib/core/settings_providers.dart" data-mod="core" data-tier="low" data-pct="25.8065" data-lh="8">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/settings_providers.dart</code>
+              </td>
               <td class="num">8 / 31</td>
               <td>
                 <div class="bar-wrap">
@@ -1038,8 +1631,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">25.8%</span></td>
             </tr>
-            <tr data-name="lib/models/user_profile.dart">
-              <td><code>lib/models/user_profile.dart</code></td>
+            <tr data-name="lib/models/user_profile.dart" data-mod="models" data-tier="low" data-pct="23.5294" data-lh="4">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/user_profile.dart</code>
+              </td>
               <td class="num">4 / 17</td>
               <td>
                 <div class="bar-wrap">
@@ -1048,8 +1644,37 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">23.5%</span></td>
             </tr>
-            <tr data-name="lib/core/vietqr.dart">
-              <td><code>lib/core/vietqr.dart</code></td>
+            <tr data-name="lib/features/cart/qr_payment_screen.dart" data-mod="cart" data-tier="low" data-pct="19.4444" data-lh="63">
+              <td>
+                <span class="mod-tag">cart</span>
+                <code>lib/features/cart/qr_payment_screen.dart</code>
+              </td>
+              <td class="num">63 / 324</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:19.4%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">19.4%</span></td>
+            </tr>
+            <tr data-name="lib/models/chatbot_settings.dart" data-mod="models" data-tier="low" data-pct="18.4615" data-lh="12">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/chatbot_settings.dart</code>
+              </td>
+              <td class="num">12 / 65</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:18.5%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">18.5%</span></td>
+            </tr>
+            <tr data-name="lib/core/vietqr.dart" data-mod="core" data-tier="low" data-pct="17.1429" data-lh="6">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/vietqr.dart</code>
+              </td>
               <td class="num">6 / 35</td>
               <td>
                 <div class="bar-wrap">
@@ -1058,8 +1683,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">17.1%</span></td>
             </tr>
-            <tr data-name="lib/models/stock_movement.dart">
-              <td><code>lib/models/stock_movement.dart</code></td>
+            <tr data-name="lib/models/stock_movement.dart" data-mod="models" data-tier="low" data-pct="16.6667" data-lh="4">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/stock_movement.dart</code>
+              </td>
               <td class="num">4 / 24</td>
               <td>
                 <div class="bar-wrap">
@@ -1068,8 +1696,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">16.7%</span></td>
             </tr>
-            <tr data-name="lib/models/inventory_stock.dart">
-              <td><code>lib/models/inventory_stock.dart</code></td>
+            <tr data-name="lib/models/inventory_stock.dart" data-mod="models" data-tier="low" data-pct="16.6667" data-lh="1">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/inventory_stock.dart</code>
+              </td>
               <td class="num">1 / 6</td>
               <td>
                 <div class="bar-wrap">
@@ -1078,8 +1709,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">16.7%</span></td>
             </tr>
-            <tr data-name="lib/repositories/order_repository.dart">
-              <td><code>lib/repositories/order_repository.dart</code></td>
+            <tr data-name="lib/repositories/order_repository.dart" data-mod="repositories" data-tier="low" data-pct="16.5605" data-lh="26">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/order_repository.dart</code>
+              </td>
               <td class="num">26 / 157</td>
               <td>
                 <div class="bar-wrap">
@@ -1088,18 +1722,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">16.6%</span></td>
             </tr>
-            <tr data-name="lib/models/chatbot_settings.dart">
-              <td><code>lib/models/chatbot_settings.dart</code></td>
-              <td class="num">10 / 64</td>
+            <tr data-name="lib/features/admin/widgets/category_products_dialog_actions.dart" data-mod="admin" data-tier="low" data-pct="15.7895" data-lh="30">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/widgets/category_products_dialog_actions.dart</code>
+              </td>
+              <td class="num">30 / 190</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:15.6%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:15.8%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">15.6%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">15.8%</span></td>
             </tr>
-            <tr data-name="lib/models/voucher_settings.dart">
-              <td><code>lib/models/voucher_settings.dart</code></td>
+            <tr data-name="lib/models/voucher_settings.dart" data-mod="models" data-tier="low" data-pct="14.7059" data-lh="10">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/voucher_settings.dart</code>
+              </td>
               <td class="num">10 / 68</td>
               <td>
                 <div class="bar-wrap">
@@ -1108,8 +1748,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">14.7%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/widgets/seller_option_groups_editor.dart">
-              <td><code>lib/features/seller/widgets/seller_option_groups_editor.dart</code></td>
+            <tr data-name="lib/features/seller/widgets/seller_option_groups_editor.dart" data-mod="seller" data-tier="low" data-pct="11.5044" data-lh="13">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/widgets/seller_option_groups_editor.dart</code>
+              </td>
               <td class="num">13 / 113</td>
               <td>
                 <div class="bar-wrap">
@@ -1118,8 +1761,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">11.5%</span></td>
             </tr>
-            <tr data-name="lib/models/audit_log_entry.dart">
-              <td><code>lib/models/audit_log_entry.dart</code></td>
+            <tr data-name="lib/core/auth_service.dart" data-mod="core" data-tier="low" data-pct="7.3529" data-lh="5">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/auth_service.dart</code>
+              </td>
+              <td class="num">5 / 68</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:7.4%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">7.4%</span></td>
+            </tr>
+            <tr data-name="lib/models/audit_log_entry.dart" data-mod="models" data-tier="low" data-pct="6.2500" data-lh="1">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/audit_log_entry.dart</code>
+              </td>
               <td class="num">1 / 16</td>
               <td>
                 <div class="bar-wrap">
@@ -1128,18 +1787,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">6.2%</span></td>
             </tr>
-            <tr data-name="lib/core/auth_service.dart">
-              <td><code>lib/core/auth_service.dart</code></td>
-              <td class="num">3 / 68</td>
+            <tr data-name="lib/repositories/admin_repository.dart" data-mod="repositories" data-tier="low" data-pct="4.4843" data-lh="10">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/admin_repository.dart</code>
+              </td>
+              <td class="num">10 / 223</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:4.4%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:4.5%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">4.4%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">4.5%</span></td>
             </tr>
-            <tr data-name="lib/models/operations_settings.dart">
-              <td><code>lib/models/operations_settings.dart</code></td>
+            <tr data-name="lib/models/operations_settings.dart" data-mod="models" data-tier="low" data-pct="4.3478" data-lh="2">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/operations_settings.dart</code>
+              </td>
               <td class="num">2 / 46</td>
               <td>
                 <div class="bar-wrap">
@@ -1148,8 +1813,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">4.3%</span></td>
             </tr>
-            <tr data-name="lib/repositories/catalog_repository.dart">
-              <td><code>lib/repositories/catalog_repository.dart</code></td>
+            <tr data-name="lib/repositories/catalog_repository.dart" data-mod="repositories" data-tier="low" data-pct="3.3113" data-lh="5">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/catalog_repository.dart</code>
+              </td>
               <td class="num">5 / 151</td>
               <td>
                 <div class="bar-wrap">
@@ -1158,8 +1826,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">3.3%</span></td>
             </tr>
-            <tr data-name="lib/repositories/seller_repository.dart">
-              <td><code>lib/repositories/seller_repository.dart</code></td>
+            <tr data-name="lib/repositories/seller_repository.dart" data-mod="repositories" data-tier="low" data-pct="2.7335" data-lh="12">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/seller_repository.dart</code>
+              </td>
               <td class="num">12 / 439</td>
               <td>
                 <div class="bar-wrap">
@@ -1168,28 +1839,63 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">2.7%</span></td>
             </tr>
-            <tr data-name="lib/repositories/admin_repository.dart">
-              <td><code>lib/repositories/admin_repository.dart</code></td>
-              <td class="num">13 / 490</td>
+            <tr data-name="lib/features/admin/admin_users_screen_dialogs.dart" data-mod="admin" data-tier="low" data-pct="2.3256" data-lh="4">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_users_screen_dialogs.dart</code>
+              </td>
+              <td class="num">4 / 172</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:2.7%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:2.3%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">2.7%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">2.3%</span></td>
             </tr>
-            <tr data-name="lib/features/admin/admin_settings_screen.dart">
-              <td><code>lib/features/admin/admin_settings_screen.dart</code></td>
-              <td class="num">6 / 695</td>
+            <tr data-name="lib/repositories/admin_repository_ops.dart" data-mod="repositories" data-tier="low" data-pct="1.3378" data-lh="4">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/admin_repository_ops.dart</code>
+              </td>
+              <td class="num">4 / 299</td>
               <td>
                 <div class="bar-wrap">
-                  <div class="bar-fill" style="width:0.9%; background:#D97706;"></div>
+                  <div class="bar-fill" style="width:1.3%; background:#D97706;"></div>
                 </div>
               </td>
-              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.9%</span></td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">1.3%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_order_detail_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_order_detail_dialog.dart</code></td>
+            <tr data-name="lib/features/admin/admin_settings_screen.dart" data-mod="admin" data-tier="low" data-pct="1.0471" data-lh="2">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_settings_screen.dart</code>
+              </td>
+              <td class="num">2 / 191</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:1.0%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">1.0%</span></td>
+            </tr>
+            <tr data-name="lib/features/admin/admin_settings_screen_tabs.dart" data-mod="admin" data-tier="low" data-pct="0.7937" data-lh="2">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_settings_screen_tabs.dart</code>
+              </td>
+              <td class="num">2 / 252</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:0.8%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.8%</span></td>
+            </tr>
+            <tr data-name="lib/features/seller/dialogs/seller_order_detail_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.7519" data-lh="1">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_order_detail_dialog.dart</code>
+              </td>
               <td class="num">1 / 133</td>
               <td>
                 <div class="bar-wrap">
@@ -1198,8 +1904,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.8%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_import_products_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_import_products_dialog.dart</code></td>
+            <tr data-name="lib/features/admin/admin_settings_screen_forms.dart" data-mod="admin" data-tier="low" data-pct="0.7435" data-lh="2">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_settings_screen_forms.dart</code>
+              </td>
+              <td class="num">2 / 269</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:0.7%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.7%</span></td>
+            </tr>
+            <tr data-name="lib/features/seller/dialogs/seller_import_products_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.7299" data-lh="1">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_import_products_dialog.dart</code>
+              </td>
               <td class="num">1 / 137</td>
               <td>
                 <div class="bar-wrap">
@@ -1208,8 +1930,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.7%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_category_manager_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_category_manager_dialog.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/seller_category_manager_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.6803" data-lh="1">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_category_manager_dialog.dart</code>
+              </td>
               <td class="num">1 / 147</td>
               <td>
                 <div class="bar-wrap">
@@ -1218,8 +1943,24 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.7%</span></td>
             </tr>
-            <tr data-name="lib/models/product_spec.dart">
-              <td><code>lib/models/product_spec.dart</code></td>
+            <tr data-name="lib/features/admin/admin_content_screen_tabs.dart" data-mod="admin" data-tier="low" data-pct="0.3922" data-lh="1">
+              <td>
+                <span class="mod-tag">admin</span>
+                <code>lib/features/admin/admin_content_screen_tabs.dart</code>
+              </td>
+              <td class="num">1 / 255</td>
+              <td>
+                <div class="bar-wrap">
+                  <div class="bar-fill" style="width:0.4%; background:#D97706;"></div>
+                </div>
+              </td>
+              <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.4%</span></td>
+            </tr>
+            <tr data-name="lib/models/product_spec.dart" data-mod="models" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/product_spec.dart</code>
+              </td>
               <td class="num">0 / 4</td>
               <td>
                 <div class="bar-wrap">
@@ -1228,8 +1969,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/repositories/repository_helpers.dart">
-              <td><code>lib/repositories/repository_helpers.dart</code></td>
+            <tr data-name="lib/repositories/repository_helpers.dart" data-mod="repositories" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">repositories</span>
+                <code>lib/repositories/repository_helpers.dart</code>
+              </td>
               <td class="num">0 / 55</td>
               <td>
                 <div class="bar-wrap">
@@ -1238,8 +1982,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/models/store_item.dart">
-              <td><code>lib/models/store_item.dart</code></td>
+            <tr data-name="lib/models/store_item.dart" data-mod="models" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">models</span>
+                <code>lib/models/store_item.dart</code>
+              </td>
               <td class="num">0 / 28</td>
               <td>
                 <div class="bar-wrap">
@@ -1248,8 +1995,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/core/csv_exporter.dart">
-              <td><code>lib/core/csv_exporter.dart</code></td>
+            <tr data-name="lib/core/csv_exporter.dart" data-mod="core" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/csv_exporter.dart</code>
+              </td>
               <td class="num">0 / 16</td>
               <td>
                 <div class="bar-wrap">
@@ -1258,8 +2008,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/core/csv_exporter_stub.dart">
-              <td><code>lib/core/csv_exporter_stub.dart</code></td>
+            <tr data-name="lib/core/csv_exporter_stub.dart" data-mod="core" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/csv_exporter_stub.dart</code>
+              </td>
               <td class="num">0 / 2</td>
               <td>
                 <div class="bar-wrap">
@@ -1268,8 +2021,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/core/file_picker_stub.dart">
-              <td><code>lib/core/file_picker_stub.dart</code></td>
+            <tr data-name="lib/core/file_picker_stub.dart" data-mod="core" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/file_picker_stub.dart</code>
+              </td>
               <td class="num">0 / 2</td>
               <td>
                 <div class="bar-wrap">
@@ -1278,8 +2034,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/core/file_download_stub.dart">
-              <td><code>lib/core/file_download_stub.dart</code></td>
+            <tr data-name="lib/core/file_download_stub.dart" data-mod="core" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">core</span>
+                <code>lib/core/file_download_stub.dart</code>
+              </td>
               <td class="num">0 / 2</td>
               <td>
                 <div class="bar-wrap">
@@ -1288,8 +2047,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/order_revenue_detail_dialog.dart">
-              <td><code>lib/features/seller/dialogs/order_revenue_detail_dialog.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/order_revenue_detail_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/order_revenue_detail_dialog.dart</code>
+              </td>
               <td class="num">0 / 63</td>
               <td>
                 <div class="bar-wrap">
@@ -1298,8 +2060,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_inventory_dialogs.dart">
-              <td><code>lib/features/seller/dialogs/seller_inventory_dialogs.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/seller_inventory_dialogs.dart" data-mod="seller" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_inventory_dialogs.dart</code>
+              </td>
               <td class="num">0 / 281</td>
               <td>
                 <div class="bar-wrap">
@@ -1308,8 +2073,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_product_detail_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_product_detail_dialog.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/seller_product_detail_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_product_detail_dialog.dart</code>
+              </td>
               <td class="num">0 / 155</td>
               <td>
                 <div class="bar-wrap">
@@ -1318,8 +2086,11 @@
               </td>
               <td class="num"><span class="pill" style="color:#D97706; background:#FFFBEB;">0.0%</span></td>
             </tr>
-            <tr data-name="lib/features/seller/dialogs/seller_quick_stock_dialog.dart">
-              <td><code>lib/features/seller/dialogs/seller_quick_stock_dialog.dart</code></td>
+            <tr data-name="lib/features/seller/dialogs/seller_quick_stock_dialog.dart" data-mod="seller" data-tier="low" data-pct="0.0000" data-lh="0">
+              <td>
+                <span class="mod-tag">seller</span>
+                <code>lib/features/seller/dialogs/seller_quick_stock_dialog.dart</code>
+              </td>
               <td class="num">0 / 67</td>
               <td>
                 <div class="bar-wrap">
@@ -1333,11 +2104,65 @@
     </section>
   </div>
   <script>
-    function filterFiles() {
+    let activeMod = 'all';
+    let activeTier = 'all';
+    let sortKey = 'pct';
+    let sortAsc = false;
+
+    function setModuleFilter(mod, btn) {
+      activeMod = mod;
+      document.querySelectorAll('#moduleChips .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyFilters();
+    }
+
+    function filterByModuleRow(mod) {
+      const btn = document.querySelector('#moduleChips .chip[data-mod="' + mod + '"]');
+      setModuleFilter(mod, btn);
+      document.getElementById('filesCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function setTierFilter(tier, btn) {
+      activeTier = tier;
+      document.querySelectorAll('.toolbar .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyFilters();
+    }
+
+    function applyFilters() {
       const q = document.getElementById('filterInput').value.trim().toLowerCase();
-      document.querySelectorAll('#filesTable tbody tr').forEach(tr => {
-        tr.style.display = tr.dataset.name.includes(q) ? '' : 'none';
+      const rows = document.querySelectorAll('#filesTable tbody tr');
+      let shown = 0;
+      rows.forEach(tr => {
+        const matchText = tr.dataset.name.includes(q);
+        const matchMod = activeMod === 'all' || tr.dataset.mod === activeMod;
+        const matchTier = activeTier === 'all' || tr.dataset.tier === activeTier;
+        const visible = matchText && matchMod && matchTier;
+        tr.style.display = visible ? '' : 'none';
+        if (visible) shown++;
       });
+      document.getElementById('visibleCount').textContent = 'Hiển thị ' + shown + ' / ' + rows.length + ' tệp';
+    }
+
+    function sortTable(key) {
+      if (sortKey === key) {
+        sortAsc = !sortAsc;
+      } else {
+        sortKey = key;
+        sortAsc = key === 'name';
+      }
+      const tbody = document.querySelector('#filesTable tbody');
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      rows.sort((a, b) => {
+        let va, vb;
+        if (key === 'name') {
+          va = a.dataset.name; vb = b.dataset.name;
+          return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        va = parseFloat(a.dataset[key]); vb = parseFloat(b.dataset[key]);
+        return sortAsc ? va - vb : vb - va;
+      });
+      rows.forEach(r => tbody.appendChild(r));
     }
   </script>
 </body>

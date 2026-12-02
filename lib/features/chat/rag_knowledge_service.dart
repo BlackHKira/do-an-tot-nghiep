@@ -78,7 +78,7 @@ class RagKnowledgeService {
         final products = (cachedProducts != null && cachedProducts.isNotEmpty)
             ? cachedProducts
             : await catalogRepo
-                .fetchAllProducts(limit: 100)
+                .fetchAllProducts(limit: 250)
                 .timeout(const Duration(seconds: 3), onTimeout: () => <Product>[]);
 
         Map<String, InventoryStock> stockMap = cachedStocks ?? <String, InventoryStock>{};
@@ -126,7 +126,63 @@ class RagKnowledgeService {
     'cua', 'hang', 'cho', 'hoi', 'em', 'anh', 'chi', 'minh', 'toi', 'muon',
     'mua', 'can', 'tim', 'tu', 'van', 'bao', 'nhieu', 'tien', 'gia', 'tot',
     'nhat', 'trong', 'hien', 'tai', 'voi', 'va', 'hoac', 'duoi', 'tren', 'tam',
+    're', 'dat', 'mac', 'cao', 'thap', 'cap', 'binh', 'dan', 'sinh', 'vien',
+    'chay', 'hot', 'ban', 'dt', 'may', 'loai', 'dong', 'nhanh',
   };
+
+  static const _categoryKeywords = <String, List<String>>{
+    'dien-thoai': [
+      'dien thoai', 'smartphone', 'iphone', 'samsung galaxy', 'redmi',
+      'xiaomi', 'oppo', 'vivo', 'realme', 'honor', 'pixel', 'rog phone', 'dt',
+    ],
+    'laptop': [
+      'laptop', 'may tinh xach tay', 'macbook', 'ultrabook', 'thinkbook',
+      'vivobook', 'zenbook', 'ideapad', 'inspiron', 'pavilion', 'victus',
+      'nitro', 'predator', 'swift', 'xps', 'aspire',
+    ],
+    'may-tinh-bang': ['may tinh bang', 'tablet', 'ipad', 'matepad', 'tab'],
+    'man-hinh': ['man hinh', 'monitor'],
+    'am-thanh': ['tai nghe', 'loa', 'am thanh', 'soundbar', 'airpods', 'dac'],
+    'smartwatch': [
+      'dong ho', 'smartwatch', 'apple watch', 'garmin', 'amazfit', 'coros',
+      'band',
+    ],
+    'camera': [
+      'camera', 'may anh', 'webcam', 'gopro', 'osmo', 'insta360', 'tripod',
+    ],
+    'gaming-gear': [
+      'ban phim', 'chuot', 'ghe gaming', 'tay cam', 'ban di chuot',
+      'gaming gear',
+    ],
+    'pc-nguyen-bo': [
+      'pc nguyen bo', 'bo pc', 'pc gaming', 'pc van phong', 'pc do hoa',
+      'mini pc', 'mac mini', 'mac studio', 'imac', 'all in one', 'pc',
+    ],
+    'linh-kien-pc': [
+      'linh kien', 'cpu', 'vga', 'card man hinh', 'rtx', 'radeon', 'mainboard',
+      'nguon', 'tan nhiet', 'vo case', 'ssd', 'hdd', 'ram',
+    ],
+    'phu-kien': [
+      'phu kien', 'cap sac', 'cu sac', 'sac nhanh', 'sac du phong', 'balo',
+      'gia do', 'hub', 'but cam ung',
+    ],
+  };
+
+  static bool _containsWholePhrase(String text, String phrase) {
+    final pattern = RegExp('(^|[^a-z0-9])${RegExp.escape(phrase)}(?=[^a-z0-9]|\$)');
+    return pattern.hasMatch(text);
+  }
+
+  static String? _detectCategoryId(String normQuery) {
+    for (final entry in _categoryKeywords.entries) {
+      for (final kw in entry.value) {
+        if (_containsWholePhrase(normQuery, kw)) {
+          return entry.key;
+        }
+      }
+    }
+    return null;
+  }
 
   /// Xếp hạng và truy xuất Top-K sản phẩm theo ngữ nghĩa/ý định câu hỏi (RAG Retrieval).
   List<CatalogItem> _retrieveTopItems({
@@ -141,7 +197,16 @@ class RagKnowledgeService {
     final normQuery = normalizeSearch(query).replaceAll(RegExp(r'\s+'), ' ').trim();
     var candidates = available.map((p) => CatalogItem(product: p, stock: stockMap[p.id])).toList();
 
-    // Lọc theo trần ngân sách nếu khách hỏi "dưới X triệu" / "dưới X tr"
+    // 1. Lọc đúng danh mục nếu câu hỏi nêu rõ loại thiết bị (vd: "dt giá rẻ", "laptop dưới 20 triệu")
+    final targetCat = _detectCategoryId(normQuery);
+    if (targetCat != null) {
+      final catMatches = candidates.where((c) => c.product.categoryId == targetCat).toList();
+      if (catMatches.isNotEmpty) {
+        candidates = catMatches;
+      }
+    }
+
+    // 2. Lọc theo trần ngân sách nếu khách hỏi "dưới X triệu" / "dưới X tr"
     final budgetMatch = RegExp(r'duoi\s+(\d+(?:[.,]\d+)?)\s*(?:trieu|tr|m)?').firstMatch(normQuery);
     if (budgetMatch != null) {
       final rawNum = double.tryParse(budgetMatch.group(1)!.replaceAll(',', '.'));
@@ -160,18 +225,27 @@ class RagKnowledgeService {
         normQuery.contains('cao cap nhat');
     final isCheapest = normQuery.contains('re nhat') ||
         normQuery.contains('thap nhat') ||
-        normQuery.contains('tiet kiem');
+        normQuery.contains('tiet kiem') ||
+        normQuery.contains('gia re') ||
+        normQuery.contains('binh dan') ||
+        normQuery.contains('sinh vien') ||
+        _containsWholePhrase(normQuery, 're');
     final isBestSeller = normQuery.contains('ban chay') ||
         normQuery.contains('pho bien') ||
         normQuery.contains('noi bat') ||
         normQuery.contains('hot nhat') ||
         normQuery.contains('ua chuong');
 
-    // Chấm điểm mức độ khớp từ khóa RAG
+    // 3. Chấm điểm mức độ khớp từ khóa RAG (dùng nguyên từ với token ngắn <= 3 ký tự)
     final tokens = normQuery
         .split(RegExp(r'[^a-z0-9]+'))
         .where((t) => t.length >= 2 && !_stopWords.contains(t))
         .toList();
+
+    bool matchToken(String haystack, Set<String> wordSet, String t) {
+      if (t.length <= 3) return wordSet.contains(t);
+      return haystack.contains(t);
+    }
 
     final scored = <({CatalogItem item, double score})>[];
     for (final item in candidates) {
@@ -181,34 +255,41 @@ class RagKnowledgeService {
       final normSku = normalizeSearch(p.sku);
       final normDesc = p.description != null ? normalizeSearch(p.description!) : '';
 
+      final nameWords = normName.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+      final catWords = normCat.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+      final skuWords = normSku.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+      final descWords = normDesc.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+
       var score = 0.0;
       if (tokens.isNotEmpty) {
         for (final t in tokens) {
-          if (normName.contains(t)) score += 10.0;
-          if (normCat.contains(t)) score += 6.0;
-          if (normSku.contains(t)) score += 8.0;
-          if (normDesc.contains(t)) score += 2.0;
+          if (matchToken(normName, nameWords, t)) score += 10.0;
+          if (matchToken(normCat, catWords, t)) score += 6.0;
+          if (matchToken(normSku, skuWords, t)) score += 8.0;
+          if (matchToken(normDesc, descWords, t)) score += 2.0;
         }
       }
       if (item.stockAvailable > 0) score += 1.5;
       scored.add((item: item, score: score));
     }
 
-    // Nếu có sản phẩm khớp từ khóa (> 1.5), ưu tiên nhóm khớp từ khóa
+    // Nếu có sản phẩm khớp từ khóa (>= 3.0), ưu tiên nhóm khớp từ khóa
     final hasKeywordHits = tokens.isNotEmpty && scored.any((e) => e.score >= 3.0);
     final pool = hasKeywordHits
         ? scored.where((e) => e.score >= 3.0).toList()
         : scored;
 
     pool.sort((a, b) {
-      if (hasKeywordHits && a.score != b.score) {
-        return b.score.compareTo(a.score);
-      }
       if (isMostExpensive) {
-        return b.item.product.price.compareTo(a.item.product.price);
+        final cmp = b.item.product.price.compareTo(a.item.product.price);
+        if (cmp != 0) return cmp;
       }
       if (isCheapest) {
-        return a.item.product.price.compareTo(b.item.product.price);
+        final cmp = a.item.product.price.compareTo(b.item.product.price);
+        if (cmp != 0) return cmp;
+      }
+      if (hasKeywordHits && a.score != b.score) {
+        return b.score.compareTo(a.score);
       }
       if (isBestSeller) {
         final stockCmp = (b.item.stockAvailable > 0 ? 1 : 0)

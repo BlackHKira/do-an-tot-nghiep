@@ -29,7 +29,7 @@ class ChatbotSettings {
   factory ChatbotSettings.defaults() => const ChatbotSettings(
         enabled: true,
         apiKey: String.fromEnvironment('GEMINI_API_KEY', defaultValue: ''),
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.8-flash',
         temperature: 0.7,
         ragTopK: 5,
         welcomeMessage:
@@ -47,12 +47,13 @@ class ChatbotSettings {
   static String sanitizeModel(String raw) {
     final clean = raw.replaceFirst(RegExp(r'^models/'), '').trim();
     if (clean.isEmpty ||
-        clean == 'gemini-3.5-flash-lite' ||
-        clean == 'gemini-3.8-flash' ||
+        clean == 'gemini-2.5-flash' ||
         clean == 'gemini-3.1-flash-lite' ||
+        clean == 'gemini-2.0-flash' ||
+        clean == 'gemini-1.5-flash' ||
         clean == 'gemini-1.5-pro' ||
         clean == 'gemini-pro') {
-      return 'gemini-2.5-flash';
+      return 'gemini-3.8-flash';
     }
     return clean;
   }
