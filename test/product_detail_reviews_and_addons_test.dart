@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:do_an_tot_nghiem/core/firebase_providers.dart';
+import 'package:do_an_tot_nghiem/core/theme.dart';
 import 'package:do_an_tot_nghiem/features/cart/cart_controller.dart';
 import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/catalog/product_detail_screen.dart';
@@ -123,7 +124,10 @@ void main() {
             (ref) => Stream.value(const StoreSettings()),
           ),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          theme: AppTokens.light(),
+          routerConfig: router,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -202,6 +206,14 @@ void main() {
       ),
       findsOneWidget,
     );
+    final promptFinder = find.text(
+      'Bạn cần đăng nhập để gửi đánh giá cho sản phẩm này.',
+    );
+    expect(promptFinder, findsOneWidget);
+    final promptSize = tester.getSize(promptFinder);
+    expect(promptSize.width, greaterThan(120));
+    expect(promptSize.height, lessThan(80));
+    expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
   });
 
   testWidgets('Product reviews show real reviews with calculated average',

@@ -599,6 +599,11 @@ class _ProductReviewsSectionState
                     onPressed: () => context.push('/login'),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.navyPrimary,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
                     child: const Text('Đăng nhập'),
                   ),
@@ -673,6 +678,11 @@ class _ProductReviewsSectionState
                           : () => _submitReview(authUser.uid, userName),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.navyPrimary,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                       ),
                       icon: _submitting
                           ? const SizedBox(

@@ -55,9 +55,13 @@ class ProductReview {
     required int rating,
     required String comment,
   }) {
+    final cleanName = userName.trim();
+    final safeName = cleanName.isEmpty
+        ? 'Khách hàng'
+        : (cleanName.length > 80 ? cleanName.substring(0, 80) : cleanName);
     return <String, dynamic>{
       'user_id': userId,
-      'user_name': userName.trim(),
+      'user_name': safeName,
       'rating': rating.clamp(1, 5),
       'comment': comment.trim(),
       'created_at': FieldValue.serverTimestamp(),
