@@ -271,6 +271,22 @@ void main() {
   });
 
   group('SepayService proxy & key resolution', () {
+    test('normalizeProxyUrl prepends https:// when scheme is omitted', () {
+      expect(
+        SepayService.normalizeProxyUrl('sepay-proxy.blackkira2004.workers.dev'),
+        'https://sepay-proxy.blackkira2004.workers.dev',
+      );
+      expect(
+        SepayService.normalizeProxyUrl('https://sepay-proxy.blackkira2004.workers.dev/transactions'),
+        'https://sepay-proxy.blackkira2004.workers.dev/transactions',
+      );
+      expect(
+        SepayService.normalizeProxyUrl('http://localhost:8787/transactions'),
+        'http://localhost:8787/transactions',
+      );
+      expect(SepayService.normalizeProxyUrl('   '), isEmpty);
+    });
+
     test('resolveApiKey prefers non-empty settingsKey and trims whitespace', () {
       expect(SepayService.resolveApiKey('  secret-token  '), 'secret-token');
       expect(SepayService.resolveApiKey('   '), isEmpty);

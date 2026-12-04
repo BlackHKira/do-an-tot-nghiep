@@ -98,10 +98,19 @@ class SepayService {
   static const String _envApiKey = String.fromEnvironment('SEPAY_API_KEY', defaultValue: '');
   static const String _envProxyUrl = String.fromEnvironment('SEPAY_PROXY_URL', defaultValue: '');
 
+  static String normalizeProxyUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return 'https://$trimmed';
+  }
+
   /// Kiểm tra xem hệ thống đã cấu hình Proxy trung gian (SEPAY_PROXY_URL hoặc
   /// proxy local trên Web) để giữ `SEPAY_API_KEY` ở phía máy chủ hay chưa.
   static bool get hasProxyConfigured {
-    if (_envProxyUrl.trim().isNotEmpty) return true;
+    if (normalizeProxyUrl(_envProxyUrl).isNotEmpty) return true;
     if (kIsWeb) return true;
     return false;
   }
@@ -146,7 +155,7 @@ class SepayService {
       );
     }
 
-    final customProxy = _envProxyUrl.trim();
+    final customProxy = normalizeProxyUrl(_envProxyUrl);
     final proxyQuery =
         'limit=50&orderCode=${Uri.encodeQueryComponent(order.shortCode)}&expected=$expectedTotal';
 
