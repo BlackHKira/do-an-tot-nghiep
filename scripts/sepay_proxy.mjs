@@ -72,7 +72,7 @@ async function startFirestoreFeedSync() {
       return `${'*'.repeat(s.length - 4)}${s.slice(-4)}`;
     };
     const extractOrderCode = (content) => {
-      const m = String(content || '').toUpperCase().match(/\bDHH[A-Z0-9]{4,}\b/);
+      const m = String(content || '').toUpperCase().match(/DHH[A-Z0-9]{4,12}/);
       return m ? m[0] : '';
     };
     let lastHash = '';
