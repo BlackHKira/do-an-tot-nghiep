@@ -14,6 +14,7 @@ import '../core/format.dart';
 import '../models/category.dart';
 import '../models/inventory_stock.dart';
 import '../models/product.dart';
+import '../models/product_review.dart';
 import '../models/product_spec.dart';
 import '../models/user_profile.dart';
 
@@ -319,9 +320,65 @@ class CatalogRepository {
         .doc(productId)
         .collection('specs')
         .get();
-    return snapshot.docs
+    final docs = snapshot.docs.toList()
+      ..sort((a, b) {
+        final orderA = (a.data()['sort_order'] as num?)?.toInt() ?? 999;
+        final orderB = (b.data()['sort_order'] as num?)?.toInt() ?? 999;
+        final cmp = orderA.compareTo(orderB);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
+    return docs
         .map((doc) => ProductSpec.fromFirestore(doc.id, doc.data()))
         .toList();
+  }
+
+  /// Danh sách đánh giá thật của sản phẩm — `products/{id}/reviews`.
+  Stream<List<ProductReview>> productReviewsStream(String productId) {
+    return _firestore
+        .collection('products')
+        .doc(productId)
+        .collection('reviews')
+        .orderBy('created_at', descending: true)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => ProductReview.fromFirestore(doc.id, productId, doc.data()))
+            .toList());
+  }
+
+  /// Gửi đánh giá thật của người dùng đã đăng nhập.
+  Future<void> addProductReview({
+    required String productId,
+    required String userId,
+    required String userName,
+    required int rating,
+    required String comment,
+  }) async {
+    await _firestore
+        .collection('products')
+        .doc(productId)
+        .collection('reviews')
+        .add(
+          ProductReview.toCreateMap(
+            userId: userId,
+            userName: userName,
+            rating: rating,
+            comment: comment,
+          ),
+        );
+  }
+
+  /// Xoá đánh giá (chính chủ hoặc Admin).
+  Future<void> deleteProductReview({
+    required String productId,
+    required String reviewId,
+  }) async {
+    await _firestore
+        .collection('products')
+        .doc(productId)
+        .collection('reviews')
+        .doc(reviewId)
+        .delete();
   }
 
   /// Tồn kho realtime toàn catalog — một listener cho mọi sản phẩm,

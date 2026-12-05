@@ -3,9 +3,13 @@
 // Sau khi tạo tài khoản thành công, tạo doc users/{uid} trên Firestore
 // theo đúng schema của firestore.rules (role='customer', is_active=true...).
 
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import 'app_config.dart';
 import 'firebase_providers.dart';
@@ -126,9 +130,19 @@ class AuthService {
   /// và nói ra điểm này thì lộ danh sách email đã đăng ký. Lỗi thật chỉ là
   /// email sai định dạng hoặc bị chặn.
   Future<AuthResult> sendPasswordResetEmail({required String email}) async {
+    final trimmed = email.trim();
+    final workerBase = normalizeAuthResetWorkerUrl(authResetWorkerUrl);
+    if (workerBase.isNotEmpty) {
+      return postPasswordResetToWorker(
+        workerBaseUrl: workerBase,
+        email: trimmed,
+        origin: kIsWeb ? Uri.base.origin : resetContinueUrl,
+      );
+    }
+
     try {
       await _auth.sendPasswordResetEmail(
-        email: email.trim(),
+        email: trimmed,
         // Không có `ActionCodeSettings` thì Firebase gửi link về URL mặc định
         // của project — mở ra chỉ về trang chủ, không có gì xảy ra. `url` quyết
         // định nơi link quay về, `handleCodeInApp` bảo app tự xử lý thay vì nhảy
@@ -147,6 +161,63 @@ class AuthService {
       return const AuthResult.err(
         'Không gửi được. Kiểm tra kết nối mạng rồi thử lại.',
       );
+    }
+  }
+
+  /// Gửi yêu cầu đặt lại mật khẩu qua Cloudflare Worker để email trỏ thẳng
+  /// về `/auth/action` trên frontend DHHShop.
+  static Future<AuthResult> postPasswordResetToWorker({
+    required String workerBaseUrl,
+    required String email,
+    required String origin,
+    http.Client? httpClient,
+  }) async {
+    final client = httpClient ?? http.Client();
+    try {
+      final resp = await client
+          .post(
+            Uri.parse('$workerBaseUrl/reset-password'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email.trim(), 'origin': origin}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (resp.statusCode == 200) {
+        return const AuthResult.ok();
+      }
+
+      String? code;
+      String? serverMessage;
+      try {
+        final decoded = jsonDecode(resp.body);
+        if (decoded is Map<String, dynamic>) {
+          code = decoded['code']?.toString();
+          serverMessage = decoded['error']?.toString();
+        }
+      } catch (_) {}
+
+      if (resp.statusCode == 400 && code == 'invalid-email') {
+        return const AuthResult.err('Địa chỉ email không hợp lệ.');
+      }
+      if (resp.statusCode == 429 || code == 'too-many-requests') {
+        return const AuthResult.err(
+          'Quá nhiều lần thử. Vui lòng thử lại sau.',
+        );
+      }
+      if (serverMessage != null && serverMessage.isNotEmpty) {
+        return AuthResult.err(serverMessage);
+      }
+      return const AuthResult.err(
+        'Không gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.',
+      );
+    } catch (_) {
+      return const AuthResult.err(
+        'Không gửi được. Kiểm tra kết nối mạng rồi thử lại.',
+      );
+    } finally {
+      if (httpClient == null) {
+        client.close();
+      }
     }
   }
 

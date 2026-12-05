@@ -26,6 +26,23 @@ const String resetContinueUrl = String.fromEnvironment(
   defaultValue: 'https://hddshop-bea07.web.app/',
 );
 
+/// URL Cloudflare Worker tự gửi email đặt lại mật khẩu (trỏ về `/auth/action`).
+/// Để trống thì fallback về `FirebaseAuth.sendPasswordResetEmail`.
+const String authResetWorkerUrl = String.fromEnvironment(
+  'AUTH_RESET_WORKER_URL',
+);
+
+/// Chuẩn hóa URL Worker: tự thêm `https://` nếu thiếu scheme và bỏ dấu `/` cuối.
+String normalizeAuthResetWorkerUrl(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final withScheme =
+      trimmed.startsWith('http://') || trimmed.startsWith('https://')
+          ? trimmed
+          : 'https://$trimmed';
+  return withScheme.replaceAll(RegExp(r'/+$'), '');
+}
+
 /// Key Gemini để Chatbot sinh câu trả lời. Truyền bằng `--dart-define`:
 /// ```powershell
 /// flutter run --dart-define=GEMINI_API_KEY=xxxx

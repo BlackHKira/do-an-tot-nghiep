@@ -149,6 +149,19 @@
       });
     }
   </script>
+  <script>
+    // Chuyển link ?oobCode=... (nếu không có hash) sang /#/reset-password trước khi Flutter Web khởi động.
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get('oobCode');
+      var mode = params.get('mode');
+      if (code && (!mode || mode === 'resetPassword')) {
+        window.location.replace(
+          window.location.origin + '/#/reset-password?oobCode=' + encodeURIComponent(code)
+        );
+      }
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

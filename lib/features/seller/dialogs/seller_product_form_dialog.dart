@@ -109,7 +109,7 @@ class _SellerProductFormDialogState
       }
     }
 
-    for (final k in specKeyLabels.keys) {
+    for (final k in const ['ram', 'rom', 'screen', 'battery', 'os', 'chip']) {
       _specCtrls[k] = TextEditingController();
     }
     if (p != null) {

@@ -98,10 +98,19 @@ class SepayService {
   static const String _envApiKey = String.fromEnvironment('SEPAY_API_KEY', defaultValue: '');
   static const String _envProxyUrl = String.fromEnvironment('SEPAY_PROXY_URL', defaultValue: '');
 
+  static String normalizeProxyUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return 'https://$trimmed';
+  }
+
   /// Kiểm tra xem hệ thống đã cấu hình Proxy trung gian (SEPAY_PROXY_URL hoặc
   /// proxy local trên Web) để giữ `SEPAY_API_KEY` ở phía máy chủ hay chưa.
   static bool get hasProxyConfigured {
-    if (_envProxyUrl.trim().isNotEmpty) return true;
+    if (normalizeProxyUrl(_envProxyUrl).isNotEmpty) return true;
     if (kIsWeb) return true;
     return false;
   }
@@ -146,7 +155,7 @@ class SepayService {
       );
     }
 
-    final customProxy = _envProxyUrl.trim();
+    final customProxy = normalizeProxyUrl(_envProxyUrl);
     final proxyQuery =
         'limit=50&orderCode=${Uri.encodeQueryComponent(order.shortCode)}&expected=$expectedTotal';
 
@@ -218,10 +227,28 @@ class SepayService {
                 .whereType<Map<String, dynamic>>()
                 .map(SepayTransaction.fromJson)
                 .toList();
-            return evaluateTransactions(
+            final evalResult = evaluateTransactions(
               transactions: transactions,
               order: order,
               targetAccountNumber: targetAccountNumber,
+              traceId: traceId,
+              checkedAt: now,
+            );
+            if (evalResult.status != SepayMatchStatus.none) {
+              return evalResult;
+            }
+            final updatedAt = feedData['updated_at'];
+            final isFresh = updatedAt is Timestamp &&
+                now.difference(updatedAt.toDate()).inMinutes < 2;
+            if (isFresh) {
+              return evalResult;
+            }
+            return SepayPaymentCheckResult(
+              status: SepayMatchStatus.none,
+              expectedTotal: expectedTotal,
+              totalReceived: 0,
+              matchedTransactions: const [],
+              apiReachable: false,
               traceId: traceId,
               checkedAt: now,
             );
@@ -241,6 +268,21 @@ class SepayService {
       traceId: traceId,
       checkedAt: now,
     );
+  }
+
+  /// Kiểm tra số tài khoản giao dịch (hỗ trợ số đã che dấu `******3866` từ `settings/sepay_feed`).
+  static bool matchesAccountNumber(String txAccount, String targetAccount) {
+    final tx = txAccount.trim();
+    final target = targetAccount.trim();
+    if (target.isEmpty || tx.isEmpty) return true;
+    if (tx == target) return true;
+    if (tx.contains('*')) {
+      final suffix = tx.replaceAll('*', '');
+      if (suffix.length >= 4 && target.endsWith(suffix)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Hàm thuần logic dùng để đối soát danh sách giao dịch SePay với đơn hàng.
@@ -269,9 +311,7 @@ class SepayService {
       if (t.amountIn <= 0) continue;
       if (t.id != 0 && !seenIds.add(t.id)) continue;
 
-      if (cleanTarget.isNotEmpty &&
-          t.accountNumber.isNotEmpty &&
-          t.accountNumber != cleanTarget) {
+      if (!matchesAccountNumber(t.accountNumber, cleanTarget)) {
         continue;
       }
 

@@ -128,7 +128,35 @@ class RagKnowledgeService {
     'nhat', 'trong', 'hien', 'tai', 'voi', 'va', 'hoac', 'duoi', 'tren', 'tam',
     're', 'dat', 'mac', 'cao', 'thap', 'cap', 'binh', 'dan', 'sinh', 'vien',
     'chay', 'hot', 'ban', 'dt', 'may', 'loai', 'dong', 'nhanh',
+    'con', 'nua', 'khac', 'nhung', 'cac', 'mau', 'nhe', 'nha', 'duoc', 'dc',
   };
+
+  static const _abbreviations = <String, String>{
+    'ip': 'iphone',
+    'ss': 'samsung',
+    'mac': 'macbook',
+    'lap': 'laptop',
+    'mtb': 'may tinh bang',
+    'dt': 'dien thoai',
+    'mh': 'man hinh',
+    'tn': 'tai nghe',
+    'dh': 'dong ho',
+  };
+
+  /// Mở rộng các từ viết tắt phổ biến (vd: "ip" -> "iphone", "ip15" -> "iphone 15").
+  static String _expandQueryAbbreviations(String normQuery) {
+    var out = normQuery.replaceAllMapped(
+      RegExp(r'(^|[^a-z0-9])ip(\d+)(?=[^a-z0-9]|$)'),
+      (m) => '${m.group(1)}iphone ${m.group(2)}',
+    );
+    for (final entry in _abbreviations.entries) {
+      out = out.replaceAllMapped(
+        RegExp('(^|[^a-z0-9])${RegExp.escape(entry.key)}(?=[^a-z0-9]|\$)'),
+        (m) => '${m.group(1)}${entry.value}',
+      );
+    }
+    return out.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
 
   static const _categoryKeywords = <String, List<String>>{
     'dien-thoai': [
@@ -194,7 +222,9 @@ class RagKnowledgeService {
     final available = products.where((p) => p.isAvailable).toList();
     if (available.isEmpty) return const [];
 
-    final normQuery = normalizeSearch(query).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final normQuery = _expandQueryAbbreviations(
+      normalizeSearch(query).replaceAll(RegExp(r'\s+'), ' ').trim(),
+    );
     var candidates = available.map((p) => CatalogItem(product: p, stock: stockMap[p.id])).toList();
 
     // 1. Lọc đúng danh mục nếu câu hỏi nêu rõ loại thiết bị (vd: "dt giá rẻ", "laptop dưới 20 triệu")
