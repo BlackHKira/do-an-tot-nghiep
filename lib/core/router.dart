@@ -135,8 +135,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   // bấm link sẽ chỉ ra trang chủ.
   final urlOobCode =
       kIsWeb ? Uri.base.queryParameters['oobCode'] : null;
+  final urlMode = kIsWeb ? Uri.base.queryParameters['mode'] : null;
+  final isResetMode =
+      urlMode == null || urlMode.isEmpty || urlMode == 'resetPassword';
   final resetLink =
-      (urlOobCode == null || urlOobCode.isEmpty) ? null : urlOobCode;
+      (isResetMode && urlOobCode != null && urlOobCode.isNotEmpty)
+          ? urlOobCode
+          : null;
 
   var resetLinkHandled = false;
 
@@ -169,6 +174,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ResetPasswordScreen(
           oobCode: state.uri.queryParameters['oobCode'] ?? resetLink,
         ),
+      ),
+      GoRoute(
+        path: '/auth/action',
+        redirect: (context, state) {
+          final mode = state.uri.queryParameters['mode'] ?? urlMode;
+          final code = state.uri.queryParameters['oobCode'] ?? resetLink;
+          final validMode =
+              mode == null || mode.isEmpty || mode == 'resetPassword';
+          if (validMode && code != null && code.isNotEmpty) {
+            return '/reset-password?oobCode=${Uri.encodeQueryComponent(code)}';
+          }
+          return '/login';
+        },
       ),
       ShellRoute(
         builder: (context, state, child) => CustomerShell(
