@@ -384,7 +384,7 @@ export default {
 
       const baseOrigin = resolveAllowedOrigin(body?.origin, env.APP_BASE_URL);
       const resetUrl =
-        `${baseOrigin}/auth/action?mode=resetPassword&oobCode=${encodeURIComponent(oobCode)}`;
+        `${baseOrigin}/#/reset-password?oobCode=${encodeURIComponent(oobCode)}`;
       const html = buildResetEmailHtml({ email, resetUrl });
       const subject = 'Đặt lại mật khẩu tài khoản DHHShop';
 
