@@ -3,8 +3,8 @@
 | Chỉ số Sonar | Kết quả | Đánh giá |
 |:---|---:|:---:|
 | **SAST (`flutter analyze`)** | `0` lỗi · `0` cảnh báo · `0` gợi ý | **Hạng A** |
-| **Độ phủ toàn hệ thống** | `11.874 / 20.833` dòng (**`57.00%`**) | `████████░░░░░░` |
-| **Số tệp thực thi (`lib/`)** | `137` tệp (`13` phân hệ) | 100% `< 1.000` LOC |
+| **Độ phủ toàn hệ thống** | `12.096 / 21.054` dòng (**`57.45%`**) | `████████░░░░░░` |
+| **Số tệp thực thi (`lib/`)** | `138` tệp (`13` phân hệ) | 100% `< 1.000` LOC |
 
 ### 📈 Độ phủ theo từng Phân hệ
 | Trạng thái | Phân hệ | Tệp | Dòng phủ / Tổng | Biểu đồ | Tỷ lệ |

@@ -2428,7 +2428,7 @@ Nhánh DevSecOps bấm tay song song: [sonar.yml: SAST & Coverage ▶]   |   [za
 
 1. **Stage 1 (3 Job chạy song song — `.github/workflows/cicd.yml`):**
    - **Job `rules` (Security Rules trên Firestore Emulator):** Chạy trên `ubuntu-latest` với Node.js 20, Java 21, cache JAR emulator và cache `firebase-tools` (`~/.npm-global`), thực thi `npm run test:rules:emulator` (**49 ca** RBAC, bất biến tồn kho, `secrets/integrations`, `settings/sepay_feed` & `audit_logs`).
-   - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ **320 ca** trong **34 bộ test Dart**, `0` skipped, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
+   - **Job `test` (Flutter Analyze & Unit/Widget/Integration Test):** Cài Flutter `3.47.5` (kèm cache `.pub-cache`), chạy `flutter analyze` và `flutter test --concurrency=4` (toàn bộ **336 ca** trong **37 bộ test Dart**, `0` skipped, tận dụng 4 nhân CPU và loại bỏ chạy trùng).
    - **Job `build` (Flutter Web Build):** Chạy song song cùng `rules` và `test`, biên dịch Web bằng `flutter build web --release --pwa-strategy=none` (kết hợp bộ OWASP Security Headers trong `firebase.json`) và đóng gói artifact `web-build`.
 2. **Stage 2 — `deploy` & `build-apk` (Auto CD & Đóng gói Android APK):**
    - Chỉ chạy khi **cả 3 job `[rules, test, build]` đều thành công (`✅`)**, tải trực tiếp `web-build` từ cùng workflow run và khôi phục cache `firebase-tools`.
@@ -2634,9 +2634,9 @@ Do thư viện `dart:html` chỉ tồn tại trên môi trường **Flutter Web*
 
 ---
 
-## CHƯƠNG 13: HỆ THỐNG KIỂM THỬ TỰ ĐỘNG (35 TEST SUITES) & KIỂM THỬ E2E WEB/MOBILE
+## CHƯƠNG 13: HỆ THỐNG KIỂM THỬ TỰ ĐỘNG (38 TEST SUITES) & KIỂM THỬ E2E WEB/MOBILE
 
-Để đảm bảo tính đúng đắn của nghiệp vụ thương mại điện tử, tính toàn vẹn dữ liệu tồn kho/thanh toán, an toàn phân quyền cơ sở dữ liệu và độ ổn định giao diện trên cả Web Desktop lẫn Mobile, hệ thống DHHShop được bảo vệ bởi **35 bộ kiểm thử tự động (320 ca kiểm thử)** kết hợp cùng **5 kịch bản kiểm thử End-to-End (E2E) gồm 24 bước nghiệp vụ** trên Web & Mobile.
+Để đảm bảo tính đúng đắn của nghiệp vụ thương mại điện tử, tính toàn vẹn dữ liệu tồn kho/thanh toán, an toàn phân quyền cơ sở dữ liệu và độ ổn định giao diện trên cả Web Desktop lẫn Mobile, hệ thống DHHShop được bảo vệ bởi **38 bộ kiểm thử tự động (336 ca kiểm thử Flutter + 49 ca Rules)** kết hợp cùng **5 kịch bản kiểm thử End-to-End (E2E) gồm 24 bước nghiệp vụ** trên Web & Mobile.
 
 ---
 
@@ -2645,16 +2645,16 @@ Do thư viện `dart:html` chỉ tồn tại trên môi trường **Flutter Web*
 | Tầng kiểm thử | Công cụ & Môi trường | Số bộ test (Suites) | Số ca test (Test Cases) | Lệnh thực thi chuẩn |
 |:---|:---|---:|---:|:---|
 | **1. Unit Test (Logic nghiệp vụ & Model)** | `flutter_test` (Dart VM) | 12 | 98 | `flutter test` |
-| **2. Widget & Integration Test (UI + Flow)** | `flutter_test` + `ProviderScope` overrides | 22 | 222 *(182 khai báo, 320 ca thực chạy tổng Dart)* | `flutter test` |
+| **2. Widget & Integration Test (UI + Flow)** | `flutter_test` + `ProviderScope` overrides | 25 | 238 *(336 ca thực chạy tổng Dart)* | `flutter test` |
 | **3. Firestore Security Rules Test** | Firebase Local Emulator + `@firebase/rules-unit-testing` v3.0.2 + `node --test` | 1 *(9 suites)* | 49 | `npm run test:rules:emulator` |
 | **4. End-to-End (E2E) Web & Mobile** | Chrome Desktop (`>= 960px`) + Android APK / Mobile DevTools (`< 600px`) | 5 kịch bản | 24 bước + 5 tiêu chí UI | Theo `đề cương/kich_ban_test_don_hang_e2e_web_mobile.md` |
-| **Tổng hệ thống kiểm thử tự động** | **Flutter Test + Firestore Emulator** | **35 Suites** | **369 ca tự động** (`320` Flutter + `49` Rules, `0` skipped) | `flutter test` & `npm run test:rules:emulator` |
+| **Tổng hệ thống kiểm thử tự động** | **Flutter Test + Firestore Emulator** | **38 Suites** | **385 ca tự động** (`336` Flutter + `49` Rules, `0` skipped) | `flutter test` & `npm run test:rules:emulator` |
 
 ---
 
-### 13.2. Danh mục Toàn bộ 35 Bộ Kiểm thử Tự động theo Phân hệ
+### 13.2. Danh mục Toàn bộ 38 Bộ Kiểm thử Tự động theo Phân hệ
 
-Toàn bộ **34 tệp kiểm thử Dart** trong thư mục `test/` và **1 tệp kiểm thử Firestore Security Rules** trong `tests/` được phân nhóm thành 7 phân hệ chức năng như sau:
+Toàn bộ **37 tệp kiểm thử Dart** trong thư mục `test/` và **1 tệp kiểm thử Firestore Security Rules** trong `tests/` được phân nhóm thành 7 phân hệ chức năng như sau:
 
 #### Nhóm 1: Xác thực, Phân quyền & Bảo mật (Auth & Security — 7 Suites / 93 Test Cases)
 | # | Tệp kiểm thử | Loại | Số ca | Phạm vi & Kịch bản kiểm chứng trọng tâm |
