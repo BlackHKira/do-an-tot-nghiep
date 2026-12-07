@@ -9,6 +9,7 @@ class ChatbotSettings {
   final String model;
   final double temperature;
   final int ragTopK;
+  final int maxOutputTokens;
   final String welcomeMessage;
   final List<String> suggestions;
   final String systemPrompt;
@@ -20,6 +21,7 @@ class ChatbotSettings {
     required this.model,
     required this.temperature,
     required this.ragTopK,
+    this.maxOutputTokens = 2048,
     required this.welcomeMessage,
     required this.suggestions,
     required this.systemPrompt,
@@ -32,6 +34,7 @@ class ChatbotSettings {
         model: 'gemini-3.8-flash',
         temperature: 0.7,
         ragTopK: 5,
+        maxOutputTokens: 2048,
         welcomeMessage:
             'Xin chào 👋 Mình là trợ lý mua sắm DHHShop. Bạn cần tư vấn sản phẩm, '
             'so sánh cấu hình hay hỏi chính sách bảo hành, giao hàng?',
@@ -89,6 +92,9 @@ class ChatbotSettings {
       ragTopK: data['rag_top_k'] is num
           ? (data['rag_top_k'] as num).toInt().clamp(1, 20)
           : fallback.ragTopK,
+      maxOutputTokens: data['max_output_tokens'] is num
+          ? (data['max_output_tokens'] as num).toInt().clamp(128, 8192)
+          : fallback.maxOutputTokens,
       welcomeMessage: rawWelcome.isNotEmpty ? rawWelcome : fallback.welcomeMessage,
       suggestions: data.containsKey('suggestions')
           ? parseSuggestions(data['suggestions'])
@@ -107,6 +113,7 @@ class ChatbotSettings {
         'model': model.trim(),
         'temperature': temperature,
         'rag_top_k': ragTopK,
+        'max_output_tokens': maxOutputTokens,
         'welcome_message': welcomeMessage.trim(),
         'suggestions': suggestions
             .map((s) => s.trim())
@@ -121,6 +128,7 @@ class ChatbotSettings {
     String? model,
     double? temperature,
     int? ragTopK,
+    int? maxOutputTokens,
     String? welcomeMessage,
     List<String>? suggestions,
     String? systemPrompt,
@@ -132,6 +140,7 @@ class ChatbotSettings {
       model: model ?? this.model,
       temperature: temperature ?? this.temperature,
       ragTopK: ragTopK ?? this.ragTopK,
+      maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
       welcomeMessage: welcomeMessage ?? this.welcomeMessage,
       suggestions: suggestions ?? this.suggestions,
       systemPrompt: systemPrompt ?? this.systemPrompt,
