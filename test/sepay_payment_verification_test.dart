@@ -174,6 +174,56 @@ void main() {
       expect(result.traceId, startsWith('TRC-DHHVEC0QMUR-'));
       expect(result.checkedAt, isNotNull);
     });
+
+    test('matches masked account ******3866 from settings/sepay_feed with MoMo content', () {
+      final stagingOrder = _sampleVietQrOrder(
+        id: 'YSkdzNxuWItes28rk5Bi',
+        total: 116400,
+      );
+      final result = SepayService.evaluateTransactions(
+        order: stagingOrder,
+        targetAccountNumber: '0918433866',
+        transactions: const [
+          SepayTransaction(
+            id: 160142399820,
+            bankBrandName: 'MBBank',
+            accountNumber: '******3866',
+            transactionDate: '2026-12-04 14:12:00',
+            amountIn: 116400,
+            transactionContent:
+                '160142399820-DHHYSKDZNXU-CHUYEN TIEN-OQCH000PqXrx-MOMO160142399820MOMO',
+            referenceNumber: '****0489',
+          ),
+        ],
+      );
+      expect(result.status, SepayMatchStatus.paid);
+      expect(result.isPaid, isTrue);
+      expect(result.totalReceived, 116400);
+    });
+
+    test('rejects masked account ******9999 when suffix does not match target', () {
+      final stagingOrder = _sampleVietQrOrder(
+        id: 'YSkdzNxuWItes28rk5Bi',
+        total: 116400,
+      );
+      final result = SepayService.evaluateTransactions(
+        order: stagingOrder,
+        targetAccountNumber: '0918433866',
+        transactions: const [
+          SepayTransaction(
+            id: 160142399821,
+            bankBrandName: 'MBBank',
+            accountNumber: '******9999',
+            transactionDate: '2026-12-04 14:12:00',
+            amountIn: 116400,
+            transactionContent: 'DHHYSKDZNXU',
+            referenceNumber: '****0490',
+          ),
+        ],
+      );
+      expect(result.status, SepayMatchStatus.none);
+      expect(result.totalReceived, 0);
+    });
   });
 
   group('Anti-Overselling 2-tier protection (placeOrder & confirmOrder)', () {
@@ -221,6 +271,22 @@ void main() {
   });
 
   group('SepayService proxy & key resolution', () {
+    test('normalizeProxyUrl prepends https:// when scheme is omitted', () {
+      expect(
+        SepayService.normalizeProxyUrl('sepay-proxy.blackkira2004.workers.dev'),
+        'https://sepay-proxy.blackkira2004.workers.dev',
+      );
+      expect(
+        SepayService.normalizeProxyUrl('https://sepay-proxy.blackkira2004.workers.dev/transactions'),
+        'https://sepay-proxy.blackkira2004.workers.dev/transactions',
+      );
+      expect(
+        SepayService.normalizeProxyUrl('http://localhost:8787/transactions'),
+        'http://localhost:8787/transactions',
+      );
+      expect(SepayService.normalizeProxyUrl('   '), isEmpty);
+    });
+
     test('resolveApiKey prefers non-empty settingsKey and trims whitespace', () {
       expect(SepayService.resolveApiKey('  secret-token  '), 'secret-token');
       expect(SepayService.resolveApiKey('   '), isEmpty);

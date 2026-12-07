@@ -27,6 +27,13 @@ class _ProductConfigurator extends ConsumerWidget {
     final authUser = ref.watch(authStateProvider).value;
     final loyalty =
         authUser != null ? ref.watch(currentCustomerLoyaltyProvider) : null;
+    final reviews =
+        ref.watch(productReviewsProvider(product.id)).value ??
+            const <ProductReview>[];
+    final reviewCount = reviews.length;
+    final avgRating = reviewCount == 0
+        ? 0.0
+        : reviews.fold<int>(0, (s, r) => s + r.rating) / reviewCount;
     final vouchers =
         ref.watch(voucherSettingsProvider).value?.items.where((v) => v.enabled).take(3).toList() ??
             const [];
@@ -106,16 +113,21 @@ class _ProductConfigurator extends ConsumerWidget {
           children: [
             Row(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
-                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
-                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
-                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
-                Icon(Icons.star_rounded, size: 17, color: AppColors.warn),
-                SizedBox(width: 5),
+              children: [
+                for (var s = 1; s <= 5; s++)
+                  Icon(
+                    s <= avgRating.round() && reviewCount > 0
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 17,
+                    color: AppColors.warn,
+                  ),
+                const SizedBox(width: 5),
                 Text(
-                  '4.9 / 5.0',
-                  style: TextStyle(
+                  reviewCount == 0
+                      ? 'Chưa có đánh giá'
+                      : '${avgRating.toStringAsFixed(1)} / 5.0 ($reviewCount)',
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onSurface,

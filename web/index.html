@@ -35,6 +35,12 @@
   <title>DHHShop — Smart Electronics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+  <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="manifest.json">
   <style>
@@ -148,6 +154,19 @@
         }
       });
     }
+  </script>
+  <script>
+    // Chuyển link ?oobCode=... (nếu không có hash) sang /#/reset-password trước khi Flutter Web khởi động.
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get('oobCode');
+      var mode = params.get('mode');
+      if (code && (!mode || mode === 'resetPassword')) {
+        window.location.replace(
+          window.location.origin + '/#/reset-password?oobCode=' + encodeURIComponent(code)
+        );
+      }
+    })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

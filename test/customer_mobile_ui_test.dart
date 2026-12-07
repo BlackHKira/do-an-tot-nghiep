@@ -25,6 +25,7 @@ import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/operations_settings.dart';
 import 'package:do_an_tot_nghiem/models/order.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
+import 'package:do_an_tot_nghiem/models/product_review.dart';
 import 'package:do_an_tot_nghiem/models/product_spec.dart';
 import 'package:do_an_tot_nghiem/models/store_settings.dart';
 import 'package:do_an_tot_nghiem/models/user_profile.dart';
@@ -270,6 +271,9 @@ List<dynamic> _buildOverrides({bool signedIn = true}) {
       ),
     ),
     productImageProvider.overrideWith((ref, id) => Stream.value(_onePixelPng)),
+    productReviewsProvider.overrideWith(
+      (ref, id) => Stream.value(const <ProductReview>[]),
+    ),
     storeSettingsProvider.overrideWith(
       (ref) => Stream.value(const StoreSettings()),
     ),

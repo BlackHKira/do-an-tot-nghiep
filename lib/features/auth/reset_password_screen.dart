@@ -11,6 +11,16 @@ import '../../core/firebase_providers.dart';
 import '../../core/theme.dart';
 import 'auth_form_widgets.dart';
 
+const _brandGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [
+    AppColors.navyPrimary,
+    AppColors.brand700,
+    AppColors.tertiaryContainer,
+  ],
+);
+
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({this.oobCode, super.key});
 
@@ -106,108 +116,132 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     }
   }
 
+  void _goHome() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('/');
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final twoColumn = MediaQuery.sizeOf(context).width >= 900;
+
     return Theme(
       data: AppTokens.light(),
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.navyPrimary,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: const Text(
-                        'D',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
+        body: twoColumn
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Expanded(
+                    flex: 5,
+                    child: _ResetBrandPanel(),
+                  ),
+                  Expanded(
+                    flex: 6,
+                    child: SafeArea(
+                      child: Column(
+                        children: [
+                          _ResetTopHeader(
+                            backLabel: 'Quay lại Cửa Hàng',
+                            onBackToStore: _goHome,
+                            horizontalPadding: 32,
+                          ),
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                padding:
+                                    const EdgeInsets.fromLTRB(32, 8, 32, 28),
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 480),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildResetCard(compact: false),
+                                      const SizedBox(height: 16),
+                                      const _ResetSslFooter(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'DHHShop',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.onSurface,
-                            letterSpacing: -0.3,
+                  ),
+                ],
+              )
+            : SafeArea(
+                child: Column(
+                  children: [
+                    _ResetTopHeader(
+                      backLabel: 'Về Cửa Hàng',
+                      onBackToStore: _goHome,
+                      horizontalPadding: 20,
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 460),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildResetCard(compact: true),
+                                const SizedBox(height: 14),
+                                const _ResetSslFooter(),
+                              ],
+                            ),
                           ),
                         ),
-                        Text(
-                          'SMART ELECTRONICS',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSurfaceVariant,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 20),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
-                      child: Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppColors.line),
-                          boxShadow: AppTokens.cardShadows,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              height: 4,
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    AppColors.navyPrimary,
-                                    AppColors.flameBright,
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(28),
-                              child: _done ? _doneView() : _formView(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+      ),
+    );
+  }
+
+  Widget _buildResetCard({required bool compact}) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.line),
+        boxShadow: AppTokens.cardShadows,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 4,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.navyPrimary,
+                  AppColors.flameBright,
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: EdgeInsets.all(compact ? 22 : 28),
+            child: _done ? _doneView() : _formView(),
+          ),
+        ],
       ),
     );
   }
@@ -447,4 +481,314 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         buttonLabel: 'Đi đăng nhập',
         onPressed: () => context.go('/login'),
       );
+}
+
+class _ResetTopHeader extends StatelessWidget {
+  const _ResetTopHeader({
+    required this.backLabel,
+    required this.onBackToStore,
+    required this.horizontalPadding,
+  });
+
+  final String backLabel;
+  final VoidCallback onBackToStore;
+  final double horizontalPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 14,
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: onBackToStore,
+            borderRadius: BorderRadius.circular(10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.navyPrimary,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Text(
+                    'D',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DHHShop',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    Text(
+                      'SMART ELECTRONICS',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurfaceVariant,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          InkWell(
+            onTap: onBackToStore,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.arrow_back_rounded,
+                    size: 15,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    backLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResetBrandPanel extends StatelessWidget {
+  const _ResetBrandPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    const metrics = [
+      ('🔒 SSL 256-bit', 'Mã hóa toàn bộ phiên đặt lại'),
+      ('⏱ 1 Lần Dùng', 'Liên kết hết hạn sau 60 phút'),
+      ('🛡 Thu Hồi Token', 'Tự đăng xuất phiên cũ an toàn'),
+      ('💬 Hỗ Trợ 24/7', 'Hotline 0918433866 khi cần'),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(gradient: _brandGradient),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: 440,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 14,
+                          color: AppColors.primaryFixed,
+                        ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'APPLE AUTHORIZED RESELLER & PREMIUM PARTNER',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.8,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.25,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'DHHSHOP SMART ECOSYSTEM',
+                    style: TextStyle(
+                      color: AppColors.primaryFixed,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Bảo Mật Tài Khoản',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      height: 1.22,
+                      letterSpacing: -0.7,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'Khôi Phục An Toàn',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      height: 1.22,
+                      letterSpacing: -0.7,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Đặt mật khẩu mới cho tài khoản DHHShop của bạn. '
+                    'Sau khi lưu thành công, hệ thống tự đăng xuất các phiên cũ để đảm bảo an toàn.',
+                    style: TextStyle(
+                      color: Color(0xFFDDE1FF),
+                      fontSize: 13.5,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metricTile(metrics[0].$1, metrics[0].$2),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _metricTile(metrics[1].$1, metrics[1].$2),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metricTile(metrics[2].$1, metrics[2].$2),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _metricTile(metrics[3].$1, metrics[3].$2),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metricTile(String value, String label) => Container(
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFDDE1FF),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _ResetSslFooter extends StatelessWidget {
+  const _ResetSslFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.lock_outline_rounded, size: 13.5, color: AppColors.emerald),
+        SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Kết nối mã hóa SSL 256-bit · Bảo vệ bởi Firebase Auth Guard',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: AppColors.ink3,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
