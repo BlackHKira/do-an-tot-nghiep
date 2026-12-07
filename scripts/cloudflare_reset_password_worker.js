@@ -91,8 +91,24 @@ function pemToArrayBuffer(pem) {
   return bytes.buffer;
 }
 
+// Cache OAuth2 access token trong bộ nhớ isolate của Worker để tránh gọi lại
+// oauth2.googleapis.com/token ở mọi request (giảm ~200-400ms độ trễ).
+let cachedOAuthToken = {
+  clientEmail: '',
+  token: '',
+  expiresAt: 0,
+};
+
 async function getGoogleAccessToken(serviceAccount) {
   const now = Math.floor(Date.now() / 1000);
+  if (
+    cachedOAuthToken.token &&
+    cachedOAuthToken.clientEmail === serviceAccount.client_email &&
+    now < cachedOAuthToken.expiresAt - 60
+  ) {
+    return cachedOAuthToken.token;
+  }
+
   const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const claim = base64UrlEncode(
     JSON.stringify({
@@ -135,6 +151,11 @@ async function getGoogleAccessToken(serviceAccount) {
         'Không lấy được Google OAuth2 access token',
     );
   }
+  cachedOAuthToken = {
+    clientEmail: serviceAccount.client_email || '',
+    token: tokenJson.access_token,
+    expiresAt: now + (Number(tokenJson.expires_in) || 3600),
+  };
   return tokenJson.access_token;
 }
 
