@@ -1,7 +1,6 @@
 // lib/core/settings_providers.dart
 // Riverpod StreamProviders dùng chung cho các doc cấu hình `settings/*`.
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/chat_daily_usage.dart';
@@ -64,10 +63,13 @@ final chatDailyUsageProvider = StreamProvider<List<ChatDailyUsage>>((ref) {
   return ref
       .watch(firestoreProvider)
       .collection('chat_usage')
-      .orderBy(FieldPath.documentId, descending: true)
       .limit(60)
       .snapshots()
-      .map((snap) => snap.docs
-          .map((doc) => ChatDailyUsage.fromFirestore(doc.id, doc.data()))
-          .toList());
+      .map((snap) {
+        final list = snap.docs
+            .map((doc) => ChatDailyUsage.fromFirestore(doc.id, doc.data()))
+            .toList()
+          ..sort((a, b) => b.dateId.compareTo(a.dateId));
+        return list;
+      });
 });

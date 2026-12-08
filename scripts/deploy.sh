@@ -53,6 +53,12 @@ export GOOGLE_APPLICATION_CREDENTIALS="${SA_FILE}"
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # 3. Deploy theo mÃ´i trÆ°á»ng (stg = Preview Channel, prod = Live)
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+echo "==> Deploying Firestore Security Rules -> ${FIREBASE_PROJECT}..."
+firebase deploy \
+  --only firestore:rules \
+  --project "${FIREBASE_PROJECT}" \
+  --non-interactive
+
 if [ "${ENV}" = "stg" ]; then
   echo "==> Deploying ${SERVICE} @ ${IMAGE_TAG} -> STAGING (Preview Channel: staging)..."
   firebase hosting:channel:deploy staging \
