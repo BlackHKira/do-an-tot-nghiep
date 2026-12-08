@@ -98,6 +98,19 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
             adminEmail: email,
             reason: 'Admin cập nhật Gemini API Key',
           );
+          final proxyBase = normalizeGeminiProxyUrl(geminiProxyUrl);
+          if (proxyBase.isNotEmpty) {
+            try {
+              final idToken =
+                  await ref.read(firebaseAuthProvider).currentUser?.getIdToken();
+              if (idToken != null && idToken.isNotEmpty) {
+                await GeminiChatService.refreshProxyKeyCache(
+                  proxyBaseUrl: proxyBase,
+                  idToken: idToken,
+                );
+              }
+            } catch (_) {}
+          }
         },
       );
     } finally {

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_config.dart';
+import '../../core/firebase_providers.dart';
 import '../../core/format.dart';
 import '../../core/settings_providers.dart';
 import '../../core/theme.dart';
@@ -18,6 +20,7 @@ import '../../models/voucher_settings.dart';
 import '../../repositories/admin_repository.dart';
 import '../../repositories/order_repository.dart';
 import '../account/address_form.dart';
+import '../chat/gemini_chat_service.dart';
 import '../orders/order_providers.dart';
 import 'admin_audit_logs_screen.dart';
 import 'widgets/admin_ui_helpers.dart';

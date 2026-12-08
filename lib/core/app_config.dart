@@ -32,8 +32,14 @@ const String authResetWorkerUrl = String.fromEnvironment(
   'AUTH_RESET_WORKER_URL',
 );
 
+/// URL Cloudflare Worker proxy cho Gemini API (ẩn API key khỏi trình duyệt).
+/// Để trống thì fallback về gọi trực tiếp bằng `settings/chatbot` hoặc `GEMINI_API_KEY`.
+const String geminiProxyUrl = String.fromEnvironment(
+  'GEMINI_PROXY_URL',
+);
+
 /// Chuẩn hóa URL Worker: tự thêm `https://` nếu thiếu scheme và bỏ dấu `/` cuối.
-String normalizeAuthResetWorkerUrl(String raw) {
+String normalizeWorkerUrl(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return '';
   final withScheme =
@@ -42,6 +48,10 @@ String normalizeAuthResetWorkerUrl(String raw) {
           : 'https://$trimmed';
   return withScheme.replaceAll(RegExp(r'/+$'), '');
 }
+
+String normalizeAuthResetWorkerUrl(String raw) => normalizeWorkerUrl(raw);
+
+String normalizeGeminiProxyUrl(String raw) => normalizeWorkerUrl(raw);
 
 /// Key Gemini để Chatbot sinh câu trả lời. Truyền bằng `--dart-define`:
 /// ```powershell

@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/app_config.dart';
 import '../../core/settings_providers.dart';
 import '../../models/chatbot_settings.dart';
 import '../catalog/catalog_providers.dart';
@@ -14,10 +15,15 @@ import 'chat_controller.dart';
 import 'rag_knowledge_service.dart';
 
 class GeminiChatService implements ChatService {
-  const GeminiChatService(this._ref, {this.httpClient});
+  const GeminiChatService(
+    this._ref, {
+    this.httpClient,
+    this.proxyUrlOverride,
+  });
 
   final Ref _ref;
   final http.Client? httpClient;
+  final String? proxyUrlOverride;
 
   static const String _kFallbackModel = 'gemini-3.8-flash';
   static const String _kDefaultHotline = '1900 6868';
@@ -34,11 +40,12 @@ class GeminiChatService implements ChatService {
           'Quý khách vui lòng gọi Hotline $hotline để được nhân viên hỗ trợ trực tiếp nhé!';
     }
 
+    final proxyBase = normalizeGeminiProxyUrl(proxyUrlOverride ?? geminiProxyUrl);
     final apiKey = settings.apiKey.trim().isNotEmpty
         ? settings.apiKey.trim()
         : const String.fromEnvironment('GEMINI_API_KEY', defaultValue: '').trim();
 
-    if (apiKey.isEmpty) {
+    if (proxyBase.isEmpty && apiKey.isEmpty) {
       return 'Trợ lý AI chưa được kích hoạt API Key. '
           'Quản trị viên vui lòng nhập Google Gemini API Key trong trang Quản trị > Cấu hình hệ thống > Cấu hình Trợ lý Mua sắm AI, '
           'hoặc chạy lệnh với cờ --dart-define=GEMINI_API_KEY=... nhé!';
@@ -129,6 +136,7 @@ $userQuery
     for (final candidate in candidateModels) {
       try {
         final result = await _callGeminiApi(
+          proxyBaseUrl: proxyBase,
           apiKey: apiKey,
           model: candidate,
           systemInstruction: systemInstruction,
@@ -173,7 +181,36 @@ $userQuery
     );
   }
 
+  /// Gọi Worker `dhhshop-gemini-proxy/admin/refresh-key` để xóa cache key ngay
+  /// sau khi Admin đổi Gemini API Key trên Web Admin.
+  static Future<bool> refreshProxyKeyCache({
+    required String proxyBaseUrl,
+    required String idToken,
+    http.Client? httpClient,
+  }) async {
+    final normalized = normalizeGeminiProxyUrl(proxyBaseUrl);
+    if (normalized.isEmpty || idToken.trim().isEmpty) return false;
+    final client = httpClient ?? http.Client();
+    try {
+      final resp = await client
+          .post(
+            Uri.parse('$normalized/admin/refresh-key'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${idToken.trim()}',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      return resp.statusCode == 200;
+    } catch (_) {
+      return false;
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
   Future<String?> _callGeminiApi({
+    required String proxyBaseUrl,
     required String apiKey,
     required String model,
     required String systemInstruction,
@@ -182,16 +219,20 @@ $userQuery
     required int maxOutputTokens,
   }) async {
     final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
-    final uri = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey',
-    );
+    final useProxy = proxyBaseUrl.isNotEmpty;
+    final uri = useProxy
+        ? Uri.parse(proxyBaseUrl)
+        : Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey',
+          );
 
     final generationConfig = <String, dynamic>{
       'temperature': temperature.clamp(0.0, 1.0),
       'maxOutputTokens': maxOutputTokens.clamp(128, 8192),
     };
 
-    final payload = jsonEncode({
+    final payloadMap = <String, dynamic>{
+      if (useProxy) 'model': cleanModel,
       'systemInstruction': {
         'parts': [
           {'text': systemInstruction}
@@ -199,7 +240,8 @@ $userQuery
       },
       'contents': contents,
       'generationConfig': generationConfig,
-    });
+    };
+    final payload = jsonEncode(payloadMap);
 
     // Chỉ dùng Content-Type chuẩn để tránh CORS preflight OPTIONS check bị treo trên trình duyệt
     final postFuture = httpClient != null

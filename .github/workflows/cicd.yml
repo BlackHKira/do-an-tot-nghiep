@@ -113,6 +113,7 @@ jobs:
         run: |
           flutter build web --release --pwa-strategy=none \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=GEMINI_PROXY_URL="${{ secrets.GEMINI_PROXY_URL || vars.GEMINI_PROXY_URL }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
             --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}" \
             --dart-define=AUTH_RESET_WORKER_URL="${{ secrets.AUTH_RESET_WORKER_URL || vars.AUTH_RESET_WORKER_URL }}"
@@ -204,6 +205,7 @@ jobs:
         run: |
           flutter build apk --release --split-per-abi \
             --dart-define=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}" \
+            --dart-define=GEMINI_PROXY_URL="${{ secrets.GEMINI_PROXY_URL || vars.GEMINI_PROXY_URL }}" \
             --dart-define=SEPAY_API_KEY="${{ secrets.SEPAY_API_KEY || vars.SEPAY_API_KEY }}" \
             --dart-define=SEPAY_PROXY_URL="${{ secrets.SEPAY_PROXY_URL || vars.SEPAY_PROXY_URL }}" \
             --dart-define=AUTH_RESET_WORKER_URL="${{ secrets.AUTH_RESET_WORKER_URL || vars.AUTH_RESET_WORKER_URL }}"
