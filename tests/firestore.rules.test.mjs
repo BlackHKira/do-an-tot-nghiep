@@ -433,3 +433,139 @@ describe('chat_conversations', () => {
     }));
   });
 });
+
+// ─── chat_usage/{dateId} ──────────────────────────────────────
+
+describe('chat_usage/{dateId}', () => {
+  const DATE_ID = '2026-12-08';
+
+  it('guest, customer và seller không đọc được chat_usage', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await C('customer').firestore().doc(`chat_usage/${DATE_ID}`).set({
+      date: DATE_ID,
+      prompt_tokens: 100,
+      candidates_tokens: 50,
+      total_tokens: 150,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    });
+    await expectFails(C('anon').firestore().doc(`chat_usage/${DATE_ID}`).get());
+    await expectFails(C('customer').firestore().doc(`chat_usage/${DATE_ID}`).get());
+    await expectFails(C('seller').firestore().doc(`chat_usage/${DATE_ID}`).get());
+  });
+
+  it('admin đọc được chat_usage', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await C('customer').firestore().doc(`chat_usage/${DATE_ID}`).set({
+      date: DATE_ID,
+      prompt_tokens: 100,
+      candidates_tokens: 50,
+      total_tokens: 150,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    });
+    await expectSucceeds(C('admin').firestore().doc(`chat_usage/${DATE_ID}`).get());
+  });
+
+  it('guest không tạo được, user đã đăng nhập tạo và cộng dồn hợp lệ được', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await expectFails(C('anon').firestore().doc(`chat_usage/${DATE_ID}`).set({
+      date: DATE_ID,
+      prompt_tokens: 100,
+      candidates_tokens: 50,
+      total_tokens: 150,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    }));
+
+    const docRef = C('customer').firestore().doc(`chat_usage/${DATE_ID}`);
+    await expectSucceeds(docRef.set({
+      date: DATE_ID,
+      prompt_tokens: 100,
+      candidates_tokens: 50,
+      total_tokens: 150,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    }));
+
+    await expectSucceeds(docRef.update({
+      prompt_tokens: 220,
+      candidates_tokens: 110,
+      total_tokens: 330,
+      request_count: 2,
+      updated_at: serverTimestamp(),
+    }));
+  });
+
+  it('user không được giảm token/số lượt hoặc tăng request_count quá +1', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    const docRef = C('customer').firestore().doc(`chat_usage/${DATE_ID}`);
+    await docRef.set({
+      date: DATE_ID,
+      prompt_tokens: 100,
+      candidates_tokens: 50,
+      total_tokens: 150,
+      request_count: 2,
+      updated_at: serverTimestamp(),
+    });
+
+    // Giảm prompt_tokens
+    await expectFails(docRef.update({
+      prompt_tokens: 90,
+      candidates_tokens: 60,
+      total_tokens: 150,
+      request_count: 3,
+      updated_at: serverTimestamp(),
+    }));
+
+    // Giảm request_count
+    await expectFails(docRef.update({
+      prompt_tokens: 120,
+      candidates_tokens: 60,
+      total_tokens: 180,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    }));
+
+    // Tăng request_count quá +1
+    await expectFails(docRef.update({
+      prompt_tokens: 120,
+      candidates_tokens: 60,
+      total_tokens: 180,
+      request_count: 4,
+      updated_at: serverTimestamp(),
+    }));
+  });
+
+  it('chặn dateId sai định dạng, field lạ và chặn xoá kể cả admin', async () => {
+    const { serverTimestamp } = await import('firebase/firestore');
+    await expectFails(C('customer').firestore().doc('chat_usage/2026-12').set({
+      date: '2026-12',
+      prompt_tokens: 10,
+      candidates_tokens: 5,
+      total_tokens: 15,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    }));
+
+    await expectFails(C('customer').firestore().doc(`chat_usage/${DATE_ID}`).set({
+      date: DATE_ID,
+      prompt_tokens: 10,
+      candidates_tokens: 5,
+      total_tokens: 15,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+      extra_field: 'hack',
+    }));
+
+    await C('customer').firestore().doc(`chat_usage/${DATE_ID}`).set({
+      date: DATE_ID,
+      prompt_tokens: 10,
+      candidates_tokens: 5,
+      total_tokens: 15,
+      request_count: 1,
+      updated_at: serverTimestamp(),
+    });
+    await expectFails(C('admin').firestore().doc(`chat_usage/${DATE_ID}`).delete());
+  });
+});

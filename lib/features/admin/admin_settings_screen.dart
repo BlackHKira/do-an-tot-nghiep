@@ -13,6 +13,7 @@ import '../../core/settings_providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/app_ui_components.dart';
 import '../../models/audit_log_entry.dart';
+import '../../models/chat_daily_usage.dart';
 import '../../models/chatbot_settings.dart';
 import '../../models/operations_settings.dart';
 import '../../models/store_settings.dart';

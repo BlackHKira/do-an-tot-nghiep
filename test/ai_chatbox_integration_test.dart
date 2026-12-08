@@ -9,6 +9,7 @@ import 'package:do_an_tot_nghiem/features/catalog/catalog_providers.dart';
 import 'package:do_an_tot_nghiem/features/chat/chat_controller.dart';
 import 'package:do_an_tot_nghiem/features/chat/gemini_chat_service.dart';
 import 'package:do_an_tot_nghiem/features/chat/rag_knowledge_service.dart';
+import 'package:do_an_tot_nghiem/models/chat_daily_usage.dart';
 import 'package:do_an_tot_nghiem/models/chatbot_settings.dart';
 import 'package:do_an_tot_nghiem/models/inventory_stock.dart';
 import 'package:do_an_tot_nghiem/models/product.dart';
@@ -562,6 +563,74 @@ void main() {
         httpClient: denyClient,
       );
       expect(denied, isFalse);
+    });
+
+    test('ChatDailyUsage.fromFirestore và ChatbotSettings.dailyTokenLimit parse đúng',
+        () {
+      final settings = ChatbotSettings.fromFirestore({
+        'daily_token_limit': 250000,
+        'max_output_tokens': 2048,
+      });
+      expect(settings.dailyTokenLimit, 250000);
+      expect(settings.toMap()['daily_token_limit'], 250000);
+
+      final usage = ChatDailyUsage.fromFirestore('2026-12-08', {
+        'date': '2026-12-08',
+        'prompt_tokens': 1200,
+        'candidates_tokens': 450,
+        'total_tokens': 1650,
+        'request_count': 4,
+      });
+      expect(usage.dateId, '2026-12-08');
+      expect(usage.promptTokens, 1200);
+      expect(usage.candidatesTokens, 450);
+      expect(usage.totalTokens, 1650);
+      expect(usage.requestCount, 4);
+    });
+
+    test('GeminiChatService fallback Local RAG ngay khi vượt hạn mức token ngày',
+        () async {
+      var callCount = 0;
+      final limitClient = MockClient((_) async {
+        callCount++;
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'DAILY_TOKEN_LIMIT_REACHED',
+              'message': 'Hạn mức 250000 token/ngày đã đạt.',
+            },
+          }),
+          429,
+        );
+      });
+
+      final container = createContainer(
+        chatbotSettings: const ChatbotSettings(
+          enabled: true,
+          apiKey: '',
+          model: 'gemini-3.8-flash',
+          temperature: 0.6,
+          ragTopK: 5,
+          maxOutputTokens: 1024,
+          dailyTokenLimit: 250000,
+          welcomeMessage: kChatWelcome,
+          suggestions: kChatSuggestions,
+          systemPrompt: '',
+        ),
+        httpClient: limitClient,
+        proxyUrlOverride: 'https://dhhshop-gemini-proxy.blackkira2004.workers.dev',
+      );
+      addTearDown(container.dispose);
+
+      await container.read(chatbotSettingsProvider.future);
+      await container.read(allCatalogProductsProvider.future);
+      await container.read(inventoryStreamProvider.future);
+
+      await container.read(chatControllerProvider.notifier).send('Chính sách bảo hành');
+
+      expect(callCount, 1);
+      final msgs = container.read(chatControllerProvider).messages;
+      expect(msgs.last.text.toLowerCase(), contains('bảo hành'));
     });
   });
 }

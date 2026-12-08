@@ -39,6 +39,18 @@ let cachedGeminiKey = {
   expiresAt: 0,
 };
 
+let cachedQuotaState = {
+  dateId: '',
+  limit: 0,
+  used: 0,
+  expiresAt: 0,
+};
+
+function getVietnamDateId() {
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return vnNow.toISOString().slice(0, 10);
+}
+
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -297,8 +309,111 @@ function clampNumber(value, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
+async function fetchFirestoreIntField(doc, fieldName) {
+  const val = doc?.fields?.[fieldName]?.integerValue ?? doc?.fields?.[fieldName]?.doubleValue;
+  const parsed = Number(val);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+}
+
+async function checkDailyTokenQuota(env) {
+  const serviceAccount = parseServiceAccount(env);
+  if (!serviceAccount?.project_id || !serviceAccount?.private_key) {
+    return { allowed: true, limit: 0, used: 0 };
+  }
+  const dateId = getVietnamDateId();
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (cachedQuotaState.dateId === dateId && nowSec < cachedQuotaState.expiresAt) {
+    if (cachedQuotaState.limit > 0 && cachedQuotaState.used >= cachedQuotaState.limit) {
+      return { allowed: false, limit: cachedQuotaState.limit, used: cachedQuotaState.used };
+    }
+    return { allowed: true, limit: cachedQuotaState.limit, used: cachedQuotaState.used };
+  }
+
+  try {
+    const [settingsDoc, usageDoc] = await Promise.all([
+      fetchFirestoreDocument(serviceAccount, 'settings/chatbot'),
+      fetchFirestoreDocument(serviceAccount, `chat_usage/${dateId}`),
+    ]);
+    const limit = await fetchFirestoreIntField(settingsDoc, 'daily_token_limit');
+    const used = await fetchFirestoreIntField(usageDoc, 'total_tokens');
+    cachedQuotaState = { dateId, limit, used, expiresAt: nowSec + 30 };
+    if (limit > 0 && used >= limit) {
+      return { allowed: false, limit, used };
+    }
+    return { allowed: true, limit, used };
+  } catch (_) {
+    return { allowed: true, limit: 0, used: 0 };
+  }
+}
+
+async function recordTokenUsage(env, usageMetadata) {
+  if (!usageMetadata) return;
+  const promptTokens = Math.max(0, Math.floor(Number(usageMetadata.promptTokenCount) || 0));
+  const candidatesTokens = Math.max(
+    0,
+    Math.floor(Number(usageMetadata.candidatesTokenCount) || 0),
+  );
+  const totalTokens = Math.max(
+    promptTokens + candidatesTokens,
+    Math.floor(Number(usageMetadata.totalTokenCount) || 0),
+  );
+  if (totalTokens <= 0) return;
+
+  const serviceAccount = parseServiceAccount(env);
+  if (!serviceAccount?.project_id || !serviceAccount?.private_key) return;
+
+  const dateId = getVietnamDateId();
+  if (cachedQuotaState.dateId === dateId) {
+    cachedQuotaState.used += totalTokens;
+  }
+
+  try {
+    const accessToken = await getGoogleAccessToken(serviceAccount);
+    const projectId = serviceAccount.project_id;
+    const docName = `projects/${projectId}/databases/(default)/documents/chat_usage/${dateId}`;
+    const commitUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`;
+    await fetch(commitUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        writes: [
+          {
+            update: {
+              name: docName,
+              fields: {
+                date: { stringValue: dateId },
+              },
+            },
+            updateMask: { fieldPaths: ['date'] },
+          },
+          {
+            transform: {
+              document: docName,
+              fieldTransforms: [
+                { fieldPath: 'prompt_tokens', increment: { integerValue: String(promptTokens) } },
+                {
+                  fieldPath: 'candidates_tokens',
+                  increment: { integerValue: String(candidatesTokens) },
+                },
+                { fieldPath: 'total_tokens', increment: { integerValue: String(totalTokens) } },
+                { fieldPath: 'request_count', increment: { integerValue: '1' } },
+                { fieldPath: 'updated_at', setToServerValue: 'REQUEST_TIME' },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+  } catch (_) {
+    // Không làm gián đoạn câu trả lời cho khách nếu ghi log token tạm lỗi
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -412,6 +527,19 @@ export default {
     };
 
     try {
+      const quota = await checkDailyTokenQuota(env);
+      if (!quota.allowed) {
+        return jsonResponse(
+          {
+            error: {
+              code: 'DAILY_TOKEN_LIMIT_REACHED',
+              message: `Hạn mức ${quota.limit} token/ngày của Trợ lý AI đã đạt giới hạn.`,
+            },
+          },
+          429,
+        );
+      }
+
       const keyInfo = await getGeminiApiKey(env);
       if (!keyInfo.key) {
         return jsonResponse(
@@ -428,7 +556,19 @@ export default {
       });
 
       const respText = await upstreamResp.text();
-      if (
+      if (upstreamResp.ok) {
+        try {
+          const parsed = JSON.parse(respText);
+          if (parsed?.usageMetadata) {
+            const trackPromise = recordTokenUsage(env, parsed.usageMetadata);
+            if (ctx && typeof ctx.waitUntil === 'function') {
+              ctx.waitUntil(trackPromise);
+            } else {
+              await trackPromise;
+            }
+          }
+        } catch (_) {}
+      } else if (
         (upstreamResp.status === 400 || upstreamResp.status === 403) &&
         respText.includes('API_KEY_INVALID')
       ) {

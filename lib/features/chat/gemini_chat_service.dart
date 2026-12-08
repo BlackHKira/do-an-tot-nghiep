@@ -4,10 +4,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/app_config.dart';
+import '../../core/firebase_providers.dart';
 import '../../core/settings_providers.dart';
 import '../../models/chatbot_settings.dart';
 import '../catalog/catalog_providers.dart';
@@ -166,7 +168,10 @@ $userQuery
             errLower.contains('deprecated') ||
             errLower.contains('retired') ||
             errLower.contains('not supported');
-        if (!isRetryable) {
+        if (!isRetryable || errLower.contains('daily_token_limit_reached')) {
+          if (errLower.contains('daily_token_limit_reached')) {
+            break;
+          }
           // Lỗi xác thực API Key thì báo rõ cho quản trị viên
           return 'Xin lỗi anh/chị, kết nối đến Trợ lý AI đang bị gián đoạn ($lastError). '
               'Anh/chị vui lòng kiểm tra lại API Key hoặc liên hệ hotline để được phục vụ nhanh nhất ạ!';
@@ -263,6 +268,12 @@ $userQuery
 
     if (response.statusCode == 200) {
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      if (!useProxy) {
+        final usage = data['usageMetadata'];
+        if (usage is Map<String, dynamic>) {
+          unawaited(_recordDirectTokenUsage(usage));
+        }
+      }
       final candidates = data['candidates'] as List<dynamic>?;
       if (candidates != null && candidates.isNotEmpty) {
         final content = candidates[0]['content'] as Map<String, dynamic>?;
@@ -284,6 +295,9 @@ $userQuery
     } catch (_) {}
 
     if (response.statusCode == 429) {
+      if (bodyText.contains('DAILY_TOKEN_LIMIT_REACHED')) {
+        throw Exception('DAILY_TOKEN_LIMIT_REACHED');
+      }
       throw Exception('Quá giới hạn số lượt gọi (Rate Limit 429)${apiErrorMessage != null ? ": $apiErrorMessage" : ""}');
     }
 
@@ -299,5 +313,38 @@ $userQuery
     }
 
     throw Exception('HTTP ${response.statusCode}: $bodyText');
+  }
+
+  /// Cộng dồn `usageMetadata` vào `chat_usage/{yyyy-MM-dd}` khi chạy chế độ Direct.
+  Future<void> _recordDirectTokenUsage(Map<String, dynamic> usage) async {
+    final promptTokens = (usage['promptTokenCount'] as num?)?.toInt() ?? 0;
+    final candidatesTokens =
+        (usage['candidatesTokenCount'] as num?)?.toInt() ?? 0;
+    final rawTotal = (usage['totalTokenCount'] as num?)?.toInt() ?? 0;
+    final totalTokens = rawTotal > 0 ? rawTotal : (promptTokens + candidatesTokens);
+    if (totalTokens <= 0) return;
+
+    try {
+      final db = _ref.read(firestoreProvider);
+      final vnNow = DateTime.now().toUtc().add(const Duration(hours: 7));
+      final dateId =
+          '${vnNow.year.toString().padLeft(4, '0')}-${vnNow.month.toString().padLeft(2, '0')}-${vnNow.day.toString().padLeft(2, '0')}';
+      final docRef = db.collection('chat_usage').doc(dateId);
+      await db.runTransaction((tx) async {
+        final snap = await tx.get(docRef);
+        final data = snap.data() ?? const <String, dynamic>{};
+        int readInt(String k) => (data[k] as num?)?.toInt() ?? 0;
+        tx.set(docRef, {
+          'date': dateId,
+          'prompt_tokens': readInt('prompt_tokens') + promptTokens,
+          'candidates_tokens': readInt('candidates_tokens') + candidatesTokens,
+          'total_tokens': readInt('total_tokens') + totalTokens,
+          'request_count': readInt('request_count') + 1,
+          'updated_at': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (_) {
+      // Bỏ qua khi test không override firestoreProvider hoặc khách chưa đăng nhập
+    }
   }
 }

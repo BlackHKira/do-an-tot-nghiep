@@ -1,8 +1,10 @@
 // lib/core/settings_providers.dart
 // Riverpod StreamProviders dùng chung cho các doc cấu hình `settings/*`.
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/chat_daily_usage.dart';
 import '../models/chatbot_settings.dart';
 import '../models/operations_settings.dart';
 import '../models/store_settings.dart';
@@ -55,4 +57,17 @@ final storeSettingsProvider = StreamProvider<StoreSettings?>((ref) {
       .map((doc) => doc.exists && doc.data() != null
           ? StoreSettings.fromFirestore(doc.data()!)
           : null);
+});
+
+/// Thống kê token Chatbot theo ngày (`chat_usage/{yyyy-MM-dd}`, 7 ngày gần nhất).
+final chatDailyUsageProvider = StreamProvider<List<ChatDailyUsage>>((ref) {
+  return ref
+      .watch(firestoreProvider)
+      .collection('chat_usage')
+      .orderBy(FieldPath.documentId, descending: true)
+      .limit(7)
+      .snapshots()
+      .map((snap) => snap.docs
+          .map((doc) => ChatDailyUsage.fromFirestore(doc.id, doc.data()))
+          .toList());
 });
