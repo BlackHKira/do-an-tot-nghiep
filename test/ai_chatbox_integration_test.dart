@@ -414,5 +414,61 @@ void main() {
         );
       }
     });
+
+    test('ChatbotSettings đọc/ghi max_output_tokens và clamp trong [128, 8192]', () {
+      expect(ChatbotSettings.defaults().maxOutputTokens, 2048);
+
+      final parsed = ChatbotSettings.fromFirestore({'max_output_tokens': 1024});
+      expect(parsed.maxOutputTokens, 1024);
+      expect(parsed.toMap()['max_output_tokens'], 1024);
+
+      expect(ChatbotSettings.fromFirestore({'max_output_tokens': 50}).maxOutputTokens, 128);
+      expect(ChatbotSettings.fromFirestore({'max_output_tokens': 99999}).maxOutputTokens, 8192);
+    });
+
+    test('GeminiChatService truyền đúng maxOutputTokens từ cấu hình Admin', () async {
+      late Map<String, dynamic> capturedConfig;
+      final mockClient = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        capturedConfig = body['generationConfig'] as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {'text': 'Trả lời ngắn gọn theo giới hạn token.'}
+                  ],
+                },
+              }
+            ],
+          }),
+          200,
+        );
+      });
+
+      final container = createContainer(
+        chatbotSettings: const ChatbotSettings(
+          enabled: true,
+          apiKey: 'test-gemini-key',
+          model: 'gemini-3.8-flash',
+          temperature: 0.5,
+          ragTopK: 5,
+          maxOutputTokens: 768,
+          welcomeMessage: kChatWelcome,
+          suggestions: kChatSuggestions,
+          systemPrompt: '',
+        ),
+        httpClient: mockClient,
+      );
+      addTearDown(container.dispose);
+
+      await container.read(chatbotSettingsProvider.future);
+      await container.read(allCatalogProductsProvider.future);
+      await container.read(inventoryStreamProvider.future);
+
+      await container.read(chatControllerProvider.notifier).send('Chính sách bảo hành');
+      expect(capturedConfig['maxOutputTokens'], 768);
+    });
   });
 }

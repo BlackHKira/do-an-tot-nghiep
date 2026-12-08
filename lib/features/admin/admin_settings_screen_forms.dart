@@ -16,6 +16,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
   final _apiKeyCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
   final _ragTopKCtrl = TextEditingController();
+  final _maxTokensCtrl = TextEditingController();
   final _welcomeCtrl = TextEditingController();
   final _suggestionsCtrl = TextEditingController();
   final _promptCtrl = TextEditingController();
@@ -31,6 +32,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
     _apiKeyCtrl.dispose();
     _modelCtrl.dispose();
     _ragTopKCtrl.dispose();
+    _maxTokensCtrl.dispose();
     _welcomeCtrl.dispose();
     _suggestionsCtrl.dispose();
     _promptCtrl.dispose();
@@ -45,6 +47,7 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
       _modelCtrl.text = s.model;
       _temperature = s.temperature;
       _ragTopKCtrl.text = '${s.ragTopK}';
+      _maxTokensCtrl.text = '${s.maxOutputTokens}';
       _welcomeCtrl.text = s.welcomeMessage;
       _suggestionsCtrl.text = s.suggestions.join('\n');
       _promptCtrl.text = s.systemPrompt;
@@ -71,6 +74,8 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
             : 'gemini-3.8-flash',
         temperature: _temperature,
         ragTopK: (int.tryParse(_ragTopKCtrl.text.trim()) ?? 5).clamp(1, 20),
+        maxOutputTokens:
+            (int.tryParse(_maxTokensCtrl.text.trim()) ?? 2048).clamp(128, 8192),
         welcomeMessage: _welcomeCtrl.text.trim(),
         suggestions: suggestions,
         systemPrompt: _promptCtrl.text.trim(),
@@ -180,6 +185,19 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: adminInputDecoration(
                       label: 'RAG Top-K sản phẩm',
+                      isDense: true,
+                    ),
+                  ),
+                  flex: 1,
+                ),
+                (
+                  child: TextField(
+                    controller: _maxTokensCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: adminInputDecoration(
+                      label: 'Max Output Tokens',
+                      hint: '128 – 8192',
                       isDense: true,
                     ),
                   ),

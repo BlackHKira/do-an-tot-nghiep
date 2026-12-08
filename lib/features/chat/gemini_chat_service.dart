@@ -134,6 +134,7 @@ $userQuery
           systemInstruction: systemInstruction,
           contents: contents,
           temperature: settings.temperature,
+          maxOutputTokens: settings.maxOutputTokens,
         );
         if (result != null && result.isNotEmpty) {
           return result;
@@ -178,6 +179,7 @@ $userQuery
     required String systemInstruction,
     required List<Map<String, dynamic>> contents,
     required double temperature,
+    required int maxOutputTokens,
   }) async {
     final cleanModel = model.replaceFirst(RegExp(r'^models/'), '').trim();
     final uri = Uri.parse(
@@ -186,7 +188,7 @@ $userQuery
 
     final generationConfig = <String, dynamic>{
       'temperature': temperature.clamp(0.0, 1.0),
-      'maxOutputTokens': 2048,
+      'maxOutputTokens': maxOutputTokens.clamp(128, 8192),
     };
 
     final payload = jsonEncode({

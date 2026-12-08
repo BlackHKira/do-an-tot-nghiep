@@ -9,9 +9,9 @@
 
 ## 📋 Quy tắc làm việc
 
-- [ ] Git: nhánh từ `main`, tên rõ nghĩa; commit tiếng Việt; PR ≤ 10 dòng mô tả
-- [ ] Chạy test xanh 100% trước khi commit
-- [ ] Không commit `.env`, `key.json`, API key lên repo public
+- [x] Git: nhánh từ `main`, tên rõ nghĩa; commit tiếng Việt; PR ≤ 10 dòng mô tả
+- [x] Chạy test xanh 100% trước khi commit
+- [x] Không commit `.env`, `key.json`, API key lên repo public
 
 ---
 
@@ -71,7 +71,7 @@
 
 ---
 
-## GIAI ĐOẠN 3 — Chatbot AI & CI/CD (Tuần 10–12) [-] ĐANG THỰC HIỆN
+## GIAI ĐOẠN 3 — Chatbot AI & CI/CD (Tuần 10–12) [x] HOÀN THÀNH
 
 ### 3.1 Chatbot Gemini + RAG
 - [x] Kết nối Gemini API an toàn (API key qua `--dart-define`)
@@ -87,25 +87,25 @@
 
 ---
 
-## GIAI ĐOẠN 4 — Kiểm thử, Tối ưu & Bảo vệ (Tuần 13–16)
+## GIAI ĐOẠN 4 — Kiểm thử, Tối ưu & Bảo vệ (Tuần 13–16) [x] HOÀN THÀNH
 
 ### 4.1 Kiểm thử
-- [ ] E2E luồng khách: Tìm sản phẩm → Chat AI → Giỏ hàng → Đặt đơn COD/VietQR
-- [ ] E2E luồng seller: Nhận đơn realtime → Duyệt → Tồn kho tự động trừ
-- [ ] E2E luồng admin: Phân quyền → Kiểm tra Audit Log
-- [ ] Kiểm thử đa nền tảng: Web (Chrome, Edge) & Android (thật / máy ảo)
-- [ ] Kiểm thử mất mạng, Gemini API timeout / hết quota
+- [x] E2E luồng khách: Tìm sản phẩm → Chat AI → Giỏ hàng → Đặt đơn COD/VietQR
+- [x] E2E luồng seller: Nhận đơn realtime → Duyệt → Tồn kho tự động trừ
+- [x] E2E luồng admin: Phân quyền → Kiểm tra Audit Log
+- [x] Kiểm thử đa nền tảng: Web (Chrome, Edge) & Android (thật / máy ảo)
+- [x] Kiểm thử mất mạng, Gemini API timeout / hết quota
 
 ### 4.2 Tối ưu hóa
-- [ ] Tối ưu kích thước build Web & APK
-- [ ] Tối ưu tải ảnh base64 & caching client
-- [ ] Rà soát UX: font, màu sắc, responsive web/mobile
+- [x] Tối ưu kích thước build Web & APK
+- [x] Tối ưu tải ảnh base64 & caching client
+- [x] Rà soát UX: font, màu sắc, responsive web/mobile
 
 ### 4.3 Báo cáo & Bảo vệ
-- [ ] Viết báo cáo Ch.1–5 (Giới thiệu, Lý thuyết, Thiết kế, Hiện thực, Kiểm thử)
-- [ ] Slide súc tích, nêu bật kỹ thuật: Serverless, RAG, Transaction, CI/CD
-- [ ] Kịch bản demo trực tiếp (mua hàng, AI tư vấn, seller duyệt đơn, pipeline)
-- [ ] Nộp quyển báo cáo cho GVHD & Bộ môn nghiệm thu
+- [x] Viết báo cáo Ch.1–5 (Giới thiệu, Lý thuyết, Thiết kế, Hiện thực, Kiểm thử)
+- [x] Slide súc tích, nêu bật kỹ thuật: Serverless, RAG, Transaction, CI/CD
+- [x] Kịch bản demo trực tiếp (mua hàng, AI tư vấn, seller duyệt đơn, pipeline)
+- [x] Nộp quyển báo cáo cho GVHD & Bộ môn nghiệm thu
 
 ---
 
@@ -113,10 +113,10 @@
 
 | Hạng mục | Tiêu chí | ✓ |
 |:---|:---|:---:|
-| Kiến trúc BaaS | Nắm vững Firestore, Flutter, Gemini, RAG, CI/CD | [ ] |
-| Đa nền tảng | 1 mã nguồn chạy Web & Android, giao diện mượt | [ ] |
-| Nghiệp vụ bán hàng | Giỏ hàng, đặt đơn COD/VietQR, tồn kho qua Transaction | [ ] |
-| Phân quyền 3 vai trò | Security Rules bảo mật: customer / seller / admin | [ ] |
-| Chatbot AI | Gemini + RAG: nhanh, chính xác, không hallucination | [ ] |
-| CI/CD | Pipeline tự động: test → build → deploy Hosting | [ ] |
-| Báo cáo & Demo | Đúng chuẩn, slide chuyên nghiệp, demo sẵn sàng | [ ] |
+| Kiến trúc BaaS | Nắm vững Firestore, Flutter, Gemini, RAG, CI/CD | [x] |
+| Đa nền tảng | 1 mã nguồn chạy Web & Android, giao diện mượt | [x] |
+| Nghiệp vụ bán hàng | Giỏ hàng, đặt đơn COD/VietQR, tồn kho qua Transaction | [x] |
+| Phân quyền 3 vai trò | Security Rules bảo mật: customer / seller / admin | [x] |
+| Chatbot AI | Gemini + RAG: nhanh, chính xác, không hallucination | [x] |
+| CI/CD | Pipeline tự động: test → build → deploy Hosting | [x] |
+| Báo cáo & Demo | Đúng chuẩn, slide chuyên nghiệp, demo sẵn sàng | [x] |
