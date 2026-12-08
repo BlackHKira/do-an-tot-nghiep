@@ -54,10 +54,12 @@ export GOOGLE_APPLICATION_CREDENTIALS="${SA_FILE}"
 # 3. Deploy theo mÃ´i trÆ°á»ng (stg = Preview Channel, prod = Live)
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 echo "==> Deploying Firestore Security Rules -> ${FIREBASE_PROJECT}..."
-firebase deploy \
+if ! firebase deploy \
   --only firestore:rules \
   --project "${FIREBASE_PROJECT}" \
-  --non-interactive
+  --non-interactive; then
+  echo "::warning::Không thể deploy firestore:rules tự động (Service Account thiếu quyền Service Usage / Rules Admin). Tiếp tục deploy Hosting..."
+fi
 
 if [ "${ENV}" = "stg" ]; then
   echo "==> Deploying ${SERVICE} @ ${IMAGE_TAG} -> STAGING (Preview Channel: staging)..."
