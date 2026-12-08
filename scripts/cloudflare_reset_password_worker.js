@@ -26,6 +26,53 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
+const RATE_LIMIT_WINDOW_SEC = 600; // 10 phút
+const RATE_LIMIT_MAX_PER_EMAIL = 3;
+const RATE_LIMIT_MAX_PER_IP = 10;
+
+async function checkRateLimit(bucketKey, limit, windowSec = RATE_LIMIT_WINDOW_SEC) {
+  if (typeof caches === 'undefined' || !caches.default) {
+    return { allowed: true, retryAfter: 0 };
+  }
+  try {
+    const cache = caches.default;
+    const cacheReq = new Request(
+      `https://rate-limit.dhhshop.local/${encodeURIComponent(bucketKey)}`,
+    );
+    const nowSec = Math.floor(Date.now() / 1000);
+    let count = 0;
+    let resetAt = nowSec + windowSec;
+
+    const existing = await cache.match(cacheReq);
+    if (existing) {
+      const parsed = await existing.json();
+      if (parsed && typeof parsed.resetAt === 'number' && parsed.resetAt > nowSec) {
+        count = Number(parsed.count) || 0;
+        resetAt = parsed.resetAt;
+      }
+    }
+
+    if (count >= limit) {
+      return { allowed: false, retryAfter: Math.max(1, resetAt - nowSec) };
+    }
+
+    const ttl = Math.max(1, resetAt - nowSec);
+    await cache.put(
+      cacheReq,
+      new Response(JSON.stringify({ count: count + 1, resetAt }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': `max-age=${ttl}`,
+        },
+      }),
+    );
+    return { allowed: true, retryAfter: 0 };
+  } catch (_) {
+    // Không chặn người dùng thật nếu Cache API tạm lỗi
+    return { allowed: true, retryAfter: 0 };
+  }
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -375,6 +422,34 @@ export default {
       return jsonResponse(
         { ok: false, code: 'invalid-email', error: 'Địa chỉ email không hợp lệ.' },
         400,
+      );
+    }
+
+    const clientIp =
+      request.headers.get('CF-Connecting-IP') ||
+      request.headers.get('X-Forwarded-For') ||
+      'unknown';
+    const ipLimit = await checkRateLimit(`ip:${clientIp}`, RATE_LIMIT_MAX_PER_IP);
+    const emailLimit = ipLimit.allowed
+      ? await checkRateLimit(`email:${email.toLowerCase()}`, RATE_LIMIT_MAX_PER_EMAIL)
+      : ipLimit;
+
+    if (!emailLimit.allowed) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          code: 'too-many-requests',
+          error:
+            'Bạn đã gửi quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau ít phút.',
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Retry-After': String(emailLimit.retryAfter),
+            ...CORS_HEADERS,
+          },
+        },
       );
     }
 
