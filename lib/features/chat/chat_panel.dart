@@ -27,7 +27,7 @@ List<Product> matchChatRecommendedProducts(
   List<Product> catalog,
   List<ChatMessage> messages,
   int index, {
-  int maxResults = 2,
+  int maxResults = 10,
 }) {
   if (catalog.isEmpty || index <= 0 || index >= messages.length) {
     return const [];
@@ -54,13 +54,22 @@ List<Product> matchChatRecommendedProducts(
     return match.start + (match.group(1)?.length ?? 0);
   }
 
-  // Tầng 1: Ưu tiên khớp đúng nguyên tên SP hoặc SKU theo ranh giới từ và thứ tự xuất hiện.
+  // Tầng 1: Ưu tiên khớp đúng nguyên tên SP, tên gốc trước dấu `(` hoặc SKU theo ranh giới từ và thứ tự xuất hiện.
   final exactMatches = <({Product product, int pos, int len})>[];
+  final seenIds = <String>{};
   for (final p in catalog) {
-    if (!p.isAvailable) continue;
+    if (!p.isAvailable || seenIds.contains(p.id)) continue;
     final normName = normalizeSearch(p.name);
     var pos = findWholeMatchPos(normReply, normName);
     var matchLen = normName.length;
+    if (pos < 0 && p.name.contains('(')) {
+      final baseName = normalizeSearch(p.name.split('(').first).trim();
+      final wordCount = baseName.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+      if (baseName.length >= 6 && wordCount >= 2) {
+        pos = findWholeMatchPos(normReply, baseName);
+        matchLen = baseName.length;
+      }
+    }
     if (pos < 0) {
       final normSku = normalizeSearch(p.sku);
       if (normSku.length >= 4) {
@@ -69,6 +78,7 @@ List<Product> matchChatRecommendedProducts(
       }
     }
     if (pos >= 0) {
+      seenIds.add(p.id);
       exactMatches.add((product: p, pos: pos, len: matchLen));
     }
   }

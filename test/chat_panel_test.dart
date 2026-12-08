@@ -134,6 +134,66 @@ void main() {
       final res = matchChatRecommendedProducts(catalog, messages, 1);
       expect(res, isEmpty);
     });
+
+    test('tra ve du 3 link khi bot goi y 3 san pham theo dung thu tu', () {
+      final messages = [
+        ChatMessage(ChatRole.user, 'gợi ý 3 sản phẩm', at: DateTime(2026)),
+        ChatMessage(
+          ChatRole.bot,
+          '1. Acer Aspire 7 (Core i5-12450H / RTX 2050)\n'
+          '2. Acer Aspire Lite 14\n'
+          '3. Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV',
+          at: DateTime(2026),
+        ),
+      ];
+
+      final res = matchChatRecommendedProducts(catalog, messages, 1);
+      expect(
+        res.map((p) => p.id).toList(),
+        ['acer-a7', 'acer-lite-14', 'ugreen-rca'],
+      );
+    });
+
+    test('tra ve du 5 link ke ca khi bot bo phan mo ta trong ngoac don', () {
+      final bigCatalog = [
+        ...catalog,
+        const Product(
+          id: 'samsung-a55',
+          name: 'Samsung Galaxy A55 5G (8GB/256GB)',
+          sku: 'SS-A55',
+          categoryId: 'dien-thoai',
+          price: 9490000,
+          isAvailable: true,
+        ),
+        const Product(
+          id: 'lg-27gp',
+          name: 'Màn hình LG UltraGear 27 inch (165Hz)',
+          sku: 'LG-27GP',
+          categoryId: 'man-hinh',
+          price: 6890000,
+          isAvailable: true,
+        ),
+      ];
+      final messages = [
+        ChatMessage(ChatRole.user, 'gợi ý 5 sản phẩm nổi bật', at: DateTime(2026)),
+        ChatMessage(
+          ChatRole.bot,
+          'Dạ em gợi ý 5 mẫu:\n'
+          '• Samsung Galaxy A55 5G\n'
+          '• Màn hình LG UltraGear 27 inch\n'
+          '• Acer Aspire 7\n'
+          '• Acer Aspire Lite 14\n'
+          '• Dây Cáp Âm Thanh Ugreen 3.5mm sang RCA AV',
+          at: DateTime(2026),
+        ),
+      ];
+
+      final res = matchChatRecommendedProducts(bigCatalog, messages, 1);
+      expect(
+        res.map((p) => p.id).toList(),
+        ['samsung-a55', 'lg-27gp', 'acer-a7', 'acer-lite-14', 'ugreen-rca'],
+      );
+    });
   });
 }
 
