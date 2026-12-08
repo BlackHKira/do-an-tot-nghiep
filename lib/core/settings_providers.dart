@@ -59,13 +59,13 @@ final storeSettingsProvider = StreamProvider<StoreSettings?>((ref) {
           : null);
 });
 
-/// Thống kê token Chatbot theo ngày (`chat_usage/{yyyy-MM-dd}`, 7 ngày gần nhất).
+/// Thống kê token Chatbot theo ngày (`chat_usage/{yyyy-MM-dd}`, 60 ngày gần nhất).
 final chatDailyUsageProvider = StreamProvider<List<ChatDailyUsage>>((ref) {
   return ref
       .watch(firestoreProvider)
       .collection('chat_usage')
       .orderBy(FieldPath.documentId, descending: true)
-      .limit(7)
+      .limit(60)
       .snapshots()
       .map((snap) => snap.docs
           .map((doc) => ChatDailyUsage.fromFirestore(doc.id, doc.data()))

@@ -314,10 +314,19 @@ class _ChatbotSettingsCardState extends ConsumerState<_ChatbotSettingsCard> {
   }
 }
 
-class _ChatTokenUsageSection extends ConsumerWidget {
+class _ChatTokenUsageSection extends ConsumerStatefulWidget {
   const _ChatTokenUsageSection({required this.dailyLimit});
 
   final int dailyLimit;
+
+  @override
+  ConsumerState<_ChatTokenUsageSection> createState() =>
+      _ChatTokenUsageSectionState();
+}
+
+class _ChatTokenUsageSectionState extends ConsumerState<_ChatTokenUsageSection> {
+  int _weekOffset = 0; // 0: 7 ngày gần nhất, 1: tuần trước, ...
+  String? _selectedDateId;
 
   String _formatCompact(int value) {
     if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
@@ -331,12 +340,28 @@ class _ChatTokenUsageSection extends ConsumerWidget {
     return dateId;
   }
 
+  String _formatDateId(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  List<ChatDailyUsage> _buildWeekWindow(
+    DateTime vnNow,
+    int weekOffset,
+    Map<String, ChatDailyUsage> byDate,
+  ) {
+    return List<ChatDailyUsage>.generate(7, (index) {
+      final daysBack = weekOffset * 7 + (6 - index);
+      final d = vnNow.subtract(Duration(days: daysBack));
+      final id = _formatDateId(d);
+      return byDate[id] ?? ChatDailyUsage(dateId: id);
+    });
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final usageAsync = ref.watch(chatDailyUsageProvider);
     final vnNow = DateTime.now().toUtc().add(const Duration(hours: 7));
-    final todayId =
-        '${vnNow.year.toString().padLeft(4, '0')}-${vnNow.month.toString().padLeft(2, '0')}-${vnNow.day.toString().padLeft(2, '0')}';
+    final todayId = _formatDateId(vnNow);
+    final dailyLimit = widget.dailyLimit;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -364,14 +389,26 @@ class _ChatTokenUsageSection extends ConsumerWidget {
           final byDate = <String, ChatDailyUsage>{
             for (final item in items) item.dateId: item,
           };
-          final days = List<ChatDailyUsage>.generate(7, (index) {
-            final d = vnNow.subtract(Duration(days: 6 - index));
-            final id =
-                '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-            return byDate[id] ?? ChatDailyUsage(dateId: id);
-          });
+          final days = _buildWeekWindow(vnNow, _weekOffset, byDate);
+          final prevWeekDays = _buildWeekWindow(vnNow, _weekOffset + 1, byDate);
+
+          final weekTotalTokens =
+              days.fold<int>(0, (s, d) => s + d.totalTokens);
+          final weekTotalRequests =
+              days.fold<int>(0, (s, d) => s + d.requestCount);
+          final prevWeekTotalTokens =
+              prevWeekDays.fold<int>(0, (s, d) => s + d.totalTokens);
+          final prevWeekTotalRequests =
+              prevWeekDays.fold<int>(0, (s, d) => s + d.requestCount);
 
           final todayUsage = byDate[todayId] ?? ChatDailyUsage(dateId: todayId);
+          final selectedUsage = _selectedDateId != null
+              ? days.cast<ChatDailyUsage?>().firstWhere(
+                    (d) => d?.dateId == _selectedDateId,
+                    orElse: () => null,
+                  )
+              : null;
+
           final maxTokens = days.fold<int>(
             1,
             (prev, e) => e.totalTokens > prev ? e.totalTokens : prev,
@@ -382,34 +419,96 @@ class _ChatTokenUsageSection extends ConsumerWidget {
           final barColor = ratio >= 0.9
               ? AppColors.err
               : (ratio >= 0.75 ? Colors.orange.shade700 : AppColors.navyPrimary);
+          final rangeLabel = _weekOffset == 0
+              ? '7 ngày gần nhất'
+              : (_weekOffset == 1
+                  ? 'Tuần trước (${_shortDate(days.first.dateId)}–${_shortDate(days.last.dateId)})'
+                  : '$_weekOffset tuần trước (${_shortDate(days.first.dateId)}–${_shortDate(days.last.dateId)})');
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Icon(
                     Icons.bar_chart_rounded,
                     size: 18,
                     color: AppColors.navyPrimary,
                   ),
-                  const SizedBox(width: 6),
-                  const Expanded(
-                    child: Text(
-                      'Thống kê Token AI (chat_usage • 7 ngày gần nhất)',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
+                  Text(
+                    'Thống kê Token AI ($rangeLabel)',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
+                      minimumSize: const Size(0, 28),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: _weekOffset < 7
+                        ? () => setState(() {
+                              _weekOffset++;
+                              _selectedDateId = null;
+                            })
+                        : null,
+                    icon: const Icon(Icons.chevron_left, size: 16),
+                    label: const Text(
+                      'Tuần trước',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 28),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: _weekOffset > 0
+                        ? () => setState(() {
+                              _weekOffset--;
+                              _selectedDateId = null;
+                            })
+                        : null,
+                    icon: const Icon(Icons.chevron_right, size: 16),
+                    label: const Text(
+                      'Tuần sau',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    'Tổng kỳ này: ${_formatCompact(weekTotalTokens)} token ($weekTotalRequests lượt)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navyPrimary,
                     ),
                   ),
                   Text(
-                    'Hôm nay: ${_formatCompact(todayUsage.totalTokens)} token (${todayUsage.requestCount} lượt)',
-                    style: TextStyle(
+                    'Kỳ liền trước: ${_formatCompact(prevWeekTotalTokens)} token ($prevWeekTotalRequests lượt)',
+                    style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: barColor,
+                      color: AppColors.outline,
                     ),
                   ),
                 ],
@@ -427,7 +526,7 @@ class _ChatTokenUsageSection extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hạn mức ngày: ${todayUsage.totalTokens} / $dailyLimit token (${(ratio * 100).toStringAsFixed(1)}%) — Nhập: ${todayUsage.promptTokens} • Xuất: ${todayUsage.candidatesTokens}',
+                  'Hạn mức hôm nay: ${todayUsage.totalTokens} / $dailyLimit token (${(ratio * 100).toStringAsFixed(1)}%) — Nhập: ${todayUsage.promptTokens} • Xuất: ${todayUsage.candidatesTokens}',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.outline,
@@ -436,7 +535,7 @@ class _ChatTokenUsageSection extends ConsumerWidget {
               ] else ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Hạn mức ngày: Không giới hạn (nhập > 0 để bật chốt chặn) — Hôm nay: Nhập ${todayUsage.promptTokens} • Xuất ${todayUsage.candidatesTokens}',
+                  'Hôm nay ($todayId): ${todayUsage.totalTokens} token (${todayUsage.requestCount} lượt) — Nhập: ${todayUsage.promptTokens} • Xuất: ${todayUsage.candidatesTokens}',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.outline,
@@ -445,7 +544,7 @@ class _ChatTokenUsageSection extends ConsumerWidget {
               ],
               const SizedBox(height: 12),
               SizedBox(
-                height: 96,
+                height: 100,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: days.map((d) {
@@ -453,53 +552,65 @@ class _ChatTokenUsageSection extends ConsumerWidget {
                         ? (8 + (d.totalTokens / maxTokens) * 54)
                         : 4.0;
                     final isToday = d.dateId == todayId;
+                    final isSelected = d.dateId == _selectedDateId;
                     return Expanded(
                       child: Tooltip(
                         message:
-                            '${d.dateId}\nTổng: ${d.totalTokens} token\nPrompt: ${d.promptTokens} • Output: ${d.candidatesTokens}\nSố lượt: ${d.requestCount}',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                d.totalTokens > 0
-                                    ? _formatCompact(d.totalTokens)
-                                    : '0',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: isToday
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isToday
-                                      ? AppColors.navyPrimary
-                                      : AppColors.outline,
+                            '${d.dateId} (ấn để xem chi tiết)\nTổng: ${d.totalTokens} token\nPrompt: ${d.promptTokens} • Output: ${d.candidatesTokens}\nSố lượt: ${d.requestCount}',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () => setState(() {
+                            _selectedDateId =
+                                isSelected ? null : d.dateId;
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(
+                                  d.totalTokens > 0
+                                      ? _formatCompact(d.totalTokens)
+                                      : '0',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: (isToday || isSelected)
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: (isToday || isSelected)
+                                        ? AppColors.navyPrimary
+                                        : AppColors.outline,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                height: h,
-                                decoration: BoxDecoration(
-                                  color: isToday
-                                      ? AppColors.navyPrimary
-                                      : AppColors.navyPrimary.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                  borderRadius: BorderRadius.circular(4),
+                                const SizedBox(height: 4),
+                                Container(
+                                  height: h,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.flameBright
+                                        : (isToday
+                                            ? AppColors.navyPrimary
+                                            : AppColors.navyPrimary.withValues(
+                                                alpha: 0.45,
+                                              )),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _shortDate(d.dateId),
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: isToday
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: AppColors.onSurface,
+                                const SizedBox(height: 4),
+                                Text(
+                                  _shortDate(d.dateId),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: (isToday || isSelected)
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? AppColors.flameBright
+                                        : AppColors.onSurface,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -507,6 +618,29 @@ class _ChatTokenUsageSection extends ConsumerWidget {
                   }).toList(),
                 ),
               ),
+              if (selectedUsage != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.outlineVariant),
+                  ),
+                  child: Text(
+                    'Chi tiết ${selectedUsage.dateId}: Tổng ${selectedUsage.totalTokens} token • Prompt ${selectedUsage.promptTokens} • Output ${selectedUsage.candidatesTokens} • ${selectedUsage.requestCount} lượt hỏi',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ],
           );
         },
