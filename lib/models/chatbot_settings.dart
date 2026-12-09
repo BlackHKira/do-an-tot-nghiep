@@ -10,6 +10,7 @@ class ChatbotSettings {
   final double temperature;
   final int ragTopK;
   final int maxOutputTokens;
+  final int dailyTokenLimit;
   final String welcomeMessage;
   final List<String> suggestions;
   final String systemPrompt;
@@ -22,6 +23,7 @@ class ChatbotSettings {
     required this.temperature,
     required this.ragTopK,
     this.maxOutputTokens = 2048,
+    this.dailyTokenLimit = 0,
     required this.welcomeMessage,
     required this.suggestions,
     required this.systemPrompt,
@@ -35,6 +37,7 @@ class ChatbotSettings {
         temperature: 0.7,
         ragTopK: 5,
         maxOutputTokens: 2048,
+        dailyTokenLimit: 0,
         welcomeMessage:
             'Xin chào 👋 Mình là trợ lý mua sắm DHHShop. Bạn cần tư vấn sản phẩm, '
             'so sánh cấu hình hay hỏi chính sách bảo hành, giao hàng?',
@@ -95,6 +98,9 @@ class ChatbotSettings {
       maxOutputTokens: data['max_output_tokens'] is num
           ? (data['max_output_tokens'] as num).toInt().clamp(128, 8192)
           : fallback.maxOutputTokens,
+      dailyTokenLimit: data['daily_token_limit'] is num
+          ? (data['daily_token_limit'] as num).toInt().clamp(0, 100000000)
+          : fallback.dailyTokenLimit,
       welcomeMessage: rawWelcome.isNotEmpty ? rawWelcome : fallback.welcomeMessage,
       suggestions: data.containsKey('suggestions')
           ? parseSuggestions(data['suggestions'])
@@ -114,6 +120,7 @@ class ChatbotSettings {
         'temperature': temperature,
         'rag_top_k': ragTopK,
         'max_output_tokens': maxOutputTokens,
+        'daily_token_limit': dailyTokenLimit,
         'welcome_message': welcomeMessage.trim(),
         'suggestions': suggestions
             .map((s) => s.trim())
@@ -129,6 +136,7 @@ class ChatbotSettings {
     double? temperature,
     int? ragTopK,
     int? maxOutputTokens,
+    int? dailyTokenLimit,
     String? welcomeMessage,
     List<String>? suggestions,
     String? systemPrompt,
@@ -141,6 +149,7 @@ class ChatbotSettings {
       temperature: temperature ?? this.temperature,
       ragTopK: ragTopK ?? this.ragTopK,
       maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
+      dailyTokenLimit: dailyTokenLimit ?? this.dailyTokenLimit,
       welcomeMessage: welcomeMessage ?? this.welcomeMessage,
       suggestions: suggestions ?? this.suggestions,
       systemPrompt: systemPrompt ?? this.systemPrompt,

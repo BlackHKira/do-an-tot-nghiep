@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/chat_daily_usage.dart';
 import '../models/chatbot_settings.dart';
 import '../models/operations_settings.dart';
 import '../models/store_settings.dart';
@@ -55,4 +56,20 @@ final storeSettingsProvider = StreamProvider<StoreSettings?>((ref) {
       .map((doc) => doc.exists && doc.data() != null
           ? StoreSettings.fromFirestore(doc.data()!)
           : null);
+});
+
+/// Thống kê token Chatbot theo ngày (`chat_usage/{yyyy-MM-dd}`, 60 ngày gần nhất).
+final chatDailyUsageProvider = StreamProvider<List<ChatDailyUsage>>((ref) {
+  return ref
+      .watch(firestoreProvider)
+      .collection('chat_usage')
+      .limit(60)
+      .snapshots()
+      .map((snap) {
+        final list = snap.docs
+            .map((doc) => ChatDailyUsage.fromFirestore(doc.id, doc.data()))
+            .toList()
+          ..sort((a, b) => b.dateId.compareTo(a.dateId));
+        return list;
+      });
 });

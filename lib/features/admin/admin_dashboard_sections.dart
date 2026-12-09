@@ -362,6 +362,7 @@ class _ChannelRevenueChartCard extends StatelessWidget {
     final bucketCount = byMonth ? 12 : (group3Days ? 10 : 7);
     final vietQrValues = List<num>.filled(bucketCount, 0);
     final codValues = List<num>.filled(bucketCount, 0);
+    final bucketOrders = List<List<Order>>.generate(bucketCount, (_) => <Order>[]);
 
     String two(int n) => n.toString().padLeft(2, '0');
 
@@ -409,6 +410,7 @@ class _ChannelRevenueChartCard extends StatelessWidget {
       }
       if (idx < 0 || idx >= bucketCount) continue;
       final net = RevenueCalculator.orderNetRevenue(o);
+      bucketOrders[idx].add(o);
       if (o.paymentMethod == PaymentMethod.bankTransfer) {
         vietQrValues[idx] += net;
       } else {
@@ -464,7 +466,7 @@ class _ChannelRevenueChartCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'So sánh doanh thu thực nhận theo phương thức thanh toán',
+                    'So sánh doanh thu thực nhận theo phương thức thanh toán • Ấn vào cột để xem đơn hàng chi tiết',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.onSurfaceVariant,
@@ -515,63 +517,77 @@ class _ChannelRevenueChartCard extends StatelessWidget {
                         Expanded(
                           child: Tooltip(
                             message:
-                                '${byMonth ? 'Tháng' : (group3Days ? 'Từ' : 'Ngày')} ${labels[i]}\n'
+                                '${byMonth ? 'Tháng' : (group3Days ? 'Từ' : 'Ngày')} ${labels[i]} (${bucketOrders[i].length} đơn — ấn để xem chi tiết)\n'
                                 'VietQR: ${formatPrice(vietQrValues[i])}\n'
                                 'COD: ${formatPrice(codValues[i])}',
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  SizedBox(
-                                    height: chartHeight,
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        _ChartBarPillar(
-                                          height: vietQrValues[i] <= 0
-                                              ? 2
-                                              : (chartHeight *
-                                                      (vietQrValues[i] /
-                                                          maxBar))
-                                                  .clamp(4.0, chartHeight),
-                                          color: vietQrValues[i] <= 0
-                                              ? AppColors.line
-                                              : AppColors.navyPrimary,
-                                        ),
-                                        const SizedBox(width: 3),
-                                        _ChartBarPillar(
-                                          height: codValues[i] <= 0
-                                              ? 2
-                                              : (chartHeight *
-                                                      (codValues[i] / maxBar))
-                                                  .clamp(4.0, chartHeight),
-                                          color: codValues[i] <= 0
-                                              ? AppColors.line
-                                              : AppColors.flameBright,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    height: 16,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        labels[i],
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.onSurfaceVariant,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _showRevenueBucketDialog(
+                                  context,
+                                  title:
+                                      '${byMonth ? 'Tháng' : (group3Days ? 'Từ ngày' : 'Ngày')} ${labels[i]}',
+                                  orders: bucketOrders[i],
+                                  vietQrRevenue: vietQrValues[i],
+                                  codRevenue: codValues[i],
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      SizedBox(
+                                        height: chartHeight,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            _ChartBarPillar(
+                                              height: vietQrValues[i] <= 0
+                                                  ? 2
+                                                  : (chartHeight *
+                                                          (vietQrValues[i] /
+                                                              maxBar))
+                                                      .clamp(4.0, chartHeight),
+                                              color: vietQrValues[i] <= 0
+                                                  ? AppColors.line
+                                                  : AppColors.navyPrimary,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            _ChartBarPillar(
+                                              height: codValues[i] <= 0
+                                                  ? 2
+                                                  : (chartHeight *
+                                                          (codValues[i] / maxBar))
+                                                      .clamp(4.0, chartHeight),
+                                              color: codValues[i] <= 0
+                                                  ? AppColors.line
+                                                  : AppColors.flameBright,
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 6),
+                                      SizedBox(
+                                        height: 16,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            labels[i],
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -616,6 +632,217 @@ class _ChannelRevenueChartCard extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _showRevenueBucketDialog(
+    BuildContext context, {
+    required String title,
+    required List<Order> orders,
+    required num vietQrRevenue,
+    required num codRevenue,
+  }) async {
+    final sorted = List<Order>.from(orders)
+      ..sort((a, b) => (b.createdAt ?? DateTime(0))
+          .compareTo(a.createdAt ?? DateTime(0)));
+    final totalRevenue = vietQrRevenue + codRevenue;
+    String two(int n) => n.toString().padLeft(2, '0');
+    String fmtTime(DateTime? d) => d == null
+        ? '—'
+        : '${two(d.hour)}:${two(d.minute)} ${two(d.day)}/${two(d.month)}';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_rounded,
+                      color: AppColors.navyPrimary,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Chi tiết doanh thu — $title',
+                        style: const TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Đóng',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    _summaryChip(
+                      'Tổng thực nhận',
+                      formatPrice(totalRevenue),
+                      AppColors.navyPrimary,
+                    ),
+                    _summaryChip(
+                      'VietQR',
+                      formatPrice(vietQrRevenue),
+                      AppColors.brand600,
+                    ),
+                    _summaryChip(
+                      'COD',
+                      formatPrice(codRevenue),
+                      AppColors.flameBright,
+                    ),
+                    _summaryChip(
+                      'Số đơn',
+                      '${sorted.length} đơn',
+                      AppColors.ink2,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: AppColors.line),
+                const SizedBox(height: 10),
+                if (sorted.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: Text(
+                        'Không có đơn hàng phát sinh doanh thu trong mốc thời gian này.',
+                        style: TextStyle(color: AppColors.outline, fontSize: 13),
+                      ),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: sorted.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: AppColors.line),
+                      itemBuilder: (_, idx) {
+                        final o = sorted[idx];
+                        final net = RevenueCalculator.orderNetRevenue(o);
+                        final isQr =
+                            o.paymentMethod == PaymentMethod.bankTransfer;
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '#${o.id} • ${o.shipping.receiverName}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.onSurface,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Text(
+                                formatPrice(net),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navyPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              '${o.firstItemName.isNotEmpty ? "${o.firstItemName}${o.itemCount > 1 ? " (+${o.itemCount - 1} SP)" : ""} • " : ""}'
+                              '${isQr ? "VietQR" : "COD"} • ${o.status.label} • ${fmtTime(o.createdAt)}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.outline,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        context.go('/seller/revenue');
+                      },
+                      child: const Text('Mở trang Doanh thu đầy đủ'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.navyPrimary,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Đóng'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryChip(String label, String value, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _legendDot(Color color, String text) => Row(
         mainAxisSize: MainAxisSize.min,

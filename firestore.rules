@@ -605,7 +605,7 @@ service cloud.firestore {
 
 
     /* ═══════════════════════════════════════════
-       NHÓM F — Chatbot & Audit (3 entity)
+       NHÓM F — Chatbot & Audit (4 entity)
        ═══════════════════════════════════════════ */
 
     /* chat_conversations/{convId} — hội thoại riêng của khách */
@@ -654,6 +654,41 @@ service cloud.firestore {
                     && request.resource.data.target_id is string
                     && request.resource.data.created_at == now();
       allow update, delete: if false;
+    }
+
+    /* chat_usage/{dateId} — thống kê token AI theo ngày (yyyy-MM-dd).
+       Chỉ Admin đọc; user đã đăng nhập được ghi/cộng dồn khi dùng direct fallback. */
+    match /chat_usage/{dateId} {
+
+      function validChatUsage() {
+        return dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.keys().hasOnly([
+                 'date', 'prompt_tokens', 'candidates_tokens',
+                 'total_tokens', 'request_count', 'updated_at'
+               ])
+            && request.resource.data.date is string
+            && request.resource.data.date == dateId
+            && request.resource.data.prompt_tokens is int
+            && request.resource.data.prompt_tokens >= 0
+            && request.resource.data.candidates_tokens is int
+            && request.resource.data.candidates_tokens >= 0
+            && request.resource.data.total_tokens is int
+            && request.resource.data.total_tokens >= 0
+            && request.resource.data.request_count is int
+            && request.resource.data.request_count >= 0
+            && request.resource.data.updated_at == now();
+      }
+
+      allow read: if isAdmin();
+      allow create: if signedIn() && validChatUsage();
+      allow update: if signedIn()
+                    && validChatUsage()
+                    && request.resource.data.prompt_tokens >= resource.data.prompt_tokens
+                    && request.resource.data.candidates_tokens >= resource.data.candidates_tokens
+                    && request.resource.data.total_tokens >= resource.data.total_tokens
+                    && request.resource.data.request_count >= resource.data.request_count
+                    && request.resource.data.request_count <= resource.data.request_count + 1;
+      allow delete: if false;
     }
 
 
