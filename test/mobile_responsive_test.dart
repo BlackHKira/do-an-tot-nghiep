@@ -98,7 +98,7 @@ final _mockOrders = [
     total: 25020000,
     firstItemName: 'Laptop Acer Nitro 1 Core i7',
     itemCount: 1,
-    createdAt: DateTime(2026, 11, 10, 14, 30),
+    createdAt: DateTime.now().subtract(const Duration(days: 2)),
     shipping: const ShippingInfo(
       receiverName: 'Nguyễn Văn An',
       phone: '0901234567',
