@@ -94,10 +94,10 @@ Chỉ từ trên xuống dưới trên sơ đồ:
 - **Test tự động:** **`425 / 425 PASS` (`100%`)** trên `40` bộ (`39` bộ Dart `371` ca + `1` bộ Rules Emulator `54` ca).
 - **SonarCloud (`#14` trên slide):** Quality Gate **`PASSED`**, phủ **`57,62%`** (`142` tệp). Lớp `lib/repositories` (`7,8%`) gọi thẳng SDK Firestore nên đã kiểm chứng bù bằng `54` ca Rules + `5` E2E.
 - **OWASP ZAP:** Quét trực tiếp bản Production → **`0` High, `0` FAIL** (`8` Medium do CanvasKit WASM).
-- **Chịu tải `50 VU` (Production):** `100%` thành công (`4.451/4.451` req, `0` timeout/5xx) trên đủ 3 lớp: `/main.dart.js` (`4,1 MB`, `p50 = 1,55 s`), `Firestore products` (`pageSize=20`, `808 KB`, `p50 = 1,22 s`), `Firestore inventory` (`14 KB`, `p50 = 94,2 ms`, `333,2 req/s`), `Worker /health` (`p50 = 68,4 ms`, `482,1 req/s`). *(Chênh lệch `products` vs `inventory` chứng minh tách bảng kho rất hiệu quả!)*
+- **Chịu tải `50 VU` (Production):** `100%` thành công (`4.451/4.451` req, `0` timeout/5xx) trên đủ 3 lớp: `/main.dart.js` (`4,1 MB`, `p50 = 1,55 s`), `Firestore products` (`pageSize=20`, `808 KB`, `p50 = 1,22 s`), `Firestore inventory` (`14 KB`, `p50 = 94,2 ms`, `p95 = 252,9 ms`, `333,2 req/s`), `Worker /health` (`p50 = 68,4 ms`, `482,1 req/s`). *(Nhớ nhanh nếu thầy hỏi `p50`/`p95`: `p50` là trung vị 50% lượt nhanh nhất; `p95` là ngưỡng 95% lượt hoàn tất.)*
 - **Bổ trợ:** Truy vết `100%` (`26` UC & `16` NFR) · AI Benchmark `18/18` · E2E `21/21` bước · Lighthouse: Access `100`, SEO `91`, Best Practices `81` (Performance `63` do giải nén CanvasKit lần đầu `TBT 950 ms`).
 
-## Slide 18 — 7. Kết luận & Hướng phát triển (~30s)
+## Slide 18 — 6. Kết luận & Hướng phát triển (~30s)
 - **Đạt được:** 1 mã nguồn Flutter (Web + Android), đủ 26 UC / 16 NFR & tồn kho 2 tầng, tích hợp VietQR/SePay & AI RAG `0 ms`, kiểm chứng 425 test / Sonar / ZAP / 50 VU.
 - **Hướng mở rộng:** Đưa tính tổng đơn & Webhook SePay lên Cloud Functions + Secret Manager · Chuyển ảnh Base64 (`1 MiB`) lên Cloud Storage + CDN và kho theo từng SKU con · Nối GHN/GHTK & Payout API hoàn tiền tự động · Thử nghiệm **Skwasm** tối ưu Lighthouse.
 
