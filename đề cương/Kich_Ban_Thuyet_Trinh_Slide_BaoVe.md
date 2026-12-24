@@ -17,20 +17,20 @@ Nêu 4 bài toán bán lẻ điện tử và cách DHHShop giải quyết:
 - **Nhiều cấu hình, cần tư vấn 24/7** → Chatbot **Gemini + RAG lọc kho thật `0 ms`** + Thu cũ Đổi mới 3 bước (`24` mẫu máy).
 - **Đặt trùng gây âm kho** → **Tồn kho 2 tầng** + **`WriteBatch`** (chống tạo 2 đơn khi mạng lag).
 - **Soát chuyển khoản & VAT thủ công** → **VietQR EMVCo + SePay** tự đối soát `4` kịch bản + lưu VAT theo đơn.
-- **Tách rời Web/Mobile & server phức tạp** → **1 mã nguồn Flutter** + **Firebase BaaS** + **3 Cloudflare Workers**.
+- **Tách rời Web/Mobile & server phức tạp** → **1 mã nguồn Flutter** + **Firebase BaaS** + **2 Cloudflare Workers & 1 Node.js Proxy (`sepay_proxy.mjs`)**.
 
 ## Slide 04 — 2. Công nghệ sử dụng (~30s)
 Chỉ theo 4 cột logo trên slide:
 - **Frontend:** Flutter, Dart, Riverpod 3, GoRouter (chạy chung Web & Android).
-- **Backend & CSDL:** Firebase Auth, Cloud Firestore (realtime), Hosting + `firestore.rules`, **3 Cloudflare Workers** (ẩn khóa API, vượt CORS, gửi mail tiếng Việt).
+- **Backend & CSDL:** Firebase Auth, Cloud Firestore (realtime), Hosting + `firestore.rules`, **2 Cloudflare Workers & 1 Node.js Proxy (`sepay_proxy.mjs`)** (ẩn khóa API, vượt CORS, gửi mail tiếng Việt).
 - **AI & Thanh toán:** Google Gemini AI, VietQR EMVCo + SePay.
 - **DevSecOps:** GitHub Actions, SonarCloud, OWASP ZAP.
-- *(Số liệu dự phòng nếu thầy hỏi)*: `158` tệp Dart (`< 1.000` dòng/tệp, `0` lỗi analyze), Flutter `3.47.5`, `firestore.rules` `703` dòng (`25` khối `match`), `3` Workers (`dhhshop-gemini-proxy`, `sepay-proxy`, `dhhshop-auth-reset` — cold start ~`0 ms`, tách kho lưu khóa bí mật).
+- *(Số liệu dự phòng nếu thầy hỏi)*: `158` tệp Dart (`< 1.000` dòng/tệp, `0` lỗi analyze), Flutter `3.47.5`, `firestore.rules` `703` dòng (`25` khối `match`), `2` Cloudflare Workers (`dhhshop-gemini-proxy`, `dhhshop-auth-reset` — cold start ~`0 ms`) và `1` Node.js Proxy (`sepay_proxy.mjs`).
 
 ## Slide 05 — 3. Kiến trúc hệ thống (~30s)
 Chỉ từ trên xuống dưới trên sơ đồ:
 - **Client Flutter** (Web & Android) kết nối trực tiếp **Firebase BaaS** (Auth + Firestore đồng bộ realtime qua `onSnapshot`), mọi lệnh ghi đều qua chốt `firestore.rules`.
-- Các tác vụ cần ẩn API Key hoặc vượt CORS đi qua **3 Cloudflare Workers** rồi mới gọi Gemini / SePay / gửi mail.
+- Các tác vụ cần ẩn API Key hoặc vượt CORS đi qua **2 Cloudflare Workers hoặc Node.js Proxy (`sepay_proxy.mjs`)** rồi mới gọi Gemini / SePay / gửi mail.
 - **GitHub Actions** tự động kiểm thử rồi mới đẩy lên Firebase Hosting và đóng gói APK.
 
 ## Slide 06 — 4. Phân tích & Thiết kế 1/3 — Use Case (~30s)
@@ -68,14 +68,14 @@ Chỉ từ trên xuống dưới trên sơ đồ:
 ## Slide 10 — Demo 2/7: Trang chủ & Bộ lọc (~10s — lướt nhanh)
 - **Câu đinh:** Tự co giãn **3 màn hình** (Desktop `>= 900px`, Tablet, Mobile `< 600px`); thanh lọc ngang tự thu thành **Drawer trượt** trên Mobile, tìm kiếm tiếng Việt không dấu (`normalizeSearch`).
 
-## Slide 11 — Demo 3/7: Chi tiết SP & Thu cũ 3 bước (~12s — lướt nhanh)
+## Slide 11 — Demo 3/7: Chi tiết sản phẩm & Thu cũ 3 bước (~12s — lướt nhanh)
 - **Câu đinh:** Đổi biến thể đổi giá/tồn ngay; **chỉ hộp thoại Thu cũ Đổi mới 3 bước** (`24` mẫu máy — iPhone 14 Pro Max loại A báo **`18.000.000đ`** + trợ giá tối đa **`2,5 triệu`**); **Mua ngay** tách riêng không mất giỏ.
 
 ## Slide 12 — Demo 4/7: Trợ lý AI Chatbot RAG (~15s — lướt nhanh)
 - **Câu đinh:** Web khung chat nổi, Mobile toàn màn hình `/#/chat` — khách hỏi *"tầm 25 triệu laptop gaming"* → lọc kho thật `0 ms`, trả kèm thẻ **Acer Nitro V15 / HP Victus 16** bấm *Xem chi tiết* / *Thêm giỏ* ngay.
 
 ## Slide 13 — Demo 5/7: Giỏ hàng, Checkout & VietQR (~15s — lướt nhanh)
-- **Câu đinh:** Ship 4 tầng (`0đ–35.000đ`) + **VAT** + **`WriteBatch`** (sinh sẵn `orderId` chống đơn trùng); **VietQR EMVCo** (`15` phút) + **SePay polling `4s`** tự đối soát `4` kịch bản (chưa trả / thiếu tự bù / đủ / dư sinh mã `TRC-DHH*`).
+- **Câu đinh:** `5` mức phí giao hàng (`0₫–35.000₫`) + **VAT** + **`WriteBatch`** (sinh sẵn `orderId` chống đơn trùng); **VietQR EMVCo** (`15` phút) + **SePay polling `4s`** tự đối soát `4` kịch bản (chưa trả / thiếu tự bù / đủ / dư sinh mã `TRC-DHH*`).
 
 ## Slide 14 — Demo 6/7: Seller Hub & Tồn kho 2 tầng (~15s — lướt nhanh)
 - **Câu đinh (chỉ thẳng dòng `ASUS ROG Phone 7`):** `on_hand = 1`, `reserved = 1` → `available = 0` (**Hết hàng**); đơn `6` bước đồng bộ realtime Web ↔ Mobile + **Maker-Checker** (`|Δ| <= 200`).
@@ -87,7 +87,7 @@ Chỉ từ trên xuống dưới trên sơ đồ:
 ## Slide 16 — 5. DevSecOps & CI/CD (~35s)
 - **3 workflow** (`cicd.yml`, `sonar.yml`, `zap.yml`), secrets cô lập trong `environment: env`.
 - Đẩy Git Tag (`stag_*` / `prod_*`) → Stage 1 chạy song song (`rules` 54 ca, `test` 371 ca + analyze, `build` Web) → qua cổng `needs` mới đẩy Stage 2 (**Firebase Hosting + Android APK `--split-per-abi`**).
-- **Thực tế GitHub:** `145` commits (`31` ngày), `46` Git Tags (`35 stag_*`, `11 prod_*`).
+- **Thực tế GitHub:** `145` commits (`11` tuần, `31` ngày có hoạt động commit), `46` Git Tags (`35 stag_*`, `11 prod_*`).
 - **Bằng chứng chặn lỗi:** tag `stag_02_12_2026_v03` bắt được lỗi hồi quy và tự dừng pipeline ở `1m58s`.
 
 ## Slide 17 — 6. Kiểm thử & Đánh giá (~45s)
@@ -99,7 +99,7 @@ Chỉ từ trên xuống dưới trên sơ đồ:
 
 ## Slide 18 — 6. Kết luận & Hướng phát triển (~30s)
 - **Đạt được:** 1 mã nguồn Flutter (Web + Android), đủ 26 UC / 16 NFR & tồn kho 2 tầng, tích hợp VietQR/SePay & AI RAG `0 ms`, kiểm chứng 425 test / Sonar / ZAP / 50 VU.
-- **Hướng mở rộng:** Đưa tính tổng đơn & Webhook SePay lên Cloud Functions + Secret Manager · Chuyển ảnh Base64 (`1 MiB`) lên Cloud Storage + CDN và kho theo từng SKU con · Nối GHN/GHTK & Payout API hoàn tiền tự động · Thử nghiệm **Skwasm** tối ưu Lighthouse.
+- **Hướng mở rộng:** Đưa tính tổng đơn & Webhook SePay lên Cloud Functions + Secret Manager · Chuyển ảnh Base64 (`1 MiB`) lên Cloud Storage + CDN và kho theo từng SKU con · Nối GHN/GHTK & Payout API hoàn tiền tự động · **Vector Database** cho RAG & thử nghiệm **Skwasm** tối ưu Lighthouse.
 
 ## Slide 19 — Cảm ơn (~15s)
 - Cảm ơn quý Thầy Cô trong Hội đồng đã lắng nghe.
@@ -116,7 +116,6 @@ Mở sẵn 2 cửa sổ trình duyệt tại `https://hddshop-bea07.web.app` (1 
 ---
 
 ## Ôn nhanh 9 câu hay bị hỏi ngắt ngang
-*(Bộ đầy đủ 29 câu xem tại [Bo_Cau_Hoi_Phan_Bien_DATN_DHHShop.md](file:///c:/code/do-an-tot-nghiep/đề%20cương/Bo_Cau_Hoi_Phan_Bien_DATN_DHHShop.md))*
 
 1. **Mật khẩu lưu ở đâu?** → Lưu riêng trên **Firebase Auth** (băm `scrypt` + muối riêng), không lưu trong Firestore `users`.
 2. **Tồn kho 2 tầng khác gì lưu 1 cột `stock`?** → Tách `on_hand` (kho thật) và `reserved` (giữ chỗ khi duyệt) nên tránh âm kho và hủy đơn không lệch sổ kho; khóa toán học bằng `validStock()` trong Rules.
